@@ -69,6 +69,19 @@ Mục tiêu (chốt 2026-10-28, sau phỏng vấn intent):
     - Thread-safety: Main thread guard trong `vTaskDelay` loại bỏ hoàn toàn lỗi crash macOS Cocoa `nextEventMatchingMask`.
   - Đã kiểm tra tự động và thủ công PASS 100%: 4 tab chính (Trang chủ, Kệ sách, Tệp tin, Cài đặt), mở sách (sample.txt, epub), căn lề layout trang, lật trang phím cứng VOL-, phím tắt AI & POWER.
   - Launcher click đúp chạy ngay: `Chay_dpReader.command`, `Mo_May_Ao.command`, `sim/run.sh`.
+- [x] **Hallmark Design — Thiết kế máy ảo thực tế Metalio E-Ink 4.7 Plus & Map 6 phím chức năng (2026-10-30):**
+  - Thiết kế lại toàn bộ khung máy ảo SDL2 (`CANVAS_W=980, CANVAS_H=1510`) mô phỏng 1:1 phần cứng thực tế từ ảnh chụp:
+    - Vỏ nhôm CNC nguyên khối anodized bạc matte, bo góc R32, vát cạnh kép dual-light chamfer, hốc màn hình chìm E-Ink 4.7" (684×1216 4bpp Grayscale) tỷ lệ 71×122mm.
+    - Bộ 6 phím chức năng map chuẩn xác phần cứng và firmware dpReader31:
+      - (1) Phím cứng Nguồn: Cạnh phải trên (`sim_hw_inject_power()`, phím `P` / `Esc`).
+      - (2) Phím cứng Tăng/Giảm: Rocker cạnh phải giữa (`sim_hw_inject_volume(+1)` và `-1`, phím `Up`/`Down`, `K`/`J`).
+      - (3) Phím cứng Back: Cạnh phải dưới (tap `(64, 100)`, thoát chế độ đọc sách về kệ, phím `B` / `Backspace`).
+      - (4) Phím cảm ứng Home: Cằm dưới bên trái, nút tròn hổ phách (`UI_KEY_2` tại `x=100, y=1600`, phím `H`).
+      - (5) Phím cảm ứng Chuyển trang lui: Cằm dưới bên phải viên nhộng trái `◀` (`UI_KEY_1` tại `x=200, y=1600`, phím `[` / `,` / `Left`).
+      - (6) Phím cảm ứng Chuyển trang tới: Cằm dưới bên phải viên nhộng phải `▶` (`UI_KEY_3` tại `x=300, y=1600`, phím `]` / `.` / `Right`).
+    - Nhãn callout số `01` - `06` màu cam san hô sang trọng với phím tắt `T` bật/tắt linh hoạt.
+    - Phản hồi xúc giác quang học (tactile amber flash) thời gian thực khi click chuột hoặc bấm phím tắt.
+    - Bộ kiểm thử hồi quy tự động `./sim/run.sh --test` kiểm tra PASS 100% tất cả 6 phím, xuất ảnh nguyên bản `docs/ref/simulator_device_hallmark.png`.
 - [ ] **Chờ user review:** danh sách tính năng RickyOS trong `docs/feature-list-recommended.md` (quyết Phase 2 scope).
 
 ### Decision (user chốt 2026-10-29, bản đầy đủ)

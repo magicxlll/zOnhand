@@ -24,9 +24,10 @@ CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Wno-unused-parameter \
             -I../../vendor/dpReader31/components/jpegdec/src \
             -I/opt/homebrew/include
 
-LDFLAGS := -L/opt/homebrew/lib -lSDL2 -lpng -lz -lm -lpthread
+LDFLAGS := -L/opt/homebrew/lib -lSDL2 -lSDL2_ttf -lpng -lz -lm -lpthread
 
 SIM_C_SRCS := src/sim_main.c \
+              src/sim_device_ui.c \
               src/sim_display.c \
               src/sim_touch.c \
               src/sim_hw.c \
