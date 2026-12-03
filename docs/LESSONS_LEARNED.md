@@ -19,3 +19,19 @@
 4. **Cô Lập `vendor/` Read-Only Và Không Nhúng Đường Dẫn Dev Hay Token `[GLOBAL:security]` (`2026-10-30`)**:
    - **RCA:** Simulator cần liên kết trực tiếp mã nguồn C/C++ firmware thật nhưng không được làm bẩn cây upstream hoặc vô tình đẩy token/đường dẫn tuyệt đối lên repo công khai.
    - **Quy chuẩn:** Đặt source firmware tham chiếu trong `vendor/` (gitignored, read-only), đặt mọi shim phần cứng trong `sim/shim/` hoặc `sim/dpReader-sim/src/`, dùng đường dẫn tương đối/`$HOME` và giữ credential Git ngoài working tree.
+
+5. **Khắc Phục Lỗi Mac M4 Không Nhận USB ESP32-S31 & Giữ Zero-USB OTA (`2026-12-04`)**:
+   - **RCA:** Trên Apple Silicon (Mac M4), cáp USB-C to USB-C trực tiếp thường không kích hoạt CC1/CC2 `5.1 kΩ` pull-down trên mạch ESP32-S31, khiến máy không cấp VBUS/USB CDC; đồng thời ESP32-S31 ROM bootloader dùng `esptool --no-stub` và phụ thuộc `GPIO36` USJ mux. Windows không hề bắt buộc.
+   - **Quy chuẩn:** Giữ nguyên `.project_name` và layout phân vùng `5 MiB` của `dpReader31` để người dùng cài **Zero-USB** qua thẻ SD/Wi-Fi (`ota_update.c`) kèm rollback phần cứng; khi cần USB trên Mac M4, dùng **Hub USB-C → USB-A + cáp USB-A → USB-C có data**, mở `Cài đặt -> Nạp ROM (BOOT)`, chạy `esptool >= 5.6` hoặc Chrome Web Serial (`scripts/diagnose_mac_usb.sh`).
+
+6. **Loại Bỏ Đường Dẫn Host Khỏi Binary ESP-IDF Bằng `-fmacro-prefix-map` `[GLOBAL:security]` (`2026-12-04`)**:
+   - **RCA:** Ngay cả khi bật `CONFIG_COMPILER_HIDE_PATHS_MACROS=y`, ESP-IDF v6.1 chỉ map `${IDF_PATH}` và `${PROJECT_DIR}`, không map các file `.c` sinh động trong `${CMAKE_BINARY_DIR}` (như `s31_cache_compat`), làm lọt chuỗi đường dẫn máy dev vào `.bin`.
+   - **Quy chuẩn:** Luôn thêm `idf_build_set_property(COMPILE_OPTIONS "-fmacro-prefix-map=${CMAKE_BINARY_DIR}=build" APPEND)` trong `CMakeLists.txt` gốc và kiểm tra `.bin` sau build bằng scanner tự động (`verify_zonhand_release.py`).
+
+7. **Ngăn Cắt Chuỗi Silent Trong `snprintf` Với GCC `-Werror=format-truncation=` `[GLOBAL:uiux]` (`2026-12-04`)**:
+   - **RCA:** Clang simulator cho phép `snprintf(dst, sizeof(dst), "%s", src)` khi `sizeof(src) > sizeof(dst)`, nhưng ESP-IDF GCC (`-Werror=format-truncation=`) sẽ chặn build để tránh cắt mất dữ liệu URL/ID tiếng Việt.
+   - **Quy chuẩn:** Cấp đủ kích thước buffer đích theo tổng độ dài thực tế hoặc dùng giới hạn độ chính xác rõ ràng (`%.Ns`) tại mọi `snprintf` tạo URL/path động.
+
+8. **Pipeline Audio 16 kHz Sạch Và Bù Tương Phản Zen Không Làm Bẩn Page Cache `[GLOBAL:audio]` (`2026-12-04`)**:
+   - **RCA:** Đầu ra TTS MP3 (24 kHz) hoặc Sonic cần hạ mẫu mượt về chuẩn 16 kHz I2S Slave của phần cứng mà không aliasing hay méo giọng khi tăng tốc 0.7x–2.0x; đồng thời áp LUT tương phản E-Ink `-5..+5` trực tiếp vào frame đã cache sẽ làm cộng dồn sai lệch màu khi người dùng đổi nấc.
+   - **Quy chuẩn:** Luôn chạy bộ lọc LPF Butterworth bậc 4 ở `6.5 kHz` trước resample + Sonic `16 kHz` (`pcm_pipeline.c`), và chỉ áp `ui_zen_apply_contrast_rect()` lên `body_rect()` sau khi lưu/tải `reader_page_cache`.

@@ -1,0 +1,10 @@
+menu "zOnhand Audio & TTS"
+
+    config ZONHAND_ENABLE_VTTS
+        bool "Enable offline vtts neural TTS runtime"
+        default y
+        help
+            Compile and link the Apache-2.0 vtts C99 offline TTS runtime
+            (Vietnamese + English) for /sdcard/voices/*.vtts playback.
+
+endmenu

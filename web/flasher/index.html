@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>zOnhand OS · Metalio 4.7 Plus Web Flasher</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=2.0.0-zn">
+</head>
+<body>
+  <div class="page-shell">
+    <!-- EDITORIAL MASTHEAD -->
+    <header class="masthead">
+      <div class="masthead-top">
+        <div class="brand-lockup">
+          <div class="z-monogram" aria-hidden="true">Z</div>
+          <div class="brand-titles">
+            <div class="eyebrow">HỆ SINH THÁI Z · BẢNG ĐIỀU KHIỂN NẠP FIRMWARE</div>
+            <h1>zOnhand OS — Metalio 4.7 Plus</h1>
+          </div>
+        </div>
+
+        <div class="masthead-actions">
+          <div id="browser-status-pill" class="status-pill status-checking" role="status">
+            <span class="status-dot"></span>
+            <span id="browser-status-text">Đang kiểm tra Web Serial...</span>
+          </div>
+
+          <button id="open-mac-drawer-btn" type="button" class="btn btn-outline btn-sm">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+              <line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+            Khắc Phục Mac M4 USB
+          </button>
+
+          <button id="theme-toggle-btn" type="button" class="btn btn-outline btn-sm" aria-label="Chuyển đổi giao diện Sáng / Tối">
+            <span id="theme-toggle-label">Giấy Báo Sáng</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="masthead-meta">
+        <span>MỤC TIÊU: <strong>ESP32-S31 (chip_id 32)</strong></span>
+        <span class="meta-sep">·</span>
+        <span>MÀN HÌNH: <strong>ED047TC2 684×1216</strong></span>
+        <span class="meta-sep">·</span>
+        <span>BỘ NHỚ: <strong>16 MB FLASH · LAYOUT 5 MiB DUAL-OTA</strong></span>
+        <span class="meta-sep">·</span>
+        <span>BẢO MẬT: <strong>SHA-256 CLIENT-SIDE VERIFIED</strong></span>
+      </div>
+
+      <div id="browser-warning-banner" class="alert-banner alert-danger" style="display: none;">
+        <strong>Trình duyệt chưa hỗ trợ Web Serial API.</strong>
+        <span>
+          Safari và Firefox không hỗ trợ nạp USB trực tiếp. Hãy mở trang này bằng <strong>Google Chrome</strong>, <strong>Microsoft Edge</strong>, <strong>Brave</strong> hoặc dùng phương pháp <strong>Zero-USB (SD / Wi-Fi)</strong> bên dưới.
+        </span>
+      </div>
+
+      <!-- VIEW TABS -->
+      <nav class="view-tabs" aria-label="Chế độ hiển thị bảng điều khiển">
+        <button type="button" class="view-tab active" data-view="all">Tất Cả Bảng Điều Khiển</button>
+        <button type="button" class="view-tab" data-view="zero-usb">Zero-USB (Khuyên Dùng)</button>
+        <button type="button" class="view-tab" data-view="usb-serial">USB Web Serial Console</button>
+      </nav>
+    </header>
+
+    <main class="main-workspace">
+      <!-- RECOMMENDED SECTION: ZERO-USB UPGRADE -->
+      <section id="section-zero-usb" class="broadsheet-card recommended-card">
+        <div class="card-header-row">
+          <div>
+            <div class="tag-row">
+              <span class="badge badge-amber">KHUYÊN DÙNG · 0 CẦN CÁP USB</span>
+              <span class="badge badge-muted">CHO MÁY ĐANG CHẠY dpReader31</span>
+            </div>
+            <h2>Nâng Cấp An Toàn Không Cần Cáp USB (Khuyên Dùng)</h2>
+            <p class="lead-copy">
+              <code>zOnhand OS</code> giữ nguyên <code>project_name = "Kiikoread_Metalio_S31"</code>, dung lượng <code>&lt; 5 MiB</code> và khớp bảng phân vùng <code>dpReader31</code>. Nâng cấp qua thẻ SD hoặc Wi-Fi giữ nguyên <strong>bootloader</strong>, <strong>hiệu chuẩn VCOM màn hình</strong>, <strong>sách &amp; NVS</strong>, đồng thời có <strong>rollback cứng</strong> nếu lỗi boot.
+            </p>
+          </div>
+          <div class="version-stamp">
+            <span class="stamp-label">PHIÊN BẢN MANIFEST</span>
+            <span id="manifest-version-badge" class="stamp-value">v2.0.0-zn</span>
+          </div>
+        </div>
+
+        <div class="recommended-grid">
+          <!-- Left: Manifest Metadata & 1-Click Download -->
+          <div class="panel-inset">
+            <div class="panel-subtitle">1. Tải Gói Firmware Đã Xác Thực</div>
+            <div class="meta-kv-list">
+              <div class="meta-kv">
+                <span>Tên tệp chuẩn</span>
+                <code id="zero-usb-filename">zOnhand_metalio47_firmware.bin</code>
+              </div>
+              <div class="meta-kv">
+                <span>Dung lượng / Phiên bản</span>
+                <span id="zero-usb-size-ver" class="mono-val">Đang đọc manifest...</span>
+              </div>
+              <div class="meta-kv">
+                <span>Ghi chú phát hành</span>
+                <span id="zero-usb-notes" class="notes-val">Đang tải thông tin từ ./releases/manifest.json...</span>
+              </div>
+            </div>
+
+            <div class="sha-box">
+              <div class="sha-box-head">
+                <span class="sha-label">SHA-256 (manifest.json)</span>
+                <button id="copy-sha-btn" type="button" class="btn btn-outline btn-xs">Sao chép SHA-256</button>
+              </div>
+              <code id="manifest-sha256" class="sha-code">Chưa có mã băm cố định trong template</code>
+            </div>
+
+            <div class="download-actions">
+              <a id="zero-usb-download-btn" href="./releases/zOnhand_metalio47_firmware.bin" download="zOnhand_metalio47_firmware.bin" class="btn btn-amber btn-block">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                Tải zOnhand_metalio47_firmware.bin (1-Click)
+              </a>
+              <p id="release-availability-hint" class="helper-note"></p>
+            </div>
+          </div>
+
+          <!-- Right: 3-Step SD & Wi-Fi Guide -->
+          <div class="panel-inset">
+            <div class="panel-subtitle">2. Quy Trình Cài Đặt 3 Bước (SD Card 2-Tap / Wi-Fi)</div>
+            <ol class="editorial-steps">
+              <li>
+                <span class="step-num">01</span>
+                <div>
+                  <strong>Chép file vào thẻ nhớ hoặc đẩy qua Wi-Fi</strong>
+                  <p>
+                    Chép <code>zOnhand_metalio47_firmware.bin</code> vào thư mục gốc thẻ <strong>microSD</strong> — hoặc trên máy đọc sách bật <em>Truyền tệp qua Wi-Fi</em> rồi tải lên qua trình duyệt tại <code>http://dpreader.local</code>.
+                  </p>
+                </div>
+              </li>
+              <li>
+                <span class="step-num">02</span>
+                <div>
+                  <strong>Mở tab Tệp &amp; Chạm 2 lần để xác nhận</strong>
+                  <p>
+                    Chạm <strong>lần 1</strong> vào file <code>.bin</code>: máy tự kiểm tra header <code>0xE9</code>, <code>chip_id=32</code> và khe OTA. Chạm <strong>lần 2</strong> để bắt đầu ghi (đảm bảo pin &gt; 30%).
+                  </p>
+                </div>
+              </li>
+              <li>
+                <span class="step-num">03</span>
+                <div>
+                  <strong>Tự khởi động lại &amp; Rollback bảo vệ</strong>
+                  <p>
+                    Máy ghi an toàn vào khe OTA dự phòng, không đụng <code>NVS</code> / <code>VCOM</code> / sách. Nếu bản mới không xác nhận boot, bootloader tự hoàn nguyên về firmware cũ.
+                  </p>
+                </div>
+              </li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- USB WEB SERIAL CONSOLE (3-COLUMN INSTRUMENT GRID) -->
+      <section id="section-usb-serial" class="console-grid">
+        <!-- COLUMN 1: HARDWARE STATUS, CONNECT & 16MB BACKUP -->
+        <article class="broadsheet-card console-col">
+          <div class="col-header">
+            <span class="col-index">I.</span>
+            <div>
+              <h3>Kết Nối &amp; Sao Lưu 16 MB</h3>
+              <p class="col-sub">Kiểm tra chip ESP32-S31 &amp; sao lưu ROM trước khi nạp</p>
+            </div>
+          </div>
+
+          <!-- SVG Hardware Status Badge (Metalio 71:122 Silhouette) -->
+          <div class="device-stage" id="device-stage" data-state="disconnected">
+            <svg class="metalio-svg" viewBox="0 0 142 244" width="110" height="189" role="img" aria-label="Trạng thái phần cứng Metalio 4.7 Plus">
+              <!-- Outer CNC Unibody (71:122) -->
+              <rect x="6" y="4" width="124" height="236" rx="14" class="svg-chassis"/>
+              <!-- Side Physical Buttons (Power, Vol+/Vol-, AI) -->
+              <rect x="131" y="42" width="5" height="20" rx="2" class="svg-key svg-key-power"/>
+              <rect x="131" y="78" width="5" height="36" rx="2" class="svg-key"/>
+              <rect x="131" y="130" width="5" height="20" rx="2" class="svg-key svg-key-ai"/>
+              <!-- E-Ink Display Frame -->
+              <rect x="16" y="16" width="104" height="186" rx="4" class="svg-screen"/>
+              <!-- Screen Content -->
+              <line x1="24" y1="34" x2="112" y2="34" class="svg-rule"/>
+              <text x="24" y="29" class="svg-mono-sm">METALIO 4.7"</text>
+              <circle cx="107" cy="26" r="3.5" class="svg-led" id="svg-status-led"/>
+              <text x="68" y="96" text-anchor="middle" class="svg-serif-title" id="svg-screen-title">CHỜ USB</text>
+              <text x="68" y="114" text-anchor="middle" class="svg-mono-xs" id="svg-screen-sub">ESP32-S31</text>
+              <rect x="28" y="132" width="80" height="4" rx="2" class="svg-prog-track"/>
+              <rect x="28" y="132" width="0" height="4" rx="2" class="svg-prog-fill" id="svg-prog-fill"/>
+              <!-- Bottom Virtual Indicators (Home circle + Prev/Next pills) -->
+              <circle cx="38" cy="219" r="7" class="svg-home-btn"/>
+              <rect x="68" y="216" width="16" height="6" rx="3" class="svg-pill-btn"/>
+              <rect x="92" y="216" width="16" height="6" rx="3" class="svg-pill-btn"/>
+            </svg>
+
+            <div class="device-telemetry">
+              <div class="telemetry-item">
+                <span class="t-label">Trạng thái</span>
+                <span id="conn-state-text" class="t-val state-idle">Chưa kết nối</span>
+              </div>
+              <div class="telemetry-item">
+                <span class="t-label">Chip xác thực</span>
+                <span id="chip-name" class="t-val mono-val">—</span>
+              </div>
+              <div class="telemetry-item">
+                <span class="t-label">Địa chỉ MAC</span>
+                <span id="mac-address" class="t-val mono-val">—</span>
+              </div>
+              <div class="telemetry-item">
+                <span class="t-label">Giao thức nạp</span>
+                <span id="conn-mode-text" class="t-val mono-val">—</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="connect-controls">
+            <div class="form-field">
+              <label for="baud-rate">Tốc độ &amp; Chế độ kết nối</label>
+              <select id="baud-rate">
+                <option value="460800" selected>460,800 baud (Stub · Khuyến nghị)</option>
+                <option value="115200">115,200 baud (Stub · Cáp dài / Ổn định)</option>
+                <option value="115200-nostub">115,200 baud (--no-stub · ROM an toàn)</option>
+              </select>
+            </div>
+
+            <div class="btn-pair">
+              <button id="connect-btn" type="button" class="btn btn-amber btn-block">
+                Kết Nối Thiết Bị
+              </button>
+              <button id="disconnect-btn" type="button" class="btn btn-danger btn-block" style="display: none;">
+                Ngắt Kết Nối
+              </button>
+            </div>
+            <button id="inline-mac-help-btn" type="button" class="link-btn">
+              Mac M4 không hiện cổng USB? Xem hướng dẫn 5.1kΩ &amp; BOOT →
+            </button>
+          </div>
+
+          <hr class="hairline-sep">
+
+          <!-- 16 MB Backup & Restore -->
+          <div class="safety-block">
+            <div class="panel-subtitle">Mạng An Toàn · Sao Lưu &amp; Khôi Phục 16 MB</div>
+            <p class="helper-note">
+              Nên sao lưu toàn bộ 16 MB Flash (bao gồm VCOM, NVS, phân vùng gốc) <strong>trước khi</strong> chạy Nạp Toàn Diện 0x0.
+            </p>
+            <div id="backup-verified-pill" class="backup-status" style="display: none;">
+              ✓ Đã sao lưu 16 MB trong phiên này
+            </div>
+            <button id="backup-btn" type="button" class="btn btn-outline btn-block" disabled>
+              Sao Lưu 16 MB Toàn Bộ ROM (.bin)
+            </button>
+
+            <div class="restore-box">
+              <label for="restore-file-input" class="restore-label">Khôi phục từ tệp Backup (.bin @ offset 0x0)</label>
+              <div class="restore-row">
+                <input type="file" id="restore-file-input" accept=".bin" class="file-input-compact">
+                <button id="restore-btn" type="button" class="btn btn-terracotta btn-sm" disabled>
+                  Khôi Phục 0x0
+                </button>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- COLUMN 2: 3 FLASH MODES & SHA-256 VERIFICATION -->
+        <article class="broadsheet-card console-col">
+          <div class="col-header">
+            <span class="col-index">II.</span>
+            <div>
+              <h3>Chế Độ Nạp &amp; Xác Thực SHA-256</h3>
+              <p class="col-sub">3 chế độ nạp chuẩn Metalio S31 · kiểm tra băm trước khi ghi</p>
+            </div>
+          </div>
+
+          <div class="mode-stack" role="radiogroup" aria-label="Chế độ nạp Firmware">
+            <!-- Mode 1: App Upgrade -->
+            <label class="mode-card active" data-mode="app">
+              <input type="radio" name="flash-mode" id="mode-app" value="app" checked>
+              <div class="mode-head">
+                <span class="mode-title">1. Nâng Cấp Ứng Dụng (Giữ Dữ Liệu &amp; VCOM)</span>
+                <span class="badge badge-amber">AN TOÀN</span>
+              </div>
+              <p class="mode-desc">
+                Nạp <code>zOnhand_metalio47_firmware.bin</code> tại <code>0x10000</code> và xóa <code>8 KB otadata (0xFF)</code> tại <code>0xD000</code> để bootloader khởi động thẳng vào <code>ota_0</code>. Giữ nguyên sách, NVS &amp; VCOM.
+              </p>
+            </label>
+
+            <!-- Mode 2: Full Flash -->
+            <label class="mode-card" data-mode="full">
+              <input type="radio" name="flash-mode" id="mode-full" value="full">
+              <div class="mode-head">
+                <span class="mode-title">2. Nạp Toàn Diện 0x0 (Cài Mới / Cứu Máy)</span>
+                <span class="badge badge-terracotta">CẢNH BÁO</span>
+              </div>
+              <p class="mode-desc">
+                Cài mới hoặc cứu máy khi bảng phân vùng khác layout 5 MiB. Ghi đè toàn bộ bootloader &amp; bảng phân vùng.
+              </p>
+              <div id="full-suboptions" class="sub-options" style="display: none;">
+                <label class="sub-radio">
+                  <input type="radio" name="full-variant" id="full-variant-split" value="split" checked>
+                  <span>4 tệp chuẩn: <code>bootloader.bin</code> (0x2000) + <code>partitions.bin</code> (0x8000) + <code>ota_data_initial.bin</code> (0xD000) + <code>zOnhand_metalio47_firmware.bin</code> (0x10000)</span>
+                </label>
+                <label class="sub-radio">
+                  <input type="radio" name="full-variant" id="full-variant-single" value="single">
+                  <span>Ảnh gộp đơn: <code>zOnhand_metalio47_full.bin</code> (0x0)</span>
+                </label>
+              </div>
+            </label>
+
+            <!-- Mode 3: Custom .bin -->
+            <label class="mode-card" data-mode="custom">
+              <input type="radio" name="flash-mode" id="mode-custom" value="custom">
+              <div class="mode-head">
+                <span class="mode-title">3. Nạp File .bin Tùy Chọn</span>
+                <span class="badge badge-muted">THỦ CÔNG</span>
+              </div>
+              <p class="mode-desc">
+                Chọn bất kỳ tệp nhị phân <code>.bin</code> nào trên máy tính và chỉ định địa chỉ ghi Hex (mặc định <code>0x10000</code>).
+              </p>
+              <div id="custom-file-container" class="sub-options" style="display: none;">
+                <div class="custom-grid">
+                  <div class="form-field">
+                    <label for="custom-file">Tệp Firmware (.bin)</label>
+                    <input type="file" id="custom-file" accept=".bin" class="file-input-compact">
+                  </div>
+                  <div class="form-field">
+                    <label for="custom-offset">Offset Hex</label>
+                    <input type="text" id="custom-offset" value="0x10000" class="mono-input">
+                  </div>
+                </div>
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="custom-clear-ota" checked>
+                  <span>Tự động xóa <code>otadata (0xD000)</code> khi nạp tại <code>0x10000</code></span>
+                </label>
+              </div>
+            </label>
+          </div>
+
+          <!-- Client-Side SHA-256 Verification Box -->
+          <div class="verify-box" id="sha-verify-box">
+            <div class="verify-header">
+              <span>Kiểm Chứng SHA-256 Client-Side</span>
+              <span id="sha-verify-state" class="mono-val">Chờ kiểm tra trước khi ghi</span>
+            </div>
+            <div id="sha-verify-detail" class="verify-detail">
+              Mỗi tệp tải về đều được tính <code>crypto.subtle.digest('SHA-256')</code> và đối chiếu với <code>manifest.json</code> trước khi ghi byte đầu tiên vào Flash.
+            </div>
+          </div>
+
+          <button id="flash-btn" type="button" class="btn btn-amber btn-lg btn-block" disabled>
+            Bắt Đầu Nạp Firmware
+          </button>
+        </article>
+
+        <!-- COLUMN 3: PROGRESS, ETA & SERIAL TERMINAL -->
+        <article class="broadsheet-card console-col">
+          <div class="col-header">
+            <span class="col-index">III.</span>
+            <div>
+              <h3>Tiến Trình &amp; Nhật Ký Serial</h3>
+              <p class="col-sub">Tốc độ truyền, thời gian còn lại &amp; xung reset S31 EN 200ms</p>
+            </div>
+          </div>
+
+          <!-- Progress Telemetry -->
+          <div class="progress-panel" id="progress-container">
+            <div class="progress-top">
+              <span id="progress-label" class="progress-title">Sẵn sàng</span>
+              <span id="progress-percent" class="progress-pct">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="progress-bar-fill" class="progress-fill" style="width: 0%;"></div>
+            </div>
+            <div class="progress-stats">
+              <span id="progress-bytes" class="mono-val">0.00 / 0.00 MB</span>
+              <span id="progress-speed" class="mono-val">— KB/s · ETA —</span>
+            </div>
+            <div id="progress-status" class="progress-status">
+              Kết nối thiết bị ở Cột I để sao lưu hoặc nạp firmware.
+            </div>
+          </div>
+
+          <!-- Terminal Console -->
+          <div class="terminal-wrap">
+            <div class="terminal-bar">
+              <span>CONSOLE GIAO TIẾP SERIAL</span>
+              <div class="terminal-actions">
+                <button id="copy-terminal-btn" type="button" class="btn btn-outline btn-xs">Sao chép log</button>
+                <button id="clear-terminal-btn" type="button" class="btn btn-outline btn-xs">Xóa log</button>
+              </div>
+            </div>
+            <pre id="terminal" class="terminal" aria-live="polite">zOnhand Web Flasher sẵn sàng.
+[*] Lưu ý: Nếu máy đang chạy dpReader31, khuyên dùng nâng cấp Zero-USB phía trên.
+[*] Chỉ nạp cho chip ESP32-S31 (Metalio E-Ink 4.7 Plus).</pre>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="broadsheet-footer">
+      <span>zOnhand OS · Metalio E-Ink 4.7 Plus (ESP32-S31)</span>
+      <span class="meta-sep">·</span>
+      <span>Xung Reset S31: DTR=false + RTS 200ms EN pulse</span>
+      <span class="meta-sep">·</span>
+      <button id="footer-mac-drawer-btn" type="button" class="link-btn">Cẩm nang USB Mac M4</button>
+    </footer>
+  </div>
+
+  <!-- INTERACTIVE MAC M4 USB TROUBLESHOOTING DRAWER -->
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+  <aside id="mac-drawer" class="troubleshoot-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+    <div class="drawer-header">
+      <div>
+        <div class="eyebrow">CHẨN ĐOÁN MAC M4 / APPLE SILICON</div>
+        <h2 id="drawer-title">Khắc Phục Kết Nối USB Trên Mac</h2>
+      </div>
+      <button id="close-mac-drawer-btn" type="button" class="btn btn-outline btn-sm" aria-label="Đóng bảng hướng dẫn">Đóng ✕</button>
+    </div>
+
+    <div class="drawer-body">
+      <div class="alert-banner alert-amber">
+        <strong>Không cần Windows!</strong>
+        <span>
+          Bạn hoàn toàn có thể nạp <code>zOnhand OS</code> trực tiếp trên <strong>macOS (Mac M4 / Apple Silicon)</strong>. Nếu máy đang chạy <code>dpReader31</code>, cách nhanh nhất là <strong>Zero-USB (SD / Wi-Fi)</strong>.
+        </span>
+      </div>
+
+      <div class="drawer-checklist">
+        <details open class="diag-item">
+          <summary>1. Lỗi thiếu trở 5.1 kΩ chân CC1/CC2 (Quan trọng nhất)</summary>
+          <p>
+            Nhiều bo ESP32-S31 thiếu cặp điện trở pull-down <code>5.1 kΩ</code> trên chân CC1/CC2. Cổng USB-C/Thunderbolt trên Mac M4 kiểm tra USB-C PD rất chặt nên sẽ không cấp nguồn 5V nếu cắm thẳng cáp <strong>USB-C → USB-C</strong>.
+          </p>
+          <p class="fix-line">
+            <strong>Giải pháp dứt điểm:</strong> Dùng <strong>Hub / đầu chuyển USB-C → USB-A</strong> kết hợp <strong>cáp USB-A → USB-C có dây dữ liệu (Data)</strong>.
+          </p>
+        </details>
+
+        <details open class="diag-item">
+          <summary>2. Đưa Metalio vào chế độ BOOT (mở cổng GPIO36 USJ)</summary>
+          <ul>
+            <li><strong>Máy đang chạy bình thường (dpReader31):</strong> Vào <code>Cài đặt → Nạp ROM (BOOT) → Mở cổng nạp ROM</code>. Không bật chia sẻ ổ đĩa USB MSC cùng lúc.</li>
+            <li><strong>Máy treo hoặc cứu máy:</strong> Nhấn giữ đồng thời phím <strong>AI</strong> (<code>GPIO61</code>) + phím <strong>Nguồn</strong> trong <strong>3–5 giây</strong> rồi nhả cả hai ra.</li>
+          </ul>
+        </details>
+
+        <details open class="diag-item">
+          <summary>3. Cấp quyền phụ kiện USB trên macOS</summary>
+          <p>
+            Khi macOS hiện popup <em>"Allow accessories to connect?"</em>, hãy chọn <strong>Allow</strong> (hoặc kiểm tra <em>System Settings → Privacy &amp; Security → Allow accessories to connect</em>). Sau đó cổng <code>/dev/cu.usbmodem*</code> sẽ xuất hiện.
+          </p>
+        </details>
+
+        <details open class="diag-item">
+          <summary>4. Chạy công cụ chẩn đoán nhanh trên Mac Terminal</summary>
+          <p>Lệnh chỉ đọc, kiểm tra ngay USB VID <code>0x303a</code>, cổng <code>/dev/cu.usbmodem*</code> và trình duyệt:</p>
+          <div class="cmd-box">
+            <code id="diag-cmd-text">bash scripts/diagnose_mac_usb.sh</code>
+            <button id="copy-diag-cmd-btn" type="button" class="btn btn-outline btn-xs">Sao chép</button>
+          </div>
+        </details>
+      </div>
+    </div>
+  </aside>
+
+  <script type="module" src="app.js?v=2.0.0-zn"></script>
+</body>
+</html>

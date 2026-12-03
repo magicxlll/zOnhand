@@ -1,0 +1,14 @@
+{
+  "name": "zhub-eink-gateway",
+  "version": "1.0.0",
+  "description": "Zero-dependency Z-Hub E-Ink Gateway for zOnhand (Cloudflare Worker & Node 20+ ESM)",
+  "type": "module",
+  "main": "worker.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node local_server.mjs",
+    "test": "node --test test/gateway.test.mjs"
+  }
+}

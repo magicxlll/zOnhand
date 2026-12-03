@@ -24,3 +24,24 @@ sim/dpReader-sim/storage/sdcard/.readpico/
 sim/dpReader-sim/storage/nvs_storage.json
 *.pos
 .DS_Store
+
+# zOnhand OS firmware & simulator build artifacts
+firmware/zonhand-os/build/
+firmware/zonhand-os/build_out/
+firmware/zonhand-os/managed_components/
+firmware/zonhand-os/Test Build/
+sim/zonhand-sim/build/
+sim/zonhand-sim/zonhand_sim
+sim/zonhand-sim/screenshot_*.bmp
+sim/zonhand-sim/screenshot_*.png
+sim/zonhand-sim/storage/sdcard/.metalio_s31/
+sim/zonhand-sim/storage/sdcard/.readpico/
+sim/zonhand-sim/storage/nvs_storage.json
+sim/zonhand-sim/storage/sdcard/zOnhand_metalio47_firmware.bin
+sim/zonhand-sim/storage/sdcard/books/00_sample_comic.cbz
+sim/zonhand-sim/storage/sdcard/books/01_de_men_phieu_luu_ky.txt
+sim/zonhand-sim/storage/sdcard/books/sample_audiobook.*
+gateway/zhub-eink-gateway/node_modules/
+releases/
+web/flasher/releases/*.bin
+

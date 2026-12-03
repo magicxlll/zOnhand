@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "name": "zOnhand OS",
+  "version": "2.0.0-zn",
+  "project_name": "Kiikoread_Metalio_S31",
+  "board": "Metalio-EINK4-Plus-S31",
+  "chip": "ESP32-S31",
+  "chip_id": 32,
+  "layout": "metalio-s31-dual-5m-v1",
+  "minimum_base_version": "1.0.0",
+  "notes": "zOnhand OS v1.0 (2.0.0-zn) — Bản phát hành cho Metalio E-Ink 4.7 Plus (ESP32-S31). Giữ nguyên phân vùng 5 MiB, hỗ trợ nâng cấp Zero-USB qua SD/Wi-Fi và nạp Web Serial.",
+  "artifacts": {
+    "app": {
+      "file": "zOnhand_metalio47_firmware.bin",
+      "path": "./releases/zOnhand_metalio47_firmware.bin",
+      "offset": "0x10000",
+      "size": 4445536,
+      "sha256": "b5d35edd6825fcc0247e0b16ee91124418f13ee6d864698e0d72c732bbf47b99"
+    },
+    "full": {
+      "file": "zOnhand_metalio47_full.bin",
+      "path": "./releases/zOnhand_metalio47_full.bin",
+      "offset": "0x0",
+      "size": 4511072,
+      "sha256": "1e091682c84618763c1239b3c7482de5f40fe6e28218fca2d0af99b62591162b"
+    },
+    "bootloader": {
+      "file": "bootloader.bin",
+      "path": "./releases/bootloader.bin",
+      "offset": "0x2000",
+      "size": 22448,
+      "sha256": "252696552318e83a1c9f6c0cb44b2bd435dd2146c0413fe7fccdc19acc0c10f1"
+    },
+    "partitions": {
+      "file": "partitions.bin",
+      "path": "./releases/partitions.bin",
+      "offset": "0x8000",
+      "size": 3072,
+      "sha256": "6a5500c826a7957e06233d2a580e8378106ce88a31db2857ccb5333a3c5f84bc"
+    },
+    "ota_data_initial": {
+      "file": "ota_data_initial.bin",
+      "path": "./releases/ota_data_initial.bin",
+      "offset": "0xD000",
+      "size": 8192,
+      "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f"
+    }
+  }
+}

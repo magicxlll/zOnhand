@@ -1,0 +1,7 @@
+name = "zhub-eink-gateway"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+[vars]
+GATEWAY_MODE = "hybrid"
+DEFAULT_SOURCE = "demo_ztruyen"

@@ -1,0 +1,13 @@
+{
+  "id": "metalio47",
+  "name": "zOnhand OS Metalio 4.7",
+  "idf_target": "esp32s31",
+  "project": "dpReader",
+  "image_chip_id": 32,
+  "bootloader_offset": 8192,
+  "version": "2.0.0-zn",
+  "sdkconfig": "sdkconfig.defaults",
+  "partitions": "partitions.csv",
+  "settings_namespace": "metalio_s31",
+  "online_ota": true
+}

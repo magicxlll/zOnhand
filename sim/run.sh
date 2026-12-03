@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # zOnhand Simulator Launcher
-# Default: dpReader31 (Metalio E-Ink 4 Plus, 684x1216 4bpp, Tiếng Việt)
-# Legacy:  CloudZao ebook_sim (--legacy)
+# Default: zOnhand OS v2.0.0-zn (Metalio E-Ink 4 Plus, 684x1216 4bpp)
+# Options: --dpreader (upstream simulator), --legacy (CloudZao ebook_sim)
 # ==============================================================================
 
 set -euo pipefail
@@ -38,13 +38,26 @@ if [ "${1:-}" = "--legacy" ] || [ "${1:-}" = "--cloudzao" ]; then
         "$EMU/build-ebook/bin/ebook_sim" -b sdl
 fi
 
-# Primary simulator: dpReader31
-DP_SIM_DIR="$HERE/dpReader-sim"
-if [ ! -x "$DP_SIM_DIR/dpReader_sim" ]; then
-    echo ">> Building dpReader_sim..."
-    make -C "$DP_SIM_DIR" -j"$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
+if [ "${1:-}" = "--dpreader" ]; then
+    shift
+    DP_SIM_DIR="$HERE/dpReader-sim"
+    if [ ! -x "$DP_SIM_DIR/dpReader_sim" ]; then
+        echo ">> Building dpReader_sim..."
+        make -C "$DP_SIM_DIR" -j"$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
+    fi
+    echo ">> Running dpReader_sim (Metalio E-Ink 4 Plus)..."
+    cd "$DP_SIM_DIR"
+    exec ./dpReader_sim "$@"
 fi
 
-echo ">> Running dpReader_sim (Metalio E-Ink 4 Plus)..."
-cd "$DP_SIM_DIR"
-exec ./dpReader_sim "$@"
+if [ "${1:-}" = "--zonhand" ]; then
+    shift
+fi
+
+ZN_SIM_DIR="$HERE/zonhand-sim"
+echo ">> Building zonhand_sim..."
+make -C "$ZN_SIM_DIR" -j"$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
+
+echo ">> Running zonhand_sim (zOnhand OS v2.0.0-zn)..."
+cd "$ZN_SIM_DIR"
+exec ./zonhand_sim "$@"

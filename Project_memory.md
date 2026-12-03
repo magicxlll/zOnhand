@@ -59,29 +59,58 @@ Mục tiêu (chốt 2026-10-28, sau phỏng vấn intent):
 - [x] **Interactive Emulator Integration (T2' + NVS + HW Keys + Top Status Bar + Standby Mode):** tích hợp toàn diện NVS persistence, physical keys mapping (P/p: Standby toggle, B/b: Home, VOL+/VOL- navigation & page turn), top status bar (pin BQ27220, đồng hồ PCF8563, tên màn hình), và màn hình chờ Standby (wallpaper e-paper, đồng hồ lớn, thông số pin, wake on any key). Đã verify PASS 100% 7 bước qua `test_t2_shell` (commit `ca9fbe9`).
 - [x] **Phase 1 Master Verification Suite (`sim/test_phase1.sh`):** bộ kiểm thử tự động một lệnh chạy qua cả 5 module: Interactive Emulator -> TCA9555 & Keys -> BQ27220 & RTC -> Micro-unit Shims -> Firmware Boot `Application::Start()`. PASS 100% Green (commit `f0f3c2a`).
 - [x] **dpReader31 Native macOS Simulator (`sim/dpReader-sim/`):**
-  - Clone repo firmware chính thức hoạt động trên máy thật: `https://github.com/dephia31/dpReader31.git` vào `vendor/dpReader31/` (READ-ONLY, không sửa bất kỳ dòng code nào trong vendor).
+  - Clone repo firmware chính thức hoạt động trên máy thật: `https://github.com/dephia31/dpReader31.git` vào `vendor/dpReader31/` (READ-ONLY, không sửa bất kỳ dòng code nào trong vendor). Cập nhật phiên bản mới nhất **`v1.1.9-vn`** (tối ưu PSRAM, FreeType monochrome hinting, KoSync auto-sync).
   - Hoàn thiện trình giả lập native macOS arm64 (`sim/dpReader-sim`):
     - Đồ họa: EPDiy 4bpp Grayscale framebuffer 684×1216, cửa sổ SDL2 800×1216 tích hợp thanh bezel 4 phím cứng Metalio (POWER, VOL+, VOL-, AI).
     - Cảm ứng: I2C CST836U chạm & vuốt mượt mà.
     - Lưu trữ: VFS hooking trong suốt chuyển hướng `/sdcard/...` và `/flash/...` sang `./storage/`.
-    - Phông chữ & Assets: Assembly arm64 embedding nhúng `builtin.ttf` hỗ trợ tiếng Việt đầy đủ (`v1.1.6-vn`).
+    - Phông chữ & Assets: Assembly arm64 embedding nhúng `builtin.ttf` hỗ trợ tiếng Việt đầy đủ.
     - NVS Shim: Key-value store hỗ trợ đầy đủ iterators (`nvs_entry_find`) phục vụ quét sách và lưu tiến độ đọc.
     - Thread-safety: Main thread guard trong `vTaskDelay` loại bỏ hoàn toàn lỗi crash macOS Cocoa `nextEventMatchingMask`.
   - Đã kiểm tra tự động và thủ công PASS 100%: 4 tab chính (Trang chủ, Kệ sách, Tệp tin, Cài đặt), mở sách (sample.txt, epub), căn lề layout trang, lật trang phím cứng VOL-, phím tắt AI & POWER.
   - Launcher click đúp chạy ngay: `Chay_dpReader.command`, `Mo_May_Ao.command`, `sim/run.sh`.
-- [x] **Hallmark Design — Thiết kế máy ảo thực tế Metalio E-Ink 4.7 Plus & Map 6 phím chức năng (2026-10-30):**
-  - Thiết kế lại toàn bộ khung máy ảo SDL2 (`CANVAS_W=980, CANVAS_H=1510`) mô phỏng 1:1 phần cứng thực tế từ ảnh chụp:
-    - Vỏ nhôm CNC nguyên khối anodized bạc matte, bo góc R32, vát cạnh kép dual-light chamfer, hốc màn hình chìm E-Ink 4.7" (684×1216 4bpp Grayscale) tỷ lệ 71×122mm.
-    - Bộ 6 phím chức năng map chuẩn xác phần cứng và firmware dpReader31:
-      - (1) Phím cứng Nguồn: Cạnh phải trên (`sim_hw_inject_power()`, phím `P` / `Esc`).
-      - (2) Phím cứng Tăng/Giảm: Rocker cạnh phải giữa (`sim_hw_inject_volume(+1)` và `-1`, phím `Up`/`Down`, `K`/`J`).
-      - (3) Phím cứng Back: Cạnh phải dưới (tap `(64, 100)`, thoát chế độ đọc sách về kệ, phím `B` / `Backspace`).
-      - (4) Phím cảm ứng Home: Cằm dưới bên trái, nút tròn hổ phách (`UI_KEY_2` tại `x=100, y=1600`, phím `H`).
-      - (5) Phím cảm ứng Chuyển trang lui: Cằm dưới bên phải viên nhộng trái `◀` (`UI_KEY_1` tại `x=200, y=1600`, phím `[` / `,` / `Left`).
-      - (6) Phím cảm ứng Chuyển trang tới: Cằm dưới bên phải viên nhộng phải `▶` (`UI_KEY_3` tại `x=300, y=1600`, phím `]` / `.` / `Right`).
-    - Nhãn callout số `01` - `06` màu cam san hô sang trọng với phím tắt `T` bật/tắt linh hoạt.
-    - Phản hồi xúc giác quang học (tactile amber flash) thời gian thực khi click chuột hoặc bấm phím tắt.
-    - Bộ kiểm thử hồi quy tự động `./sim/run.sh --test` kiểm tra PASS 100% tất cả 6 phím, xuất ảnh nguyên bản `docs/ref/simulator_device_hallmark.png`.
+- [x] **Hallmark Design & Khóa Tỷ lệ 71:122 theo Render Sản Phẩm (2026-10-30):**
+  - Chuẩn hóa ngoại hình máy ảo theo đúng ảnh render sản phẩm thực tế (71mm × 122mm × 7.8mm):
+    - Tỷ lệ 2 cạnh chuẩn xác tuyệt đối `71 : 122` (Logical canvas: `CANVAS_W=852, CANVAS_H=1464`, cửa sổ desktop: `497 x 854`).
+    - Khóa tỷ lệ kéo giãn cửa sổ (Aspect Ratio Lock): Tích hợp Cocoa API `[nswin setContentAspectRatio:NSMakeSize(71, 122)]` & `[nswin setAspectRatio:NSMakeSize(71, 122)]` kết hợp bộ lọc `SDL_WINDOWEVENT_RESIZED`. Khi người dùng kéo góc hoặc cạnh, máy ảo tự động co giãn đồng thời 2 cạnh theo đúng tỷ lệ 71 : 122, ngăn chặn hoàn toàn méo hình.
+    - Khung viền Render (Bezel): Tạo texture unibody nguyên khối (`assets/metalio_chassis_render.png` và nhúng `src/chassis_asset.h`) chuẩn xác:
+      - Cạnh trên chuẩn hướng (top is top), các góc bo CNC chamfer đối xứng hoàn hảo, sạch sẽ 100% không dính text hay thanh trạng thái ảo bị ngược.
+      - Cạnh dưới (chin) tích hợp nút tròn Home cảm ứng và 2 viên nhộng Prev/Next.
+      - Phím bấm cạnh phải (Power, Vol+/Vol-, AI) nhô ra trực tiếp với hiệu ứng kim loại vát khối 3D (chamfer highlight, drop shadow) và **loại bỏ hoàn toàn vạch nền trắng** để nổi khối sắc nét.
+      - Nền ngoài máy ảo: Studio dark tone (`#222428`) tôn vinh thân máy kim loại trắng ngọc trai và các phím cam anodized.
+    - Màn hình hiển thị: Đặt chính xác tại `(X=84, Y=96, W=684, H=1216)`, hiển thị trực tiếp nội dung fw thật (4bpp Grayscale E-Ink) với cảm ứng trực tiếp (chạm lật trang, duyệt menu, chọn sách, gõ phím).
+  - Map đầy đủ các nhóm phím và điều hướng toàn diện:
+    - (1) Nhóm phím cứng:
+      - Nút Nguồn: Cạnh phải trên (`sim_hw_inject_power()`, phím `P` / `Esc`; giữ im >1.5s kích hoạt menu Nguồn Shutdown/Sleep `READ_PICO_PMU_KEY_LONG`).
+      - Nút Tăng/Giảm âm lượng: Rocker cạnh phải giữa (`sim_hw_inject_volume(+1)` và `-1`, lật trang tới/lui khi đọc sách, phím `Up`/`Down`, `K`/`J`, `PageUp`/`PageDown`; giữ im tự động lặp mượt mà mỗi 220ms).
+      - Nút AI: Cạnh phải dưới (`sim_hw_inject_ai(METALIO_AI_SHORT)` mở Quick Menu AI / AI Q&A, phím `A` / `M`; giữ im >800ms kích hoạt `METALIO_AI_LONG`).
+    - (2) Nhóm phím cảm ứng & Điều hướng về Trang chủ (Home):
+      - Cảm ứng màn hình: Chạm trực tiếp; giữ im chuột trên màn hình truyền liên tục trạng thái chạm để chọn văn bản hoặc menu ngữ cảnh.
+      - Phím Home cảm ứng (Nút tròn cam cằm dưới trái, phím `H`, `Escape`, `B`): Luôn đảm bảo quay về Trang chủ từ bất kỳ đâu (khi đang đọc sách, tự động điều hướng thoát về kệ sách và chuyển sang tab Trang chủ).
+      - Phím Lật trang lui (Prev): Viên nhộng cằm dưới phải bên trái (`UI_KEY_1` tại `x=200, y=1600`, phím `[` / `,` / `Left`).
+      - Phím Lật trang tới (Next): Viên nhộng cằm dưới phải bên phải (`UI_KEY_3` tại `x=300, y=1600`, phím `]` / `.` / `Right`).
+    - Phản hồi xúc giác quang học thời gian thực: Phím sáng rực rỡ đúng viền khối tại thời điểm nhấn giữ và **tắt đi ngay lập tức khi thả tay**, không có độ trễ hay khối vuông che khuất.
+    - Nhãn chỉ dẫn phím tắt (callout badges) có thể bật/tắt linh hoạt bằng phím `T` (mặc định ẩn).
+  - Kiểm thử tự động `./sim/run.sh --test` PASS 100% tất cả các nút, giữ phím (hold), lật trang, và thoát đọc sách về Trang chủ, xuất ảnh [docs/ref/simulator_device_hallmark.png](file:///Volumes/ZMac1TB/Workspace/StudioProjects/zOnhand/docs/ref/simulator_device_hallmark.png).
+- [x] **Nâng cấp mức độ mô phỏng phần cứng lên ~85%+ (Giai đoạn 1 - 2026-10-30):**
+  - **Đèn nền quang học 2 kênh (Dual-channel Frontlight)**: Tích hợp logic PWM 2 kênh độc lập (Daylight Cool LED `215, 235, 255` & Candlelight Amber Warm LED `255, 210, 130`) trong `sim_hw.c` và hiển thị pha trộn quang học additive trong `sim_device_ui.c`. Bật/tắt nhanh bằng phím `F`.
+  - **Phản hồi âm thanh gõ xúc giác (Haptic Tactile Click)**: Liên kết `AudioToolbox` framework trên macOS với `AudioServicesPlaySystemSound(1104)`, tái hiện âm thanh click cơ học tức thì (<1ms) cho mọi thao tác bấm phím vật lý, chạm màn hình và lật trang.
+  - **Mô phỏng trọng lực SC7A20H & Hướng đọc chữ (Orientation Reflow)**: Tích hợp cảm biến gia tốc và lật hướng đọc ngang / dọc bằng phím `R`.
+  - **Mô phỏng vật lý hạt mực điện tử (E-Ink Physics & Ghosting Simulator)**: Xây dựng bộ gia tốc lưu ảnh vi hạt (ghosting accumulator buffer `s_ghost_buffer`) trong `src/sim_eink.c` và `src/sim_eink.h`:
+    - Lật trang cục bộ (partial refresh) tạo vệt mờ mực tồn lưu tự nhiên (~15% opacity).
+    - Làm tươi toàn phần (anti-fade full refresh) kích hoạt chu kỳ đảo chiều điện tích DC-balance (waveform blink: Invert -> White -> Sharp settled image) và xóa sạch 100% hiện tượng lưu ảnh.
+    - Phím tắt `G` cho phép bật/tắt chế độ vật lý E-Ink tức thì.
+  - **Socket mạng Host cho KoSync & OPDS (Host Network Bridge)**: Kết nối API mạng với macOS socket và `curl` để đồng bộ tiến độ đọc sách KoSync và tải sách online từ thư viện mở OPDS.
+- [x] **Giao diện 1-Click (App Launcher) cho macOS (Giai đoạn 2 - 2026-10-30):**
+  - Xây dựng ứng dụng native macOS Swift AppKit: `zOnhand.app` (nằm trực tiếp tại thư mục gốc dự án) và script `Mo_May_Ao.command`:
+    - **Bộ chọn hồ sơ firmware (Profile Selector)**: Hỗ trợ chọn giữa `dpReader31 (Tiếng Việt v1.1.9-vn)`, `CloudZao Metalio Plus (AI & Checklist)`, hoặc `Custom Firmware / Virtual SD`.
+    - **Khu vực kéo thả 1-Click (Dropzone)**: Cho phép kéo thả trực tiếp file `.bin` (Firmware), `.epub` / `.txt` (Sách), hoặc `.ttf` (Phông chữ) vào cửa sổ launcher; hệ thống tự động phân tích header, kiểm tra magic byte `0xE9`, và cài đặt tự động vào đúng thư mục thẻ nhớ ảo `storage/`.
+    - **Nút bấm 1-Click**:
+      - `🚀 KHỞI CHẠY MÁY ẢO`: Chạy máy ảo ngay lập tức không cần mở Terminal.
+      - `📂 Thẻ SD`: Mở thư mục `storage/` trong Finder chỉ với 1 click.
+      - `🔄 Làm Mới`: Tự động biên dịch lại mã nguồn khi có thay đổi.
+      - `Nhật ký hoạt động (Console Log)`: Hiển thị trực tiếp log hoạt động của máy ảo ngay trong giao diện Launcher.
+  - Đã đóng gói thành bundle `zOnhand.app` chuẩn macOS (Info.plist, executable arm64 native).
 - [ ] **Chờ user review:** danh sách tính năng RickyOS trong `docs/feature-list-recommended.md` (quyết Phase 2 scope).
 
 ### Decision (user chốt 2026-10-29, bản đầy đủ)
@@ -117,5 +146,19 @@ Mục tiêu (chốt 2026-10-28, sau phỏng vấn intent):
 - `firmware-reference/` — `RickyOS-Plus-1.2.9-full.bin` + output REA
 - `sim/dpReader-sim/` — native simulator chạy dpReader31 (EPD 684×1216, CST836U, phím Metalio)
 - `sim/ebook-emulator/` — harness native (copy từ `vendor/.../tools/ebook/emulator/`, `lvgl/` = symlink)
-- `sim/run.sh` — launcher chạy sim (mặc định dpReader31, `--legacy` chạy ebook-emulator)
-- `Chay_dpReader.command` / `Mo_May_Ao.command` — launcher click đúp chạy ngay từ Finder macOS
+- `sim/run.sh` — launcher chạy sim (mặc định zOnhand OS, `--dpreader`, `--legacy`)
+- `Chay_dpReader.command` / `Mo_May_Ao.command` / `Mo_Web_Flasher.command` — launcher click đúp macOS
+
+## 7. Mốc Hoàn Thành zOnhand OS v2.0.0-zn (`2026-12-04`)
+
+- **Firmware thật ESP32-S31 (`firmware/zonhand-os/`):** Fork từ `dpReader31` (`ESP-IDF v6.1`, Apache-2.0, giữ `vendor/` read-only).
+  - Build & verify qua `firmware/zonhand-os/tools/build_zonhand.py` và `verify_zonhand_release.py`: `app.bin = 4,445,536` bytes (`4.24 MB`, còn trống `797,344` bytes trong slot `ota_0` 5 MiB), `chip_id=32` (`ESP32-S31`), `flash_mode=DIO`, `version="2.0.0-zn"`, `project_name="Kiikoread_Metalio_S31"`, tương thích nâng cấp Zero-USB từ `dpReader31` (bảng phân vùng `5 MiB` giữ nguyên kèm rollback phần cứng).
+  - Tính năng cốt lõi:
+    - **TTS 3 tầng + Plan C Studio + Audio (`components/zonhand_audio/` + `main/net/ztts_engine.c` + `main/apps/app_tts_player.c`):** Tầng 1 Edge Neural MP3 (`Z-Hub`), Tầng 2 BYOK Gemini TTS, Tầng 3 `vtts` C99 offline (`/sdcard/voices/*.vtts`), Tầng 4 Studio `.mp3`+`.sync.json`; LPF Butterworth 6.5 kHz + Sonic 0.7x–2.0x về 16 kHz I2S; điều khiển BT Classic `BH1098G` (UART `TX=39/RX=38` @ 115200 bps) và Lock-Screen Live TTS Caption (`boards/metalio47/src/main/sleep.c`).
+    - **Z-Truyen Online / Google Drive & Truyện Tranh (`main/net/zhub_client.c` + `apps/app_ztruyen.c` + `apps/app_comic.c`):** Chế độ A (`Z-Hub`) + Plan C (`ZHUB_MODE_LAN`), tải EPUB/TXT/CBZ, đọc truyện tranh `.cbz` / online 684×1216 Floyd-Steinberg 16 mức xám (tự mở `.cbz` trong `app_files.c`).
+    - **Trợ lý AI BYOK & Web Portal (`main/net/zai_client.c` + `apps/app_ai_assistant.c` + `components/read_pico_transfer/upload.html`):** Hỗ trợ Gemini (`gemini-2.5-flash`) & Groq (`llama-3.3-70b-versatile`), lưu key an toàn trong NVS (chỉ ghi, không trả plaintext qua HTTP GET).
+    - **Editorial Zen Theme (`main/ui/ui_zen_theme.c`):** Bảng chỉnh đậm chữ E-Ink 11 nấc (`-5..+5`) cho khung đọc sách (không làm bẩn page cache) & lịch đèn nền Nóng/Lạnh tự động theo RTC `PCF8563`.
+- **Gateway `Z-Hub` (`gateway/zhub-eink-gateway/`):** Node 20+ / Cloudflare Worker zero-deps (Edge Neural TTS, Google Drive proxy, adapter truyện + Plan C LAN bridge), `node --test`: **11/11 PASS**.
+- **Hallmark Web Flasher (`web/flasher/` + `scripts/launch_flasher.sh` + `Mo_Web_Flasher.command`):** Hỗ trợ Zero-USB OTA & Web Serial ESP32-S31 (`resetIntoApp()`, backup 16MB, SHA-256 verify), kiểm tra asset HTTP 200 PASS.
+- **Giải pháp kết nối USB Mac M4 (`docs/MAC_M4_USB_FLASH_GUIDE.md` + `scripts/diagnose_mac_usb.sh`):** Mac M4 **KHÔNG bắt buộc flash bằng Windows**; RCA gồm cáp C-to-C thiếu điện trở pull-down `5.1 kΩ` CC1/CC2 + `GPIO36` USJ mux (`--no-stub`, `esptool >= 5.6`). Phương án ưu tiên là **Zero-USB OTA** trực tiếp trên `dpReader31`.
+- **Simulator E2E & Visual QA (`sim/zonhand-sim/` + `sim/test_zonhand.sh`):** PASS 100% 6 màn hình QA (Home, Z-Truyen Live, CBZ 16-gray, TTS Player + `tts_capture.wav` `rms=1723.4`, AI Assistant, Zen Contrast `-5..+5`) và `pico_ota_inspect()` trên file `.bin` thật.
