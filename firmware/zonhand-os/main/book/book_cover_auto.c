@@ -95,13 +95,6 @@ static void fill(cover_canvas_t *c, int x0, int y0, int x1, int y1, uint8_t gray
         for (int x = x0; x < x1; ++x) put(c, x, y, gray4);
 }
 
-static void outline(cover_canvas_t *c, int inset, uint8_t gray4) {
-    fill(c, inset, inset, (int)c->width - inset, inset + 1, gray4);
-    fill(c, inset, (int)c->height - inset - 1, (int)c->width - inset, (int)c->height - inset, gray4);
-    fill(c, inset, inset, inset + 1, (int)c->height - inset, gray4);
-    fill(c, (int)c->width - inset - 1, inset, (int)c->width - inset, (int)c->height - inset, gray4);
-}
-
 static size_t cp_bytes(const char *p) {
     unsigned char c = (unsigned char)*p;
     if (!c) return 0;
@@ -263,82 +256,43 @@ static void paper_grain(cover_canvas_t *c, uint64_t seed, uint8_t base) {
         }
 }
 
-static void dark_library(cover_canvas_t *c, const char *title, const char *author, uint64_t seed) {
-    uint8_t bg = (uint8_t)(3 + ((seed >> 8) & 1u));
+static void draw_centered_minimal_cover(cover_canvas_t *c, const char *title, const char *author,
+                                        uint64_t seed, uint8_t bg, uint8_t title_fg, uint8_t author_fg) {
     fill(c, 0, 0, (int)c->width, (int)c->height, bg);
     paper_grain(c, seed, bg);
-    outline(c, xy(7, c->width, 176), 14);
-    outline(c, xy(10, c->width, 176), 12);
     char lines[COVER_LINE_MAX][COVER_TEXT_CAP];
-    int px = title_lines(title, font_px(c, 30), font_px(c, 17),
-                         (int)c->width - xy(34, c->width, 176),
-                         xy(96, c->height, 240), xy(6, c->height, 240), 3, lines);
+    int gap = xy(6, c->height, 240);
+    int px = title_lines(title, font_px(c, 32), font_px(c, 16),
+                         (int)c->width - xy(28, c->width, 176),
+                         xy(116, c->height, 240), gap, 3, lines);
     int count = 0;
     while (count < 3 && lines[count][0]) ++count;
-    int step = px + xy(6, c->height, 240);
-    int top = xy(author && *author ? 102 : 111, c->height, 240) - count * step / 2;
-    for (int i = 0; i < count; ++i)
-        draw_text(c, (int)c->width / 2, top + i * step, px, lines[i], EPD_DRAW_ALIGN_CENTER, 15, bg);
-    int rule_y = xy(author && *author ? 186 : 190, c->height, 240);
-    fill(c, xy(65, c->width, 176), rule_y, xy(111, c->width, 176), rule_y + 1, 13);
-    if (author && *author)
-        draw_author(c, author, (int)c->width / 2, xy(198, c->height, 240),
-                    (int)c->width - xy(46, c->width, 176), font_px(c, 15),
-                    EPD_DRAW_ALIGN_CENTER, 14, bg);
+    int step = px + gap;
+    int total_h = count > 0 ? (count * px + (count - 1) * gap) : px;
+    int mid_y = (author && *author) ? xy(106, c->height, 240) : ((int)c->height / 2);
+    int top = mid_y - total_h / 2;
+    for (int i = 0; i < count; ++i) {
+        draw_text(c, (int)c->width / 2, top + i * step, px, lines[i],
+                  EPD_DRAW_ALIGN_CENTER, title_fg, bg);
+    }
+    if (author && *author) {
+        draw_author(c, author, (int)c->width / 2, top + total_h + xy(18, c->height, 240),
+                    (int)c->width - xy(36, c->width, 176), font_px(c, 14),
+                    EPD_DRAW_ALIGN_CENTER, author_fg, bg);
+    }
+}
+
+static void dark_library(cover_canvas_t *c, const char *title, const char *author, uint64_t seed) {
+    uint8_t bg = (uint8_t)(3 + ((seed >> 8) & 1u));
+    draw_centered_minimal_cover(c, title, author, seed, bg, 15, 12);
 }
 
 static void modern_whitespace(cover_canvas_t *c, const char *title, const char *author, uint64_t seed) {
-    uint8_t bg = (uint8_t)(14 + ((seed >> 9) & 1u));
-    fill(c, 0, 0, (int)c->width, (int)c->height, bg);
-    paper_grain(c, seed, bg);
-    outline(c, xy(6, c->width, 176), 4);
-    outline(c, xy(8, c->width, 176), 9);
-    char lines[COVER_LINE_MAX][COVER_TEXT_CAP];
-    int px = title_lines(title, font_px(c, 37), font_px(c, 18),
-                         (int)c->width - xy(43, c->width, 176),
-                         xy(86, c->height, 240), xy(3, c->height, 240), 3, lines);
-    int step = px + xy(3, c->height, 240);
-    for (int i = 0; i < 3 && lines[i][0]; ++i)
-        draw_text(c, xy(23, c->width, 176), xy(46, c->height, 240) + i * step,
-                  px, lines[i], EPD_DRAW_ALIGN_LEFT, 2, bg);
-    int left = xy(24, c->width, 176);
-    fill(c, left, xy(139, c->height, 240), left + 1,
-         xy(author && *author ? 185 : 203, c->height, 240), 5);
-    if (author && *author)
-        draw_author(c, author, left, xy(190, c->height, 240),
-                    xy(100, c->width, 176), font_px(c, 15), EPD_DRAW_ALIGN_LEFT, 3, bg);
-    int accent_x = xy(135 + (unsigned)((seed >> 15) & 3u), c->width, 176);
-    fill(c, accent_x, xy(161, c->height, 240),
-         accent_x + xy(18, c->width, 176), xy(204, c->height, 240), 12);
-    fill(c, accent_x + xy(13, c->width, 176), xy(182, c->height, 240),
-         accent_x + xy(24, c->width, 176), xy(209, c->height, 240), 8);
+    draw_centered_minimal_cover(c, title, author, seed, 15, 1, 6);
 }
 
 static void split_dark_cover(cover_canvas_t *c, const char *title, const char *author, uint64_t seed) {
-    int panel_bottom = xy(108, c->height, 240);
-    fill(c, 0, 0, (int)c->width, panel_bottom, 4);
-    fill(c, 0, panel_bottom, (int)c->width, (int)c->height, 15);
-    fill(c, 0, panel_bottom, (int)c->width, panel_bottom + 3, 8);
-    for (int y = panel_bottom + 7; y < (int)c->height; y += 8)
-        fill(c, 0, y, (int)c->width, y + 1, 14);
-    char lines[COVER_LINE_MAX][COVER_TEXT_CAP];
-    int px = title_lines(title, font_px(c, 34), font_px(c, 14),
-                         (int)c->width - xy(28, c->width, 176),
-                         xy(58, c->height, 240), xy(2, c->height, 240), 3, lines);
-    int step = px + xy(2, c->height, 240);
-    for (int i = 0; i < 3 && lines[i][0]; ++i)
-        draw_text(c, (int)c->width / 2, xy(13, c->height, 240) + i * step,
-                  px, lines[i], EPD_DRAW_ALIGN_CENTER, 15, 4);
-    int rule_y = xy(77, c->height, 240);
-    fill(c, xy(14, c->width, 176), rule_y, xy(162, c->width, 176), rule_y + 1, 13);
-    if (author && *author)
-        draw_author(c, author, xy(15, c->width, 176), xy(84, c->height, 240),
-                    (int)c->width - xy(30, c->width, 176), font_px(c, 13),
-                    EPD_DRAW_ALIGN_LEFT, 14, 4);
-    char number[8];
-    snprintf(number, sizeof(number), "%04u", (unsigned)((seed >> 16) % 10000u));
-    draw_text(c, xy(161, c->width, 176), xy(96, c->height, 240),
-              font_px(c, 10), number, EPD_DRAW_ALIGN_RIGHT, 11, 4);
+    draw_centered_minimal_cover(c, title, author, seed, 14, 1, 6);
 }
 
 bool book_auto_cover_render(const char *identity, const char *title, const char *author,

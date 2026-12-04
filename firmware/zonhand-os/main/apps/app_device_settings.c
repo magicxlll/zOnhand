@@ -620,9 +620,11 @@ static void settings_editor_open(settings_editor_mode_t mode) {
     const char *val = "";
     bool ascii_only = false;
     switch (mode) {
-        case EDITOR_DEVICE_NAME:
-            val = app_settings_device_name();
+        case EDITOR_DEVICE_NAME: {
+            const char *raw_dev = app_settings_device_name();
+            val = (!raw_dev[0] || !strcmp(raw_dev, "dpReader")) ? "" : raw_dev;
             break;
+        }
         case EDITOR_SIGNATURE:
             val = app_settings_status_signature();
             break;
@@ -1317,8 +1319,10 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
     }
     if (s_page == SETTINGS_PROFILE) {
         back_header(fb, "Hồ sơ cá nhân");
-        settings_line(fb, 42, 214, 21, "Tùy chỉnh tên thiết bị & ảnh đại diện", EPD_DRAW_ALIGN_LEFT, false);
-        row(fb, 266, "Tên thiết bị", app_settings_device_name());
+        settings_line(fb, 42, 214, 21, "Tùy chỉnh tên chủ thiết bị & ảnh đại diện", EPD_DRAW_ALIGN_LEFT, false);
+        const char *raw_dev = app_settings_device_name();
+        const char *shown_dev = (!raw_dev[0] || !strcmp(raw_dev, "dpReader")) ? "zOnhand" : raw_dev;
+        row(fb, 266, "Tên chủ thiết bị", shown_dev);
         row(fb, 366, "Đổi ảnh đại diện", app_settings_avatar_path()[0] ? "Đã chọn ảnh  ›" : "Biểu tượng mặc định  ›");
         settings_navigation(fb);
         return;
@@ -1347,8 +1351,8 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         const char *desc = "";
         switch (s_editor_mode) {
             case EDITOR_DEVICE_NAME:
-                title = "Tên thiết bị";
-                desc = "Hiển thị trên thẻ hồ sơ trong phần Cài đặt";
+                title = "Tên chủ thiết bị";
+                desc = "Hiển thị ở lời chào Trang chủ & Hồ sơ cá nhân";
                 break;
             case EDITOR_SIGNATURE:
                 title = "Chữ ký thanh trạng thái";
@@ -2613,7 +2617,7 @@ save_text:
     switch (s_editor_mode) {
         case EDITOR_DEVICE_NAME:
             if (!s_editor[0]) {
-                snprintf(s_editor_notice, sizeof(s_editor_notice), "Tên thiết bị không được để trống");
+                snprintf(s_editor_notice, sizeof(s_editor_notice), "Tên chủ thiết bị không được để trống");
                 return APP_REDRAW_PAGE;
             }
             app_settings_set_device_name(s_editor);

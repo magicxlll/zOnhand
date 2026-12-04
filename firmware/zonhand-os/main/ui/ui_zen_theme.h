@@ -155,8 +155,11 @@ void ui_press_draw_quote_glyph(uint8_t *fb, int x, int y, uint8_t gray);
 /// Press colophon diamond mark framed by horizontal hairlines (-- <> --).
 void ui_press_draw_diamond_mark(uint8_t *fb, int cx, int cy, int r, uint8_t gray);
 
-/// Bespoke zOnhand architectural/woodblock book cover (4 clean variants, spine groove, zero dot badges).
+/// Bespoke zOnhand architectural/woodblock book cover (3 clean unadorned variants).
 void ui_press_draw_book_cover(uint8_t *fb, EpdRect box, const char *title, const char *meta, uint32_t seed);
+
+/// Strip unsupported non-Latin glyphs and normalize underscores for clean E-Ink cover typography.
+void ui_press_sanitize_cover_title(char *buf, size_t cap);
 
 /* ---- Magazine Masthead, Collector Seals, Medals & Blind-Bag Primitives (v2.2) ---- */
 

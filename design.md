@@ -1,27 +1,30 @@
-# Design — zOnhand OS v2.3 (Broadsheet Wireframe · AI Chapter Recap · Bookshelf Exhibition)
+# Design — zOnhand OS v2.4 (Clean Broadsheet · Owner Greeting · Centered Covers · 3D Perspective Recent Shelf)
 
-/* Hallmark · route: custom (bespoke) · structure: Asymmetric Magazine Header + Giant Hero 62% + Pure Heraldic Crest & Telemetry 38% + Equal-Height Perspective Bookshelf · idea: "Broadsheet literary workspace with two-line display greeting, right weekly calendar + quote, giant hero cover with AI chapter-so-far recap, clickable bibliophile crest, and equal-height receding bookshelf" */
+/* Hallmark · route: custom (bespoke) · structure: Asymmetric Clean Broadsheet + Personal Owner Greeting + Giant Unadorned Hero 62% + Pure Heraldic Crest & Telemetry 38% + True 3D Perspective Trapezoid Shelf · idea: "Strip redundant rules, progress bars, and cover ornaments so typography, photography, personalized owner greeting, and 3D perspective book covers command an airy 16-gray E-Ink front page" */
 /* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 */
 /* Hallmark · nav: bespoke-architectural-ink-rail (5 equal press columns + double top rule + 5px active top bar + 0xE0 fill) · contrast: pass (40-41, 16-gray >= 4.5:1) · honest: pass (46) · tokens: pass (48) · icons: pass (30, 0 emoji) · headers: roman-only (38a) · tags: vertical-stack-only (54) */
 
-Hệ thống thiết kế độc bản (**single source of truth**) cho `zOnhand OS` trên máy đọc sách **Metalio E-Ink 4 Plus (`684×1216`, 4bpp 16 tông xám `0x00..0xF0`)**. Hoàn thiện theo bố cục tạp chí bất đối xứng, cơ chế **Tóm tắt chương đến vị trí đọc hiện tại** (`zrecap_chapter.{h,c}`), kệ sách chiều sâu đều chiều cao, và ngôn ngữ thuần dân đọc sách (**Thư Phòng Tàng Thư** — *Khai Ấn · Dấu Ấn · Tàng Thư · Giọt Mực*).
+Hệ thống thiết kế độc bản (**single source of truth**) cho `zOnhand OS` trên máy đọc sách **Metalio E-Ink 4 Plus (`684×1216`, 4bpp 16 tông xám `0x00..0xF0`)**. Tinh giản tối đa các đường kẻ thừa và thanh tiến độ rậm rạp, cá nhân hóa lời chào theo tên chủ thiết bị, căn giữa toàn bộ tên sách trong bìa cũng như dưới Hero, và dựng 3 bìa sách đọc gần nhất theo **hình thang phối cảnh 3D chuẩn mực**.
 
-## Broadsheet Magazine Home (`app_dashboard.c`, `y = 66..1094`)
-1. **Asymmetric Magazine Header (`y = 66..234`):**
-   - **Trái (`x=36..218`):** Ngày tháng (`13px`) + Lời chào 2 dòng cỡ lớn kiểu tạp chí (*"Chào / buổi sáng | trưa | chiều | tối"*, faux-bold đôi `38px`) + Số ấn bản (`SỐ XXX · TẠP CHÍ ĐỌC`).
-   - **Phải Trên (`x=238..648, y=70..142`):** Lịch đọc 7 ngày gọn (`T2..CN`) có ô đóng khung ngày hôm nay + gạch hoạt động.
-   - **Phải Dưới (`x=238..648, y=152..224`):** Dải danh ngôn chạm-để-đổi (`— Tác giả · Chạm đổi câu`), **không có nút nhấn đổi câu**.
-   - **Kẻ Đôi Báo In toàn bề rộng (`y=232`)**.
+## Clean Broadsheet Home (`app_dashboard.c`, `y = 66..1084`)
+1. **Asymmetric Header Không Kẻ Thừa (`y = 66..224`):**
+   - **Trái (`x=36..218`):** Ngày tháng (`13px`) + Lời chào 3 dòng cỡ lớn theo thời gian trong ngày và **tên chủ thiết bị** lấy từ `app_settings_device_name()` (*"Chào / buổi sáng | trưa | chiều | tối, / \<Tên\>."*, mặc định *"bạn."* nếu chưa đặt). Đã **loại bỏ** dòng số ấn bản (`SỐ XXX · TẠP CHÍ ĐỌC`).
+   - **Phải Trên (`x=238..648, y=70..140`):** Lịch đọc 7 ngày gọn (`T2..CN`) có ô đóng khung ngày hôm nay; **loại bỏ** đường kẻ ngang phân cách giữa lịch và trích dẫn.
+   - **Phải Dưới (`x=238..648, y=150..224`):** Danh ngôn chạm-để-đổi thoáng nhẹ **không khung viền, không nền xám, không vạch đứng dày bên trái** (`— Tác giả · Chạm đổi câu`).
+   - **Loại bỏ** kẻ đôi báo in toàn bề rộng bên dưới Header (`y=232`), thay bằng khoảng trắng phân nhịp.
 2. **Sân Khấu Hero 62% & Thư Phòng Telemetry 38% (`y = 246..842`):**
-   - **Trái:** Ảnh bìa **Hero khổng lồ `344×476px`** center-crop đầy khung + khung sưu tập + tựa sách + thanh tiến độ + **3 nút hành động ngang hàng (`y=788`)**: **`[Tóm tắt]`** (mở `HOME_RECAP` dùng AI tóm tắt từ đầu chương đến `byte_off` hiện tại rồi nhấn `[Đọc tiếp từ vị trí này]`), **`[Đọc tiếp]`**, và **`[TTS]`**.
-   - **Phải (Không nút hộp ở đáy):**
-     - **Huy Hiệu Độc Giả chạm được (`x=554, y=290`):** Hiển thị Ấn Ký Ex-Libris hoặc Huy hiệu Sách Mở + Bậc + **Giọt Mực** + thanh kinh nghiệm; chạm vào huy hiệu sẽ mở **Thư Phòng Tàng Thư (`HOME_SALON`)**.
-     - **Chuỗi Ngày Liên Tiếp + Mục Tiêu Ngày (10 nấc)** + dòng khích lệ.
-     - **Lưới 2×2 Chuẩn Đọc Chuyên Nghiệp:** `TỐC ĐỘ (tr/h)`, `ĐỀU ĐẶN (%)`, `SỐ TRANG`, `TỔNG GIỜ`.
-     - **`DẤU ẤN KẾ TIẾP` (`X/24`)**.
-3. **Kệ Sách Chiều Sâu Đều Chiều Cao (`y = 852..1084`):**
-   - **1/3 Trái:** `GỢI Ý HÔM NAY` (`134×176px`) + gáy trang sách 3D.
-   - **2/3 Phải:** `ĐỌC GẦN ĐÂY` — **3 quyển gần nhất (không trùng bản sao macOS NFC/NFD)** đứng cạnh nhau cùng **chiều cao chuẩn `176px`**, bề rộng & mép trang 3D thu nhỏ dần (`132 / 114 / 96 px` · mép `6 / 5 / 4 px`) tạo hiệu ứng chiều sâu kệ sách trên mặt kệ chung `y=1066`.
+   - **Trái (`x=36..438`):**
+     - Ảnh bìa **Hero khổng lồ `344×478px`** (`x=63, y=248`) sạch gọn không góc ngoặc (`⌜ ⌝ ⌞ ⌟`), không bóng đổ nặng, không khung kép trang trí (chỉ áp khung sưu tập khi người dùng chủ động trang bị SR/SSR từ Tàng Thư).
+     - Tên sách căn **chính giữa trực tiếp dưới bìa Hero** (`x=235, EPD_DRAW_ALIGN_CENTER`), kèm phụ đề tiến độ nhỏ căn giữa (`% · Chương X` hoặc `Chưa mở · 0%`), **loại bỏ** thanh tiến độ đen.
+     - 3 nút hành động ngang hàng (`y=788`): **`[Tóm tắt]`** (`HOME_RECAP` chống spoil), **`[Đọc tiếp]`**, **`[TTS]`**.
+   - **Phải (`x=460..648`):**
+     - **Huy Hiệu Độc Giả chạm được (`x=554, y=288`):** Mở **Thư Phòng Tàng Thư (`HOME_SALON`)**, kèm Danh hiệu + `Bậc · Giọt Mực`; **loại bỏ** thanh XP đen dưới Giọt Mực.
+     - Chuỗi Ngày Liên Tiếp + Mục Tiêu Ngày (10 nấc) + Lưới 2×2 (`TỐC ĐỘ`, `ĐỀU ĐẶN`, `SỐ TRANG`, `TỔNG GIỜ`).
+     - **`DẤU ẤN KẾ TIẾP` (`X/24`):** Tên huy hiệu mục tiêu & tiến độ chữ gọn nhẹ, **loại bỏ** thanh tiến độ đen bên dưới.
+3. **Kệ Sách Phối Cảnh 3D & Bìa Sạch (`y = 852..1084`):**
+   - **Bìa sách procedural & fallback (`BOOK_AUTO_COVER_VERSION = 5u`, `ui_press_draw_book_cover`):** Loại bỏ toàn bộ viền trong, đường kẻ phụ, dấu kim cương, vạch gáy, mã số 4 chữ số, sticker `GỢI Ý`, gáy trang 3D nhân tạo và thanh kệ đáy; giữ mặt bìa tối giản + tên sách căn **chính giữa** bìa, đồng thời lọc bỏ glyph ngoài font (`ui_press_sanitize_cover_title`) tránh ô vuông thiếu chữ.
+   - **1/3 Trái (`GỢI Ý HÔM NAY`):** 1 bìa sách sạch (`134×176px` tại `x=69, y=892`).
+   - **2/3 Phải (`ĐỌC GẦN ĐÂY` — 3 Hình Thang Phối Cảnh 3D `draw_home_cover_trapezoid`):** 3 quyển gần nhất đứng nghiêng cùng chiều sâu thực (cạnh trái lùi xa `y=906..1054` cao `148px`, cạnh phải gần mắt `y=888..1072` cao `184px`, bề rộng `132px` tại `x=268 / 384 / 500`), vẽ từ sau ra trước (`2 -> 1 -> 0`) với vạch cắt trắng `2px` tách lớp sắc nét và ánh xạ texture chuẩn phối cảnh `u = (t * k) / (1 + t * (k - 1))`.
 
 ## Thư Phòng Tàng Thư & Tóm Tắt Chương (`zreading_awards`, `zrecap_chapter`)
 - **Ngôn ngữ thuần đọc sách:** Loại bỏ toàn bộ thuật ngữ "túi mù / nhân phẩm"; dùng **Giọt Mực**, **Phong Bì Tàng Thư** (**Phổ Bản 55% · Tuyển Bản 28% · Trân Bản 13% · Độc Bản 4%**, mốc đảm bảo `Trân 5` / `Độc 10`), 6 nhánh **Dấu Ấn × 4 cấp**, 12 ấn phẩm Ex-Libris & Khung bìa.

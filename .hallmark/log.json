@@ -28,5 +28,15 @@
     "enrichment": "open-book heraldic crest, 3d receding bookshelf page edges, chapter recap sheet",
     "nav": "bespoke-architectural-ink-rail",
     "brief": "zOnhand OS v2.3 wireframe Home, Tóm tắt chương AI, equal-height bookshelf, bibliophile press lexicon"
+  },
+  {
+    "date": "2026-12-04",
+    "macrostructure": "Clean Broadsheet + Owner Name Greeting + Centered Unadorned Covers + 3D Perspective Trapezoid Bookshelf",
+    "theme": "custom",
+    "theme_axes": "light / broadsheet-magazine-display / minimalist-archival-press",
+    "vibe": "airy monochrome editorial front page personalized greeting 3d perspective book trapezoids",
+    "enrichment": "projective trapezoid cover perspective, personalized owner salutation",
+    "nav": "bespoke-architectural-ink-rail",
+    "brief": "zOnhand OS v2.4 Clean Home removing redundant lines/bars, adding owner name greeting, centering book titles, and 3D trapezoid recent books"
   }
 ]

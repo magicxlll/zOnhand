@@ -525,7 +525,7 @@ uint32_t ui_muse_hash_str(const char *s) {
     return h;
 }
 
-static void muse_sanitize_cover_title(char *buf, size_t cap) {
+void ui_press_sanitize_cover_title(char *buf, size_t cap) {
     if (!buf || !buf[0]) return;
     /* Strip non-Latin glyphs when only Latin/VI builtin TTF is loaded, and normalize '_' to ' ' for clean wrapping. */
     char clean[80];
@@ -653,7 +653,7 @@ void ui_muse_draw_geometric_cover(uint8_t *fb, EpdRect box, const char *title, c
     snprintf(tbuf, sizeof(tbuf), "%s", (title && title[0]) ? title : "Sách");
     char *dot = strrchr(tbuf, '.');
     if (dot && dot != tbuf && (!strcmp(dot, ".epub") || !strcmp(dot, ".txt") || !strcmp(dot, ".cbz"))) *dot = '\0';
-    muse_sanitize_cover_title(tbuf, sizeof(tbuf));
+    ui_press_sanitize_cover_title(tbuf, sizeof(tbuf));
 
     char line1[64] = {0}, line2[64] = {0};
     const char *p = tbuf;
@@ -713,7 +713,7 @@ void ui_muse_draw_geometric_cover(uint8_t *fb, EpdRect box, const char *title, c
     if (meta && meta[0] && box.width >= 120) {
         char mbuf[36];
         snprintf(mbuf, sizeof(mbuf), "%s", meta);
-        muse_sanitize_cover_title(mbuf, sizeof(mbuf));
+        ui_press_sanitize_cover_title(mbuf, sizeof(mbuf));
         while (mbuf[0] && ui_text_fixed_width_px(13, mbuf) > box.width - 42) {
             size_t n = strlen(mbuf) - 1;
             while (n && ((unsigned char)mbuf[n] & 0xC0u) == 0x80u) --n;
@@ -935,74 +935,21 @@ void ui_press_draw_diamond_mark(uint8_t *fb, int cx, int cy, int r, uint8_t gray
 
 void ui_press_draw_book_cover(uint8_t *fb, EpdRect box, const char *title, const char *meta, uint32_t seed) {
     if (!fb || box.width < 48 || box.height < 64) return;
-    uint32_t variant = (seed ? seed : ui_muse_hash_str(title)) % 4u;
-    bool dark_cover = (variant == 1);
-    uint8_t bg = dark_cover ? UI_PRESS_CHARCOAL : UI_PRESS_PAPER;
-    uint8_t panel = dark_cover ? UI_PRESS_INK : UI_PRESS_WASH;
-    uint8_t fg_accent = dark_cover ? UI_PRESS_PAPER : UI_PRESS_INK;
+    uint32_t variant = (seed ? seed : ui_muse_hash_str(title)) % 3u;
+    bool dark_cover = (variant == 1u);
+    uint8_t bg = dark_cover ? UI_PRESS_CHARCOAL : (variant == 2u ? UI_PRESS_WASH : UI_PRESS_PAPER);
 
     ui_fill_round_rect(fb, box, UI_PRESS_RADIUS_SM, bg);
 
-    /* Subtle literary spine binding groove */
-    int spine_x = box.x + (box.width >= 140 ? 12 : 9);
-    ui_fill_rect_fast((EpdRect){ spine_x, box.y + 4, 1, box.height - 8 },
-                      dark_cover ? UI_PRESS_BORDER : UI_PRESS_RULE_LIGHT, fb);
-
-    int cx0 = spine_x + 7;
-    int cw = (box.x + box.width - 8) - cx0;
-    if (cw < 24) { cx0 = box.x + 6; cw = box.width - 12; }
-
-    if (variant == 0) {
-        /* Woodblock Broadsheet Frame: upper etched horizon + architectural stepped columns */
-        int art_h = (box.height * 46) / 100;
-        ui_fill_rect_fast((EpdRect){ cx0, box.y + 10, cw, art_h }, panel, fb);
-        ui_draw_round_rect(fb, (EpdRect){ cx0, box.y + 10, cw, art_h }, 2, UI_PRESS_BORDER);
-        int mid_y = box.y + 10 + (art_h * 56) / 100;
-        ui_fill_rect_fast((EpdRect){ cx0 + 4, mid_y, cw - 8, 2 }, UI_PRESS_INK, fb);
-        int cols = 5;
-        int col_w = (cw - 12) / cols;
-        for (int c = 0; c < cols; ++c) {
-            int ch = ((c % 2 == 0) ? 3 : 2) * (art_h / 6);
-            ui_fill_rect_fast((EpdRect){ cx0 + 6 + c * col_w, box.y + 10 + art_h - ch, col_w - 3, ch },
-                              (c == 2) ? UI_PRESS_CHARCOAL : UI_PRESS_BORDER, fb);
-        }
-    } else if (variant == 1) {
-        /* Inked Night Monograph: sharp white double border inset + diamond press seal */
-        ui_draw_round_rect(fb, (EpdRect){ cx0, box.y + 8, cw, box.height - 16 }, 3, UI_PRESS_PAPER);
-        ui_fill_rect_fast((EpdRect){ cx0 + 6, box.y + 18, cw - 12, 1 }, UI_PRESS_RULE_LIGHT, fb);
-        ui_press_draw_diamond_mark(fb, cx0 + cw / 2, box.y + (box.height * 30) / 100, 7, UI_PRESS_PAPER);
-        ui_fill_rect_fast((EpdRect){ cx0 + 6, box.y + (box.height * 44) / 100, cw - 12, 1 }, UI_PRESS_RULE_LIGHT, fb);
-    } else if (variant == 2) {
-        /* Diagonal Ruled Press: crisp angled etching stripes in top band */
-        int band_h = (box.height * 46) / 100;
-        ui_fill_rect_fast((EpdRect){ cx0, box.y + 10, cw, band_h }, UI_PRESS_WASH, fb);
-        for (int sx = -band_h; sx < cw; sx += 10) {
-            int x_a = cx0 + sx, y_a = box.y + 10 + band_h;
-            int x_b = x_a + band_h, y_b = box.y + 10;
-            if (x_a < cx0) { y_a -= (cx0 - x_a); x_a = cx0; }
-            if (x_b > cx0 + cw - 1) { y_b += (x_b - (cx0 + cw - 1)); x_b = cx0 + cw - 1; }
-            if (x_a <= x_b && y_b < y_a) {
-                muse_draw_thick_line(fb, x_a, y_a, x_b, y_b, 1, box.y + 10, box.y + 10 + band_h, UI_PRESS_MUTED);
-            }
-        }
-        ui_draw_round_rect(fb, (EpdRect){ cx0, box.y + 10, cw, band_h }, 2, UI_PRESS_INK);
-    } else {
-        /* Swiss Ledger Folio: solid obsidian header plaque + crisp horizontal ink lines */
-        int top_h = (box.height * 32) / 100;
-        ui_fill_rect_fast((EpdRect){ cx0, box.y + 10, cw, top_h }, UI_PRESS_CHARCOAL, fb);
-        ui_fill_rect_fast((EpdRect){ cx0, box.y + 10 + top_h + 5, cw, 2 }, UI_PRESS_INK, fb);
-        ui_fill_rect_fast((EpdRect){ cx0, box.y + 10 + top_h + 11, (cw * 65) / 100, 1 }, UI_PRESS_MUTED, fb);
-    }
-
-    /* Typography Title Band */
-    int text_top = box.y + (box.height * 54) / 100;
-    int text_w = cw - 4;
-    int title_px = box.width >= 150 ? 19 : box.width >= 100 ? 15 : 13;
+    int cx = box.x + box.width / 2;
+    int text_w = box.width - 20;
+    if (text_w < 24) text_w = box.width - 8;
+    int title_px = box.width >= 150 ? 20 : box.width >= 100 ? 16 : 13;
     char tbuf[80];
     snprintf(tbuf, sizeof(tbuf), "%s", (title && title[0]) ? title : "Sách");
     char *dot = strrchr(tbuf, '.');
     if (dot && dot != tbuf && (!strcmp(dot, ".epub") || !strcmp(dot, ".txt") || !strcmp(dot, ".cbz"))) *dot = '\0';
-    muse_sanitize_cover_title(tbuf, sizeof(tbuf));
+    ui_press_sanitize_cover_title(tbuf, sizeof(tbuf));
 
     char line1[64] = {0}, line2[64] = {0};
     const char *p = tbuf;
@@ -1043,35 +990,40 @@ void ui_press_draw_book_cover(uint8_t *fb, EpdRect box, const char *title, const
         }
     }
 
-    int foot_y = box.y + box.height - 14;
-    int max_text_y = foot_y - 6;
-    bool can_draw_line2 = (line2[0] && text_top + (title_px * 2) + 2 <= max_text_y);
-    if (!can_draw_line2 && (line2[0] || line1_truncated || p[l1])) {
+    bool has_meta = (meta && meta[0] && box.width >= 120);
+    bool two_lines = (line2[0] != '\0');
+    if (!two_lines && (line1_truncated || p[l1])) {
         muse_fit_line_ellipsis(line1, sizeof(line1), title_px, text_w);
-    } else if (can_draw_line2 && line2_clipped) {
+    } else if (two_lines && line2_clipped) {
         muse_fit_line_ellipsis(line2, sizeof(line2), title_px, text_w);
     }
 
-    if (line1[0] && text_top + title_px <= max_text_y) {
-        ui_text_fixed(fb, cx0 + 2, text_top, title_px, line1, EPD_DRAW_ALIGN_LEFT, dark_cover);
+    int line_step = title_px + 6;
+    int mid_y = box.y + box.height / 2 - (has_meta ? 10 : 0);
+    if (two_lines) {
+        ui_text_fixed_vc(fb, cx, mid_y - line_step / 2, title_px, line1, EPD_DRAW_ALIGN_CENTER, dark_cover);
+        ui_text_fixed_vc(fb, cx, mid_y + line_step / 2, title_px, line2, EPD_DRAW_ALIGN_CENTER, dark_cover);
+    } else if (line1[0]) {
+        ui_text_fixed_vc(fb, cx, mid_y, title_px, line1, EPD_DRAW_ALIGN_CENTER, dark_cover);
     }
-    if (can_draw_line2) {
-        ui_text_fixed(fb, cx0 + 2, text_top + title_px + 2, title_px, line2, EPD_DRAW_ALIGN_LEFT, dark_cover);
-    }
-    if (meta && meta[0] && box.width >= 120) {
+
+    if (has_meta) {
         char mbuf[36];
         snprintf(mbuf, sizeof(mbuf), "%s", meta);
-        muse_sanitize_cover_title(mbuf, sizeof(mbuf));
-        while (mbuf[0] && ui_text_fixed_width_px(13, mbuf) > cw - 24) {
+        ui_press_sanitize_cover_title(mbuf, sizeof(mbuf));
+        while (mbuf[0] && ui_text_fixed_width_px(13, mbuf) > text_w) {
             size_t n = strlen(mbuf) - 1;
             while (n && ((unsigned char)mbuf[n] & 0xC0u) == 0x80u) --n;
             mbuf[n] = '\0';
         }
-        ui_text_fixed_ink_vc(fb, cx0 + 2, foot_y, 13, mbuf, EPD_DRAW_ALIGN_LEFT,
-                             dark_cover ? UI_PRESS_RULE_LIGHT : UI_PRESS_MUTED);
+        int meta_y = mid_y + (two_lines ? line_step + 14 : 26);
+        if (dark_cover) {
+            ui_text_fixed_vc(fb, cx, meta_y, 13, mbuf, EPD_DRAW_ALIGN_CENTER, true);
+        } else {
+            ui_text_fixed_ink_vc(fb, cx, meta_y, 13, mbuf, EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
+        }
     }
-    ui_muse_draw_arrow_right(fb, box.x + box.width - 24, foot_y, 14,
-                             dark_cover ? fg_accent : UI_PRESS_MUTED);
+
     ui_draw_round_rect(fb, box, UI_PRESS_RADIUS_SM, UI_PRESS_BORDER);
 }
 
@@ -1307,9 +1259,8 @@ void ui_press_draw_magazine_masthead(uint8_t *fb, const char *kicker_left, const
 }
 
 void ui_press_draw_hero_collector_frame(uint8_t *fb, EpdRect cov_box, uint8_t frame_style, uint8_t equipped_seal_id) {
-    if (!fb || cov_box.width <= 0 || cov_box.height <= 0) return;
+    if (!fb || cov_box.width <= 0 || cov_box.height <= 0 || frame_style == 0u) return;
 
-    ui_press_draw_cover_shadow(fb, cov_box, 4);
     if (frame_style == 1u) {
         /* SR Khung Khắc Đồng: concentric double hairline frame + 4 midpoint diamonds */
         ui_draw_round_rect(fb, (EpdRect){ cov_box.x - 5, cov_box.y - 5, cov_box.width + 10, cov_box.height + 10 },
@@ -1332,8 +1283,6 @@ void ui_press_draw_hero_collector_frame(uint8_t *fb, EpdRect cov_box, uint8_t fr
             ui_press_draw_ex_libris_seal(fb, cov_box.x + cov_box.width - 6,
                                          cov_box.y + cov_box.height - 6, 15, equipped_seal_id, false, false);
         }
-    } else {
-        ui_press_draw_corner_ticks(fb, cov_box, 12, UI_PRESS_BORDER);
     }
 }
 
