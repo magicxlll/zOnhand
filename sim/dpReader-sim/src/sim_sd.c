@@ -26,29 +26,56 @@
 
 static char s_storage_root[1024] = "./storage";
 
+static void sim_mkdir_p(const char *path) {
+    char tmp[1024];
+    snprintf(tmp, sizeof(tmp), "%s", path);
+    size_t len = strlen(tmp);
+    if (len == 0) return;
+    if (tmp[len - 1] == '/') tmp[len - 1] = 0;
+    for (char *p = tmp + 1; *p; p++) {
+        if (*p == '/') {
+            *p = 0;
+            mkdir(tmp, 0755);
+            *p = '/';
+        }
+    }
+    mkdir(tmp, 0755);
+}
+
 void sim_vfs_init(const char *storage_root) {
     if (storage_root && *storage_root) {
         snprintf(s_storage_root, sizeof(s_storage_root), "%s", storage_root);
     }
+    sim_mkdir_p(s_storage_root);
     char buf[1024];
     snprintf(buf, sizeof(buf), "%s/sdcard", s_storage_root);
-    mkdir(buf, 0755);
+    sim_mkdir_p(buf);
     snprintf(buf, sizeof(buf), "%s/sdcard/books", s_storage_root);
-    mkdir(buf, 0755);
+    sim_mkdir_p(buf);
     snprintf(buf, sizeof(buf), "%s/sdcard/fonts", s_storage_root);
-    mkdir(buf, 0755);
+    sim_mkdir_p(buf);
     snprintf(buf, sizeof(buf), "%s/sdcard/.metalio_s31", s_storage_root);
-    mkdir(buf, 0755);
+    sim_mkdir_p(buf);
     snprintf(buf, sizeof(buf), "%s/flash", s_storage_root);
-    mkdir(buf, 0755);
+    sim_mkdir_p(buf);
     snprintf(buf, sizeof(buf), "%s/flash/books", s_storage_root);
-    mkdir(buf, 0755);
+    sim_mkdir_p(buf);
+    snprintf(buf, sizeof(buf), "%s/books", s_storage_root);
+    sim_mkdir_p(buf);
 }
 
 const char* sim_translate_path(const char* path, char* buffer, size_t buflen) {
     if (!path) return NULL;
     if (strncmp(path, "/sdcard/", 8) == 0) {
         snprintf(buffer, buflen, "%s/sdcard/%s", s_storage_root, path + 8);
+        if (access(buffer, F_OK) != 0) {
+            char alt[1024];
+            snprintf(alt, sizeof(alt), "%s/%s", s_storage_root, path + 8);
+            if (access(alt, F_OK) == 0) {
+                snprintf(buffer, buflen, "%s", alt);
+                return buffer;
+            }
+        }
         return buffer;
     }
     if (strcmp(path, "/sdcard") == 0) {

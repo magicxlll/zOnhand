@@ -1,8 +1,8 @@
 /*
- * SPDX-FileCopyrightText: 2026 dpReader
+ * SPDX-FileCopyrightText: 2026 zOnhand
  * SPDX-License-Identifier: Apache-2.0
  *
- * Module đồng bộ tiến độ đọc KOSync (KOReader Sync) cho dpReader.
+ * Module đồng bộ tiến độ đọc KOSync (KOReader Sync) cho zOnhand.
  * Hỗ trợ xác thực MD5 user/key, tính KOReader partial MD5 của file sách,
  * đẩy (PUT) và kéo (GET) tiến độ đọc qua giao thức KOReader Sync v1.
  */

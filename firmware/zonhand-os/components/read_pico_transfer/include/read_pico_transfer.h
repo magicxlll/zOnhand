@@ -16,7 +16,7 @@
 #include "esp_err.h"
 #include "read_pico_transfer_network.h"
 
-#define READ_PICO_TRANSFER_SSID "dpReader31"
+#define READ_PICO_TRANSFER_SSID "zOnhand"
 #define READ_PICO_TRANSFER_PASSWORD ""
 #define READ_PICO_TRANSFER_URL "http://192.168.4.1"
 

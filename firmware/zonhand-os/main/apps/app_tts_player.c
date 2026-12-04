@@ -84,7 +84,7 @@ static void on_ztts_event(ztts_state_t state, int sentence_idx, const char *capt
     s_ui.dirty_caption = true;
 }
 
-/* ---- Shared Layout Geometry (BookMuse Listen Bento) ---- */
+/* ---- Shared Layout Geometry (Listen Bento) ---- */
 
 static EpdRect caption_card_rect(void) {
     return (EpdRect){ TTS_UI_MARGIN, 162, TTS_UI_CONTENT_W, 240 };
@@ -202,7 +202,11 @@ static void draw_wrapped_caption(uint8_t *fb, EpdRect box, const char *text) {
 }
 
 static void draw_button_box(uint8_t *fb, EpdRect r, const char *label, bool active, bool pressed) {
-    ui_press_draw_btn(fb, r, label, UI_MUSE_ICON_NONE, active || pressed);
+    if (ui_theme_is_tactile()) {
+        ui_tactile_draw_keycap_btn(fb, r, label, UI_PRESS_ICON_NONE, active, pressed);
+    } else {
+        ui_press_draw_action_btn(fb, r, label, UI_PRESS_ICON_NONE, active || pressed);
+    }
 }
 
 static void render(app_ctx_t *ctx, uint8_t *fb) {
@@ -210,8 +214,9 @@ static void render(app_ctx_t *ctx, uint8_t *fb) {
     ui_clear_page(fb);
     ui_nav_status(fb);
     ui_nav_back(fb, 36, 79);
-    ui_text_fixed_vc(fb, 114, 113, 36, "Đọc sách nói", EPD_DRAW_ALIGN_LEFT, false);
-    ui_text_fixed_ink_vc(fb, 648, 113, 16, "3 TẦNG · AUDIO", EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
+    ui_draw_icon(fb, 126, 113, 24, UI_ICON_PH_HEADPHONES_DUOTONE, UI_PRESS_INK);
+    ui_text_fixed_vc(fb, 148, 113, 34, "Phòng Nghe TTS", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text_fixed_ink_vc(fb, 648, 113, 15, "AUDIO · ZONHAND", EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
     ui_press_draw_double_rule(fb, 36, 148, 612);
 
     /* 1. Editorial Press Hero Caption & Progress Folio */
@@ -236,13 +241,13 @@ static void render(app_ctx_t *ctx, uint8_t *fb) {
     int s_idx = ztts_get_sentence_index();
     int s_cnt = ztts_get_sentence_count();
     if (s_cnt > 0 && ztts_is_active()) {
-        snprintf(prog_str, sizeof(prog_str), "Câu %d/%d (%d%%)", s_idx + 1, s_cnt, pct);
+        snprintf(prog_str, sizeof(prog_str), "Câu %d/%d · %d%%", s_idx + 1, s_cnt, pct);
     } else {
         snprintf(prog_str, sizeof(prog_str), "%s", ztts_mode_name(ztts_get_mode()));
     }
 
     EpdRect mini_cov = { card.x + 16, card.y + 16, 86, 128 };
-    ui_press_draw_book_cover(fb, mini_cov, book, "TTS", ui_muse_hash_str(book));
+    ui_press_draw_book_cover(fb, mini_cov, book, "TTS", ui_press_hash_str(book));
 
     int tx = card.x + 116;
     int tw = card.width - 134;
@@ -253,12 +258,16 @@ static void render(app_ctx_t *ctx, uint8_t *fb) {
     draw_wrapped_caption(fb, (EpdRect){ tx, card.y + 60, tw, 110 }, line);
 
     /* Slim Progress Track */
-    EpdRect track = { card.x + 18, card.y + 184, card.width - 36, 8 };
-    ui_fill_round_rect(fb, track, 4, UI_PRESS_RULE_LIGHT);
-    if (pct > 0) {
-        int fw = (track.width * pct) / 100;
-        if (fw < 8) fw = 8;
-        ui_fill_round_rect(fb, (EpdRect){ track.x, track.y, fw, track.height }, 4, UI_PRESS_CHARCOAL);
+    if (ui_theme_is_tactile()) {
+        ui_tactile_draw_progress_gauge(fb, (EpdRect){ card.x + 18, card.y + 182, card.width - 36, 12 }, (unsigned)pct);
+    } else {
+        EpdRect track = { card.x + 18, card.y + 184, card.width - 36, 8 };
+        ui_fill_round_rect(fb, track, 4, UI_PRESS_RULE_LIGHT);
+        if (pct > 0) {
+            int fw = (track.width * pct) / 100;
+            if (fw < 8) fw = 8;
+            ui_fill_round_rect(fb, (EpdRect){ track.x, track.y, fw, track.height }, 4, UI_PRESS_CHARCOAL);
+        }
     }
     ui_text_box(fb, (EpdRect){ card.x + 18, card.y + 200, card.width - 36, 28 }, 19,
                 status, EPD_DRAW_ALIGN_LEFT, false);
@@ -278,8 +287,8 @@ static void render(app_ctx_t *ctx, uint8_t *fb) {
     snprintf(spd_txt, sizeof(spd_txt), "%.1fx", (double)zonhand_audio_get_speed());
     ui_text_fixed_vc(fb, sc.x + sc.width / 2, sc.y + 85, 30, spd_txt, EPD_DRAW_ALIGN_CENTER, false);
     EpdRect sm = speed_btn_rect(false), sp = speed_btn_rect(true);
-    ui_press_draw_btn(fb, sm, "-", UI_MUSE_ICON_NONE, s_ui.pressed_id == HIT_SPD_MINUS);
-    ui_press_draw_icon_stamp(fb, sp, UI_MUSE_ICON_PLUS, s_ui.pressed_id == HIT_SPD_PLUS);
+    ui_press_draw_btn(fb, sm, "-", UI_PRESS_ICON_NONE, s_ui.pressed_id == HIT_SPD_MINUS);
+    ui_press_draw_icon_stamp(fb, sp, UI_PRESS_ICON_PLUS, s_ui.pressed_id == HIT_SPD_PLUS);
 
     EpdRect vc = vol_card_rect();
     ui_press_draw_folio_card(fb, vc, UI_PRESS_WASH, UI_PRESS_BORDER);
@@ -295,18 +304,18 @@ static void render(app_ctx_t *ctx, uint8_t *fb) {
         if (vw > 0) ui_fill_round_rect(fb, (EpdRect){ vbar.x, vbar.y, vw, vbar.height }, 4, UI_PRESS_CHARCOAL);
     }
     EpdRect vm = vol_btn_rect(false), vp = vol_btn_rect(true);
-    ui_press_draw_btn(fb, vm, "-", UI_MUSE_ICON_NONE, s_ui.pressed_id == HIT_VOL_MINUS);
-    ui_press_draw_icon_stamp(fb, vp, UI_MUSE_ICON_PLUS, s_ui.pressed_id == HIT_VOL_PLUS);
+    ui_press_draw_btn(fb, vm, "-", UI_PRESS_ICON_NONE, s_ui.pressed_id == HIT_VOL_MINUS);
+    ui_press_draw_icon_stamp(fb, vp, UI_PRESS_ICON_PLUS, s_ui.pressed_id == HIT_VOL_PLUS);
     ui_text_fixed_vc(fb, vc.x + vc.width / 2, vc.y + 85, 24, vol_txt, EPD_DRAW_ALIGN_CENTER, false);
 
-    /* 4. TTS Tier Selector (Press Buttons) */
+    /* 4. TTS Tier Selector */
     ui_text_fixed_ink_vc(fb, TTS_UI_MARGIN, 638, 20, "Nguồn giọng đọc (3 tầng + Studio)",
                          EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     ztts_mode_t cur_mode = ztts_get_mode();
     for (int m = 0; m < ZTTS_MODE_COUNT; ++m) {
         EpdRect mr = mode_chip_rect(m);
         bool on = (cur_mode == (ztts_mode_t)m);
-        ui_press_draw_btn(fb, mr, ztts_mode_name((ztts_mode_t)m), UI_MUSE_ICON_NONE, on);
+        ui_press_draw_btn(fb, mr, ztts_mode_name((ztts_mode_t)m), UI_PRESS_ICON_NONE, on);
     }
 
     /* 5. Output Route & BH1098G Bluetooth */

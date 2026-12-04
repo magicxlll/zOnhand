@@ -10,11 +10,11 @@ extern "C" {
 #define EPD_HOR_RES 684
 #define EPD_VER_RES 1216
 
-/** T5: virtual-key strip — the 3 out-of-band touch marks on the device's right
- *  bezel (FT6336 Y=1600, X=100/200/300 -> vk_home/vk_prev/vk_next). Rendered
- *  OUTSIDE the e-paper region so the reader screen keeps its true 684x1216. */
-#define VSTRIP_W 44
-#define EPD_SIM_VIEW_W (EPD_HOR_RES + VSTRIP_W)
+/** Realistic Metalio 4.7 Plus unibody chassis integration.
+ *  Virtual buttons are now mapped directly to the authentic physical/capacitive keys.
+ *  The legacy on-screen strip is eliminated. */
+#define VSTRIP_W 0
+#define EPD_SIM_VIEW_W EPD_HOR_RES
 
 void book_reader_init(void);
 /* Register host input (SDL mouse pointer + keyboard) so the simulated

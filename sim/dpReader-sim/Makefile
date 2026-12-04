@@ -12,8 +12,10 @@ CFLAGS := -std=gnu11 -O2 -Wall -Wextra -Wno-unused-parameter -Wno-unused-functio
           -I../../vendor/dpReader31/main/factory \
           -I../../vendor/dpReader31/boards/metalio47/src/main \
           -I../../vendor/dpReader31/components/jpegdec/src \
+          -I../../vendor/dpReader31/components/metalio_hw/include \
           -I/opt/homebrew/include \
           -I/opt/homebrew/include/SDL2 \
+          -I/opt/homebrew/opt/freetype/include/freetype2 \
           -include sim_vfs_hook.h
 
 CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Wno-unused-parameter \
@@ -24,11 +26,13 @@ CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Wno-unused-parameter \
             -I../../vendor/dpReader31/components/jpegdec/src \
             -I/opt/homebrew/include
 
-LDFLAGS := -L/opt/homebrew/lib -lSDL2 -lSDL2_ttf -lpng -lz -lm -lpthread
+LDFLAGS := -L/opt/homebrew/lib -lSDL2 -lSDL2_image -lSDL2_ttf -lpng -lz -lm -lpthread -lfreetype -framework Cocoa -framework AudioToolbox
 
 SIM_C_SRCS := src/sim_main.c \
+              src/sim_fw_profiles.c \
               src/sim_device_ui.c \
               src/sim_display.c \
+              src/sim_eink.c \
               src/sim_touch.c \
               src/sim_hw.c \
               src/sim_sd.c \
@@ -36,6 +40,8 @@ SIM_C_SRCS := src/sim_main.c \
               src/sim_stubs.c \
               src/tjpgd.c \
               src/cJSON.c
+
+SIM_M_SRCS := src/sim_cocoa.m
 
 SIM_CXX_SRCS := src/nvs_shim.cpp
 
@@ -76,6 +82,7 @@ VENDOR_SRCS := $(VENDOR_ROOT)/app/app_registry.c \
                $(VENDOR_ROOT)/ui/ui_avatar.c \
                $(VENDOR_ROOT)/ui/ui_reader_background.c \
                $(VENDOR_ROOT)/font/ttf_font.c \
+               $(VENDOR_ROOT)/font/ttf_mono.c \
                $(VENDOR_ROOT)/font/ui_font.c \
                $(VENDOR_ROOT)/font/app_font_context.c \
                $(VENDOR_ROOT)/settings.c \
@@ -112,6 +119,7 @@ VENDOR_SRCS := $(VENDOR_ROOT)/app/app_registry.c \
 
 BUILD_DIR := build
 OBJS := $(addprefix $(BUILD_DIR)/, $(SIM_C_SRCS:.c=.o)) \
+        $(addprefix $(BUILD_DIR)/, $(SIM_M_SRCS:.m=.o)) \
         $(addprefix $(BUILD_DIR)/, $(SIM_CXX_SRCS:.cpp=.o)) \
         $(addprefix $(BUILD_DIR)/vendor/, $(notdir $(VENDOR_SRCS:.c=.o))) \
         $(addprefix $(BUILD_DIR)/vendor/, $(notdir $(VENDOR_CXX_SRCS:.cpp=.o)))
@@ -125,6 +133,10 @@ $(TARGET): $(OBJS)
 	@echo "Build complete: $(TARGET)"
 
 $(BUILD_DIR)/src/%.o: src/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/src/%.o: src/%.m
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 

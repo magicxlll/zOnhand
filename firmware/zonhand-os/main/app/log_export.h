@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: 2026 mindreset
  * SPDX-License-Identifier: Apache-2.0
  *
- * Log export and diagnostics module for kiikoread / dpReader.
+ * Log export and diagnostics module for zOnhand OS.
  * Captures console ESP_LOG output in an in-memory ring buffer
  * and exports complete system diagnostic reports to SD card.
  */
@@ -25,7 +25,7 @@ extern "C" {
 void log_export_init(void);
 
 /**
- * Export complete system diagnostic report and logs to /sdcard/dpreader_log.txt.
+ * Export complete system diagnostic report and logs to /sdcard/zonhand_log.txt.
  * @param out_path Buffer to receive the exported file path (can be NULL).
  * @param out_path_size Capacity of out_path buffer.
  * @param err_msg Buffer to receive error description if failed (can be NULL).

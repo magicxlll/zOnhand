@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
- * Từ điển gợi ý cụm từ Tiếng Việt thông dụng trên bàn phím ảo dpReader.
+ * Từ điển gợi ý cụm từ Tiếng Việt thông dụng trên bàn phím ảo zOnhand.
  */
 #pragma once
 static const struct { const char *roman, *text; } phrases[] = {

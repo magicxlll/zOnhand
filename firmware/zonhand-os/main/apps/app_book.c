@@ -1230,7 +1230,7 @@ cover_raster_done:;
     } else {
         char title[80]; copy_text(title, sizeof(title), name);
         char *dot = strrchr(title, '.'); if (dot) *dot = 0;
-        ui_press_draw_book_cover(fb, image, title, NULL, ui_muse_hash_str(name));
+        ui_press_draw_book_cover(fb, image, title, NULL, ui_press_hash_str(name));
     }
     ui_draw_round_rect(fb, image, UI_PRESS_RADIUS_SM, UI_PRESS_BORDER);
     if (favorite && image.width >= 28 && image.height >= 42) {
@@ -1280,24 +1280,28 @@ static void draw_list_row(uint8_t *fb, int row, const shelf_entry_t *item) {
     int author_px = ttf_em_height_px(19), progress_px = ttf_em_height_px(18);
     fit_text(author, author_px, 420);
     int author_y = ui_text_fixed_width_px(ttf_em_height_px(25), item->name) > 420 ? 92 : 69;
-    ui_text_fixed_ink_vc(fb, 192, card.y + author_y, author_px, author, EPD_DRAW_ALIGN_LEFT, UI_MUSE_INK_MUTED);
+    ui_text_fixed_ink_vc(fb, 192, card.y + author_y, author_px, author, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     unsigned progress = item->has_progress ? item->pct : 0;
     if (progress > 100) progress = 100;
     char label[48]; snprintf(label, sizeof(label), progress == 100 ? "Đã đọc xong · %u%%" :
                               progress ? "Đã đọc %u%%" : "Chưa đọc · %u%%", progress);
     ui_text_fixed_vc(fb, 192, card.y + 116, progress_px, label, EPD_DRAW_ALIGN_LEFT, false);
-    EpdRect bar = {192, card.y + 135, 420, 9};
-    ui_fill_round_rect(fb, bar, 4, UI_MUSE_BORDER_LIGHT);
-    if (progress) {
-        EpdRect fill = bar; fill.width = bar.width * progress / 100;
-        if (fill.width < 4) fill.width = 4;
-        ui_fill_round_rect(fb, fill, 4, UI_MUSE_INK_CHARCOAL);
+    if (ui_theme_is_tactile()) {
+        ui_tactile_draw_progress_gauge(fb, (EpdRect){192, card.y + 132, 420, 12}, progress);
+    } else {
+        EpdRect bar = {192, card.y + 135, 420, 9};
+        ui_fill_round_rect(fb, bar, 4, UI_PRESS_TRACK);
+        if (progress) {
+            EpdRect fill = bar; fill.width = bar.width * progress / 100;
+            if (fill.width < 4) fill.width = 4;
+            ui_fill_round_rect(fb, fill, 4, UI_PRESS_CHARCOAL);
+        }
     }
     if (row < 2) ui_zen_draw_hairline(fb, 56, card.y + 164, 572);
 }
 static void draw_shelf_furniture(uint8_t* fb) {
     uint8_t style = app_settings_shelf_style();
-    /* BookMuse grid cards stay crisp without frosted glass overwriting lower cover labels. */
+    /* Clean shelf grid cards stay crisp without frosted glass overwriting lower cover labels. */
     if (s_view == SHELF || !style || style == 5) return;
     int max_rows = (s_view == SHELF) ? 2 : 3;
     for (int row = 0; row < max_rows; ++row) {
@@ -1328,7 +1332,7 @@ static EpdRect shelf_import_rect(void) { return (EpdRect){592, 86, 52, 52}; }
 static void draw_shelf_header_button(uint8_t *fb, EpdRect r, bool importing) {
     bool pressed = s_pressed_control == (importing ? 115 : 114);
     ui_press_draw_icon_stamp(fb, r,
-                             importing ? UI_MUSE_ICON_PLUS : UI_ICON_SLIDERS_HORIZONTAL,
+                             importing ? UI_PRESS_ICON_PLUS : UI_ICON_TB_ADJUSTMENTS_HORIZONTAL,
                              importing ? !pressed : pressed);
 }
 static EpdRect shelf_page_arrow_rect(int direction) {
@@ -1765,7 +1769,7 @@ static void draw_import(uint8_t* fb) {
         "Tải sách trực tiếp từ kho sách trực tuyến OPDS",
         "Xem thư mục, mở hoặc quản lý sách trên thẻ nhớ",
         "Điện thoại/máy tính cùng mạng Wi-Fi với máy đọc sách",
-        "Kết nối vào mạng Wi-Fi dpReader để tải sách lên",
+        "Kết nối vào mạng Wi-Fi zOnhand để tải sách lên",
         "Cắm cáp vào máy tính, chép sách vào thư mục books"
     };
     for (int i = 0; i < 6; ++i) {
@@ -2361,15 +2365,15 @@ static void draw_reader_tool_icon(uint8_t* fb, int cx, int cy, int kind, bool se
     // 阅读工具栏图标全部来自 Lucide；已保存的书签用带勾的一档区分未保存。
     // Reader toolbar icons all come from Lucide; a saved bookmark uses the check variant.
     static const ui_icon_t tools[] = {
-        UI_ICON_LIST,          // 0 Mục lục
-        UI_ICON_BOOKMARK,      // 1 Đánh dấu
-        UI_ICON_ROTATE_CW,     // 2 Đồng bộ KoSync
-        UI_ICON_CHART_COLUMN,  // 3 Thống kê đọc sách
-        UI_ICON_BOOK_OPEN,     // 4 Cài đặt đọc sách / Reading settings
-        UI_ICON_TYPE,          // 5 Phông chữ
+        UI_ICON_TB_LIST_TREE,              // 0 Mục lục (Tabler)
+        UI_ICON_PH_BOOKMARK_SIMPLE_DUOTONE,// 1 Đánh dấu (Phosphor Duotone/Fill)
+        UI_ICON_TB_REFRESH,                // 2 Đồng bộ KoSync (Tabler)
+        UI_ICON_TB_CHART_BAR,              // 3 Thống kê đọc sách (Tabler)
+        UI_ICON_TB_BOOK_2,                 // 4 Bố cục đọc (Tabler)
+        UI_ICON_TB_TYPOGRAPHY,             // 5 Phông chữ (Tabler)
     };
     if (kind < 0 || kind >= (int)(sizeof(tools) / sizeof(tools[0]))) return;
-    const ui_icon_t icon = (kind == 1 && selected) ? UI_ICON_BOOKMARK_CHECK : tools[kind];
+    const ui_icon_t icon = (kind == 1 && selected) ? UI_ICON_PH_BOOKMARK_SIMPLE_FILL : tools[kind];
     ui_draw_icon(fb, cx, cy, READER_TOOL_ICON_PX, icon, 0x38);
 }
 
@@ -2389,12 +2393,14 @@ static void reader_panel_text(uint8_t *fb,int x,int y,int px,const char *text,
 }
 
 static void draw_sheet(uint8_t* fb, int top, const char* title) {
-    EpdRect sheet = {0, top, UI_LOCK_WIDTH, UI_LOCK_HEIGHT - top + 28};
-    ui_fill_round_rect(fb, sheet, 28, UI_GRAY_WHITE);
-    ui_fill_rect_fast((EpdRect){0, top + 28, UI_LOCK_WIDTH, UI_LOCK_HEIGHT - top - 28}, UI_GRAY_WHITE, fb);
-    ui_draw_control_frame(fb, sheet, 28, 0x58);
-    ui_fill_round_rect(fb, (EpdRect){292, top + 14, 100, 7}, 3, 0x48);
+    EpdRect sheet = {0, top, UI_LOCK_WIDTH, UI_LOCK_HEIGHT - top + 12};
+    ui_fill_rect_fast((EpdRect){0, top, UI_LOCK_WIDTH, UI_LOCK_HEIGHT - top}, UI_PRESS_PAPER, fb);
+    ui_fill_rect_fast((EpdRect){0, top, UI_LOCK_WIDTH, 3}, UI_PRESS_INK, fb);
+    ui_fill_rect_fast((EpdRect){28, top + 6, UI_LOCK_WIDTH - 56, 1}, UI_PRESS_MUTED, fb);
+    ui_fill_rect_fast((EpdRect){292, top + 14, 100, 5}, UI_PRESS_INK, fb);
     ui_text_box(fb,(EpdRect){110,top+26,464,66},30,title,EPD_DRAW_ALIGN_CENTER,false);
+    ui_press_draw_double_rule(fb, 36, top + 90, 612);
+    (void)sheet;
 }
 
 // 二级面板共用 AnimateIcons circle-chevron-left，含圆环与箭头，避免叠加手画框线。
@@ -4407,9 +4413,9 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     ui_nav_status(fb);
 
     /* Bespoke Editorial Press Masthead */
-    ui_text_fixed_ink_vc(fb, 36, 86, 15, "TỦ SÁCH CÁ NHÂN · ZONHAND", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+    ui_text_fixed_ink_vc(fb, 36, 86, 15, "TỦ SÁCH CÁ NHÂN · ZONHAND OS", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     char category_title[BOOK_STORE_PATH_MAX];
-    copy_text(category_title,sizeof(category_title),s_category_selected ? shelf_category_name(s_category_selected) : "Thư viện");
+    copy_text(category_title,sizeof(category_title),s_category_selected ? shelf_category_name(s_category_selected) : "Tủ Sách");
     fit_text(category_title,40,360);
     ui_text_fixed_vc(fb, 36, 122, 40, category_title, EPD_DRAW_ALIGN_LEFT, false);
     int title_width=ui_text_fixed_width_px(40,category_title);
@@ -4419,19 +4425,27 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     draw_shelf_header_button(fb, shelf_import_rect(), true);
     ui_press_draw_double_rule(fb, 36, 152, 612);
 
-    /* 5-Tile Architectural Source Strip */
+    /* 5-Tile Source Strip (Tabler Icons + Dual-Theme Tiles) */
     static const ui_icon_t src_icons[5] = {
-        UI_ICON_FOLDER, UI_ICON_BOOK_OPEN, UI_ICON_LIST, UI_ICON_DOWNLOAD, UI_ICON_WIFI
+        UI_ICON_TB_FOLDER, UI_ICON_TB_BOOK_2, UI_ICON_TB_LIST_TREE, UI_ICON_TB_CLOUD_DOWNLOAD, UI_ICON_TB_WIFI
     };
-    static const char *const src_names[5] = { "Tệp", "Z-Truyện", "OPDS", "Drive", "Truyền" };
+    static const char *const src_names[5] = { "Kho Tệp", "Khám Phá", "OPDS", "Drive", "Nạp Sách" };
+    const bool tactile_shelf = ui_theme_is_tactile();
     for (int i = 0; i < 5; ++i) {
         EpdRect tile = shelf_source_tile_rect(i);
-        ui_press_draw_folio_card(fb, tile, UI_PRESS_PAPER, UI_PRESS_BORDER);
+        if (tactile_shelf) {
+            ui_tactile_draw_shadow_box(fb, tile, UI_TACTILE_RADIUS_MD, UI_TACTILE_PAPER, 2, 2, false);
+        } else {
+            ui_fill_rect_fast(tile, UI_PRESS_PAPER, fb);
+            if (i > 0) {
+                ui_fill_rect_fast((EpdRect){ tile.x - 4, tile.y + 14, 1, tile.height - 28 }, UI_PRESS_RULE_LIGHT, fb);
+            }
+        }
         ui_draw_icon(fb, tile.x + tile.width / 2, tile.y + 32, 26, src_icons[i], UI_PRESS_INK);
         ui_text_fixed_vc(fb, tile.x + tile.width / 2, tile.y + 68, 16, src_names[i], EPD_DRAW_ALIGN_CENTER, false);
     }
 
-    /* Z-Truyen Style 3-Column Unboxed Hairline Telemetry Strip */
+    /* 3-Column Unboxed Hairline Telemetry Strip (Phosphor Duotone) */
     ui_fill_rect_fast((EpdRect){ 36, 280, 612, 1 }, UI_PRESS_BORDER, fb);
     ui_fill_rect_fast((EpdRect){ 36, 362, 612, 1 }, UI_PRESS_BORDER, fb);
     ui_fill_rect_fast((EpdRect){ 240, 292, 1, 58 }, UI_PRESS_RULE_LIGHT, fb);
@@ -4444,9 +4458,11 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     char cnt_str[16], fav_str[16];
     snprintf(cnt_str, sizeof(cnt_str), "%d", s_visible_count);
     snprintf(fav_str, sizeof(fav_str), "%d", fav_count);
-    const char *b_titles[3] = { "TỔNG SÁCH", "YÊU THÍCH", "SÁCH NÓI" };
+    const char *b_titles[3] = { "ĐẦU SÁCH", "ĐÁNH DẤU", "PHÒNG NGHE" };
     const char *b_vals[3] = { cnt_str, fav_str, "TTS ›" };
-    const ui_icon_t b_icons[3] = { UI_ICON_BOOK_OPEN, UI_ICON_BOOKMARK, UI_ICON_RADIO_TOWER };
+    const ui_icon_t b_icons[3] = {
+        UI_ICON_PH_BOOKS_DUOTONE, UI_ICON_PH_BOOKMARK_SIMPLE_DUOTONE, UI_ICON_PH_HEADPHONES_DUOTONE
+    };
     for (int i = 0; i < 3; ++i) {
         EpdRect bcard = shelf_bento_rect(i);
         ui_draw_icon(fb, bcard.x + 22, bcard.y + 24, 20, b_icons[i], UI_PRESS_MUTED);
@@ -7785,7 +7801,7 @@ static app_redraw_t action_at(app_ctx_t* ctx, uint16_t x, uint16_t y) {
             int pager=ui_pager_hit(x,y);
             if(pager>=0)return shelf_turn_page(ctx,ui_pager_target(pager,ctx->leaf,leaves())-ctx->leaf);
         }
-        /* BookMuse 5-Tile Source Strip */
+        /* 5-Tile Source Strip */
         for (int i = 0; i < 5; ++i) {
             if (ui_rect_hit(shelf_source_tile_rect(i), x, y)) {
                 if (i == 0) {
@@ -7809,7 +7825,7 @@ static app_redraw_t action_at(app_ctx_t* ctx, uint16_t x, uint16_t y) {
                 }
             }
         }
-        /* BookMuse Bento TTS Card shortcut */
+        /* Bento TTS Card shortcut */
         if (ui_rect_hit(shelf_bento_rect(2), x, y)) {
             ctx->request_app = &app_tts_player;
             return APP_REDRAW_NONE;

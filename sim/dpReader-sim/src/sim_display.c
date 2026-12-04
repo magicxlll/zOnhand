@@ -4,6 +4,7 @@
 #include "display_main_waveform.h"
 #include "display_reader_waveform.h"
 #include "metalio_text_ripple.h"
+#include "sim_eink.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -31,14 +32,35 @@ const EpdWaveform* display_reader_text_waveform(void) { return &E0470_FULL_WAVEF
 
 int epd_width(void) { return DISPLAY_WIDTH; }
 int epd_height(void) { return DISPLAY_HEIGHT; }
-int epd_rotated_display_width(void) { return ROTATED_WIDTH; }
-int epd_rotated_display_height(void) { return ROTATED_HEIGHT; }
+int epd_rotated_display_width(void) {
+    switch (s_rotation) {
+        case EPD_ROT_PORTRAIT:
+        case EPD_ROT_INVERTED_PORTRAIT:
+            return ROTATED_WIDTH;
+        case EPD_ROT_LANDSCAPE:
+        case EPD_ROT_INVERTED_LANDSCAPE:
+            return DISPLAY_WIDTH;
+    }
+    return ROTATED_WIDTH;
+}
+
+int epd_rotated_display_height(void) {
+    switch (s_rotation) {
+        case EPD_ROT_PORTRAIT:
+        case EPD_ROT_INVERTED_PORTRAIT:
+            return ROTATED_HEIGHT;
+        case EPD_ROT_LANDSCAPE:
+        case EPD_ROT_INVERTED_LANDSCAPE:
+            return DISPLAY_HEIGHT;
+    }
+    return ROTATED_HEIGHT;
+}
 
 void epd_set_rotation(enum EpdRotation rotation) { s_rotation = rotation; }
 enum EpdRotation epd_get_rotation(void) { return s_rotation; }
 
 EpdRect epd_full_screen(void) {
-    return (EpdRect){ .x = 0, .y = 0, .width = ROTATED_WIDTH, .height = ROTATED_HEIGHT };
+    return (EpdRect){ .x = 0, .y = 0, .width = epd_rotated_display_width(), .height = epd_rotated_display_height() };
 }
 
 void epd_clear(void) {
@@ -289,51 +311,51 @@ void epd_draw_rotated_image(EpdRect image_area, const uint8_t* image_buffer, uin
 }
 
 /* display.h functions */
-enum EpdDrawError update_display_fast_page(EpdiyHighlevelState* hl) { (void)hl; s_dirty = true; return EPD_DRAW_SUCCESS; }
-enum EpdDrawError update_display_mode(EpdiyHighlevelState* hl, enum EpdDrawMode mode) { (void)hl; (void)mode; s_dirty = true; return EPD_DRAW_SUCCESS; }
-enum EpdDrawError update_display_mode_diff(EpdiyHighlevelState* hl, enum EpdDrawMode mode) { (void)hl; (void)mode; s_dirty = true; return EPD_DRAW_SUCCESS; }
-enum EpdDrawError update_display_from_white(EpdiyHighlevelState* hl) { (void)hl; s_dirty = true; return EPD_DRAW_SUCCESS; }
+enum EpdDrawError update_display_fast_page(EpdiyHighlevelState* hl) { (void)hl; sim_eink_on_partial_refresh(); s_dirty = true; return EPD_DRAW_SUCCESS; }
+enum EpdDrawError update_display_mode(EpdiyHighlevelState* hl, enum EpdDrawMode mode) { (void)hl; (void)mode; sim_eink_on_partial_refresh(); s_dirty = true; return EPD_DRAW_SUCCESS; }
+enum EpdDrawError update_display_mode_diff(EpdiyHighlevelState* hl, enum EpdDrawMode mode) { (void)hl; (void)mode; sim_eink_on_partial_refresh(); s_dirty = true; return EPD_DRAW_SUCCESS; }
+enum EpdDrawError update_display_from_white(EpdiyHighlevelState* hl) { (void)hl; sim_eink_on_full_refresh(); s_dirty = true; return EPD_DRAW_SUCCESS; }
 enum EpdDrawError update_display_from_white_with(EpdiyHighlevelState* hl, const EpdWaveform* waveform, enum EpdDrawMode mode) {
-    (void)hl; (void)waveform; (void)mode; s_dirty = true; return EPD_DRAW_SUCCESS;
+    (void)hl; (void)waveform; (void)mode; sim_eink_on_full_refresh(); s_dirty = true; return EPD_DRAW_SUCCESS;
 }
-enum EpdDrawError update_display_white(EpdiyHighlevelState* hl) { (void)hl; s_dirty = true; return EPD_DRAW_SUCCESS; }
-enum EpdDrawError update_display_full(EpdiyHighlevelState* hl) { (void)hl; s_dirty = true; return EPD_DRAW_SUCCESS; }
-enum EpdDrawError update_display_image_gray(EpdiyHighlevelState* hl) { (void)hl; s_dirty = true; return EPD_DRAW_SUCCESS; }
+enum EpdDrawError update_display_white(EpdiyHighlevelState* hl) { (void)hl; sim_eink_on_full_refresh(); s_dirty = true; return EPD_DRAW_SUCCESS; }
+enum EpdDrawError update_display_full(EpdiyHighlevelState* hl) { (void)hl; sim_eink_on_full_refresh(); s_dirty = true; return EPD_DRAW_SUCCESS; }
+enum EpdDrawError update_display_image_gray(EpdiyHighlevelState* hl) { (void)hl; sim_eink_on_partial_refresh(); s_dirty = true; return EPD_DRAW_SUCCESS; }
 enum EpdDrawError update_display_with(EpdiyHighlevelState* hl, const EpdWaveform* waveform, enum EpdDrawMode mode) {
-    (void)hl; (void)waveform; (void)mode; s_dirty = true; return EPD_DRAW_SUCCESS;
+    (void)hl; (void)waveform; (void)mode; sim_eink_on_partial_refresh(); s_dirty = true; return EPD_DRAW_SUCCESS;
 }
 enum EpdDrawError update_display_area_with(EpdiyHighlevelState* hl, const EpdWaveform* waveform, enum EpdDrawMode mode, EpdRect area) {
-    (void)hl; (void)waveform; (void)mode; (void)area; s_dirty = true; return EPD_DRAW_SUCCESS;
+    (void)hl; (void)waveform; (void)mode; (void)area; sim_eink_on_partial_refresh(); s_dirty = true; return EPD_DRAW_SUCCESS;
 }
 enum EpdDrawError update_display_click_feedback(EpdiyHighlevelState* hl, EpdRect area) {
-    (void)hl; (void)area; s_dirty = true; return EPD_DRAW_SUCCESS;
+    (void)hl; (void)area; sim_eink_on_partial_refresh(); s_dirty = true; return EPD_DRAW_SUCCESS;
 }
 enum EpdDrawError update_display_area_full_with(EpdiyHighlevelState* hl, const EpdWaveform* waveform, enum EpdDrawMode mode, EpdRect area) {
-    (void)hl; (void)waveform; (void)mode; (void)area; s_dirty = true; return EPD_DRAW_SUCCESS;
+    (void)hl; (void)waveform; (void)mode; (void)area; sim_eink_on_full_refresh(); s_dirty = true; return EPD_DRAW_SUCCESS;
 }
 enum EpdDrawError update_display_area_diff_with(EpdiyHighlevelState* hl, const EpdWaveform* waveform, enum EpdDrawMode mode, EpdRect area) {
-    (void)hl; (void)waveform; (void)mode; (void)area; s_dirty = true; return EPD_DRAW_SUCCESS;
+    (void)hl; (void)waveform; (void)mode; (void)area; sim_eink_on_partial_refresh(); s_dirty = true; return EPD_DRAW_SUCCESS;
 }
 enum EpdDrawError update_display_water_turn(EpdiyHighlevelState* hl, EpdRect area, e0470_turn_dir_t dir) {
-    (void)hl; (void)area; (void)dir; s_dirty = true; return EPD_DRAW_SUCCESS;
+    (void)hl; (void)area; (void)dir; sim_eink_on_partial_refresh(); s_dirty = true; return EPD_DRAW_SUCCESS;
 }
 enum EpdDrawError update_display_text_turn(EpdiyHighlevelState* hl, EpdRect area, e0470_turn_dir_t dir) {
-    (void)hl; (void)area; (void)dir; s_dirty = true; return EPD_DRAW_SUCCESS;
+    (void)hl; (void)area; (void)dir; sim_eink_on_partial_refresh(); s_dirty = true; return EPD_DRAW_SUCCESS;
 }
 enum EpdDrawError update_display_main_turn(EpdiyHighlevelState* hl, EpdRect area, e0470_turn_dir_t dir) {
-    (void)hl; (void)area; (void)dir; s_dirty = true; return EPD_DRAW_SUCCESS;
+    (void)hl; (void)area; (void)dir; sim_eink_on_partial_refresh(); s_dirty = true; return EPD_DRAW_SUCCESS;
 }
 enum EpdDrawError update_display_gray_transition(EpdiyHighlevelState* hl, EpdRect area) {
-    (void)hl; (void)area; s_dirty = true; return EPD_DRAW_SUCCESS;
+    (void)hl; (void)area; sim_eink_on_partial_refresh(); s_dirty = true; return EPD_DRAW_SUCCESS;
 }
 enum EpdDrawError update_display_reader_panel(EpdiyHighlevelState* hl, EpdRect area) {
-    (void)hl; (void)area; s_dirty = true; return EPD_DRAW_SUCCESS;
+    (void)hl; (void)area; sim_eink_on_partial_refresh(); s_dirty = true; return EPD_DRAW_SUCCESS;
 }
 enum EpdDrawError update_display_reader_panel_fast(EpdiyHighlevelState* hl, EpdRect area) {
-    (void)hl; (void)area; s_dirty = true; return EPD_DRAW_SUCCESS;
+    (void)hl; (void)area; sim_eink_on_partial_refresh(); s_dirty = true; return EPD_DRAW_SUCCESS;
 }
 enum EpdDrawError update_display_reader_panel_gray4(EpdiyHighlevelState* hl, EpdRect area, bool erase_underlay) {
-    (void)hl; (void)area; (void)erase_underlay; s_dirty = true; return EPD_DRAW_SUCCESS;
+    (void)hl; (void)area; (void)erase_underlay; sim_eink_on_partial_refresh(); s_dirty = true; return EPD_DRAW_SUCCESS;
 }
 
 // metalio_text_ripple stubs
@@ -341,7 +363,7 @@ bool metalio_text_ripple_prepare(EpdiyHighlevelState* hl, EpdRect area) { (void)
 const EpdWaveform* metalio_text_ripple_waveform(void) { return NULL; }
 void metalio_text_ripple_disable(void) {}
 
-void display_request_full_refresh(void) { s_dirty = true; }
+void display_request_full_refresh(void) { sim_eink_on_full_refresh(); s_dirty = true; }
 void display_main_transition_arm(const void* owner, bool leaving_shelf, bool changing_page) {
     (void)owner; (void)leaving_shelf; (void)changing_page;
 }

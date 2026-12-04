@@ -66,7 +66,7 @@ void DisableScroll(lv_obj_t* obj) {
 // NOT touch reader::BookSession (the real CloudZao core). The device's true
 // boot (Application::Start) is T2-full.
 // ---------------------------------------------------------------------------
-enum class ShellScreen { kHome, kSettings, kReader, kStandby };
+enum class ShellScreen { kHome, kShelf, kSettings, kReader, kStandby, kAi, kTasks, kTransfer };
 
 // Available .ef font sizes (matches vendor tools/epdfont/MiSans-Light/).
 constexpr int kFontSizes[] = {20, 22, 24, 25, 28, 30, 34, 40};
@@ -76,6 +76,7 @@ struct ShellState {
     ShellScreen screen = ShellScreen::kHome;
     ShellScreen prev_screen = ShellScreen::kHome;
     int home_sel = 0;
+    int home_grid_sel = 0;            // 0..5 for 6 slash apps
     int settings_sel = 3;             // which setting row is focused (3 -> 25)
     int font_size_idx = 3;            // -> kFontSizes[3] = 25 (default, matches shipped .ef)
     int refresh_mode = 0;             // 0 = partial (default), 1 = full refresh
@@ -207,7 +208,12 @@ static std::string FontPathFor(int idx) {
 }
 
 void BuildHomeScreen();
+void BuildShelfScreen();
 void BuildSettingsScreen();
+void BuildStandbyScreen();
+void BuildAiScreen();
+void BuildTaskScreen();
+void BuildTransferScreen();
 bool OpenSessionPath(const char* path);
 
 void EnsureEpdfont() {
@@ -495,6 +501,7 @@ void OnVkClick(lv_event_t* e) {
 }
 
 void BuildVStrip(lv_obj_t* root) {
+    if (VSTRIP_W <= 0) return;
     // Dark bezel column, right of the e-paper panel.
     lv_obj_t* bezel = lv_obj_create(root);
     lv_obj_remove_style_all(bezel);
@@ -739,27 +746,215 @@ static lv_obj_t* BuildRow(lv_obj_t* parent, const char* text, bool selected) {
     lv_obj_t* row = lv_obj_create(parent);
     lv_obj_remove_style_all(row);
     lv_obj_set_width(row, lv_pct(100));
-    lv_obj_set_height(row, 44);
-    lv_obj_set_style_pad_all(row, 8, 0);
-    lv_obj_set_style_pad_ver(row, 4, 0);
-    lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_radius(row, 6, 0);
+    lv_obj_set_height(row, 48);
+    lv_obj_set_style_pad_hor(row, 14, 0);
+    lv_obj_set_style_pad_ver(row, 8, 0);
+    lv_obj_set_style_radius(row, 8, 0);
     lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
     if (selected) {
-        lv_obj_set_style_bg_color(row, lv_color_hex(0x2b2b2b), 0);
+        lv_obj_set_style_bg_color(row, lv_color_hex(0x2B2B2B), 0);
+        lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+    } else {
+        lv_obj_set_style_bg_color(row, lv_color_hex(0xE4DFD3), 0);
         lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
     }
     lv_obj_t* t = lv_label_create(row);
     lv_label_set_text(t, text);
     lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
-    lv_obj_set_width(t, lv_pct(100));
+    lv_obj_align(t, LV_ALIGN_LEFT_MID, 0, 0);
     lv_obj_set_style_text_color(t, selected ? lv_color_hex(0xF0A500) : lv_color_black(), 0);
     return row;
 }
 
+// ---------------------------------------------------------------------------
+// 1. HomeScreen: CloudZao Metalio Plus Authentic UI (Clock Hero + 6 Slash Apps)
+// ---------------------------------------------------------------------------
 void BuildHomeScreen() {
     auto& ui = Ui();
     auto& sh = Shell();
+    sh.screen = ShellScreen::kHome;
+    lv_obj_t* old_scr = ui.scr;
+    ui.content = nullptr;
+    ui.footer = nullptr;
+    ui.scr = lv_obj_create(nullptr);
+    lv_obj_set_style_bg_color(ui.scr, lv_color_hex(0xEFEBE0), 0);
+    lv_obj_set_style_bg_opa(ui.scr, LV_OPA_COVER, 0);
+    lv_obj_set_style_text_font(ui.scr, ListFont(), 0);
+    lv_obj_set_style_text_color(ui.scr, lv_color_black(), 0);
+    DisableScroll(ui.scr);
+
+    BuildTopStatusBar(ui.scr, "Metalio Plus");
+
+    // Container for entire Home contents
+    lv_obj_t* main_box = lv_obj_create(ui.scr);
+    lv_obj_remove_style_all(main_box);
+    lv_obj_set_size(main_box, EPD_HOR_RES - 24, EPD_VER_RES - ui.status_h - 40);
+    lv_obj_align(main_box, LV_ALIGN_TOP_LEFT, 12, ui.status_h + 8);
+    lv_obj_set_flex_flow(main_box, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(main_box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(main_box, 14, 0);
+    DisableScroll(main_box);
+
+    // --- Hero Clock & Date Card ---
+    lv_obj_t* hero_card = lv_obj_create(main_box);
+    lv_obj_remove_style_all(hero_card);
+    lv_obj_set_width(hero_card, lv_pct(100));
+    lv_obj_set_height(hero_card, 220);
+    lv_obj_set_style_bg_color(hero_card, lv_color_hex(0xF6F2E8), 0);
+    lv_obj_set_style_bg_opa(hero_card, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(hero_card, 1, 0);
+    lv_obj_set_style_border_color(hero_card, lv_color_hex(0xC4BEB2), 0);
+    lv_obj_set_style_radius(hero_card, 14, 0);
+    lv_obj_set_style_pad_all(hero_card, 16, 0);
+    lv_obj_set_flex_flow(hero_card, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(hero_card, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(hero_card, 6, 0);
+    DisableScroll(hero_card);
+
+    // Big Metalio Clock
+    lv_obj_t* big_time = lv_label_create(hero_card);
+    lv_label_set_text(big_time, GetTimeString().c_str());
+    lv_obj_set_style_text_font(big_time, &lv_font_montserrat_48, 0);
+    lv_obj_set_style_text_color(big_time, lv_color_hex(0x1A1A1A), 0);
+
+    // Full Date & Lunar Info
+    lv_obj_t* date_lbl = lv_label_create(hero_card);
+    std::string date_str = GetDateString() + "  星期四 · 农历九月三十";
+    lv_label_set_text(date_lbl, date_str.c_str());
+    lv_obj_set_style_text_font(date_lbl, ListFont(), 0);
+    lv_obj_set_style_text_color(date_lbl, lv_color_hex(0x333333), 0);
+
+    // Brand Motto
+    lv_obj_t* motto_lbl = lv_label_create(hero_card);
+    lv_label_set_text(motto_lbl, "Metalio E-Ink 4.7\" · Everyday Reading");
+    lv_obj_set_style_text_font(motto_lbl, ListFont(), 0);
+    lv_obj_set_style_text_color(motto_lbl, lv_color_hex(0x777777), 0);
+
+    // --- 6 Slash Apps Grid (2 columns x 3 rows) ---
+    lv_obj_t* grid_box = lv_obj_create(main_box);
+    lv_obj_remove_style_all(grid_box);
+    lv_obj_set_width(grid_box, lv_pct(100));
+    lv_obj_set_height(grid_box, 380);
+    lv_obj_set_flex_flow(grid_box, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(grid_box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(grid_box, 10, 0);
+    DisableScroll(grid_box);
+
+    struct SlashAppMeta {
+        const char* title;
+        const char* sub;
+        bool is_black;
+        int action_id; // 0=shelf, 1=wallpaper, 2=ai, 3=tasks, 4=transfer, 5=settings
+    };
+
+    const SlashAppMeta kApps[6] = {
+        {"[★] 阅读 · Books", "打开本地书架与最近阅读", true, 0},
+        {"[#] 壁纸 · Wallpapers", "精选墨水屏低耗屏保", false, 1},
+        {"[AI] 问答 · Assistant", "Metalio 大模型阅读助手", false, 2},
+        {"[✓] 每日清单 · Tasks", "日程待办与阅读打卡", true, 3},
+        {"[~] 无线传输 · Transfer", "WiFi / Web 传书传图", true, 4},
+        {"[*] 系统设置 · Settings", "字号/刷屏模式/固件信息", false, 5}
+    };
+
+    const lv_coord_t col_w = (EPD_HOR_RES - 24 - 12) / 2; // ~324px
+    const lv_coord_t row_h = 110;
+
+    for (int r = 0; r < 3; ++r) {
+        lv_obj_t* row = lv_obj_create(grid_box);
+        lv_obj_remove_style_all(row);
+        lv_obj_set_width(row, lv_pct(100));
+        lv_obj_set_height(row, row_h);
+        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        DisableScroll(row);
+
+        for (int c = 0; c < 2; ++c) {
+            const int idx = r * 2 + c;
+            const auto& app = kApps[idx];
+            const bool is_sel = (sh.home_grid_sel == idx);
+
+            lv_obj_t* cell = lv_obj_create(row);
+            lv_obj_remove_style_all(cell);
+            lv_obj_set_size(cell, col_w, row_h);
+            lv_obj_set_style_radius(cell, 12, 0);
+            lv_obj_add_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+
+            if (app.is_black) {
+                lv_obj_set_style_bg_color(cell, lv_color_hex(0x232323), 0);
+                lv_obj_set_style_bg_opa(cell, LV_OPA_COVER, 0);
+            } else {
+                lv_obj_set_style_bg_color(cell, lv_color_hex(0xFBF8F0), 0);
+                lv_obj_set_style_bg_opa(cell, LV_OPA_COVER, 0);
+                lv_obj_set_style_border_width(cell, 2, 0);
+                lv_obj_set_style_border_color(cell, lv_color_hex(0x232323), 0);
+            }
+
+            if (is_sel) {
+                lv_obj_set_style_border_width(cell, 3, 0);
+                lv_obj_set_style_border_color(cell, lv_color_hex(0xF0A500), 0);
+            }
+
+            lv_obj_set_style_pad_all(cell, 12, 0);
+            lv_obj_set_flex_flow(cell, LV_FLEX_FLOW_COLUMN);
+            lv_obj_set_flex_align(cell, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+            lv_obj_set_style_pad_row(cell, 6, 0);
+            DisableScroll(cell);
+
+            lv_color_t fg = app.is_black ? lv_color_white() : lv_color_black();
+
+            lv_obj_t* t_title = lv_label_create(cell);
+            lv_label_set_text(t_title, app.title);
+            lv_obj_set_style_text_font(t_title, ListFont(), 0);
+            lv_obj_set_style_text_color(t_title, fg, 0);
+
+            lv_obj_t* t_sub = lv_label_create(cell);
+            lv_label_set_text(t_sub, app.sub);
+            lv_obj_set_style_text_font(t_sub, ListFont(), 0);
+            lv_obj_set_style_text_color(t_sub, app.is_black ? lv_color_hex(0xAAAAAA) : lv_color_hex(0x666666), 0);
+            lv_label_set_long_mode(t_sub, LV_LABEL_LONG_DOT);
+            lv_obj_set_width(t_sub, col_w - 24);
+
+            lv_obj_add_event_cb(
+                cell,
+                [](lv_event_t* e) {
+                    int action = static_cast<int>(reinterpret_cast<std::intptr_t>(lv_event_get_user_data(e)));
+                    auto& s = Shell();
+                    s.home_grid_sel = action;
+                    switch (action) {
+                        case 0: BuildShelfScreen(); break;
+                        case 1: book_reader_enter_standby(); break;
+                        case 2: BuildAiScreen(); break;
+                        case 3: BuildTaskScreen(); break;
+                        case 4: BuildTransferScreen(); break;
+                        case 5: book_reader_show_settings(); break;
+                    }
+                },
+                LV_EVENT_CLICKED,
+                reinterpret_cast<void*>(static_cast<std::intptr_t>(app.action_id)));
+        }
+    }
+
+    // Hint at the bottom
+    lv_obj_t* hint = lv_label_create(ui.scr);
+    lv_label_set_text(hint, "↑/↓/←/→ 选择  ·  ⏎ 进入应用  ·  P 待机  ·  H 刷新主页");
+    lv_obj_align(hint, LV_ALIGN_BOTTOM_LEFT, 14, -20);
+    lv_obj_set_style_text_font(hint, ListFont(), 0);
+    lv_obj_set_style_text_color(hint, lv_color_hex(0x555555), 0);
+
+    BuildVStrip(ui.scr);
+    lv_screen_load(ui.scr);
+    if (old_scr != nullptr && lv_obj_is_valid(old_scr)) {
+        lv_obj_delete_async(old_scr);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 2. ShelfScreen: Book Library with Files List & Back Button
+// ---------------------------------------------------------------------------
+void BuildShelfScreen() {
+    auto& ui = Ui();
+    auto& sh = Shell();
+    sh.screen = ShellScreen::kShelf;
     lv_obj_t* old_scr = ui.scr;
     ui.content = nullptr;
     ui.footer = nullptr;
@@ -776,19 +971,27 @@ void BuildHomeScreen() {
     lv_obj_remove_style_all(list);
     lv_obj_set_size(list, EPD_HOR_RES - 24, EPD_VER_RES - 110);
     lv_obj_align(list, LV_ALIGN_TOP_LEFT, 12, ui.status_h + 10);
+    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(list, 8, 0);
     lv_obj_set_style_bg_opa(list, LV_OPA_TRANSP, 0);
     lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_ON);
+
+    // Return to Home button at top
+    lv_obj_t* back_row = BuildRow(list, "<  返回主页 · Back to Home (H)", false);
+    lv_obj_add_event_cb(back_row, [](lv_event_t*) { book_reader_show_home(); }, LV_EVENT_CLICKED, nullptr);
 
     sh.books = ScanBooks(getenv("EBOOK_LIBDIR") ? getenv("EBOOK_LIBDIR") : "sample");
     if (sh.books.empty()) {
         lv_obj_t* empty = lv_label_create(list);
-        lv_label_set_text(empty, "(空)  EBOOK_LIBDIR 未找到 .ebook/.epub");
-        lv_obj_set_style_pad_all(empty, 8, 0);
+        lv_label_set_text(empty, "(空) 请将 .epub / .txt 放置在 storage/sdcard/books 目录中");
+        lv_obj_set_style_pad_all(empty, 12, 0);
+        lv_obj_set_style_text_font(empty, ListFont(), 0);
     }
     for (size_t i = 0; i < sh.books.size(); ++i) {
         const std::string& p = sh.books[i];
         const char* nm = p.c_str() + p.find_last_of('/') + 1;
-        std::string row_name = nm;
+        std::string row_name = std::string("📖  ") + nm;
         if (!sh.last_book.empty() && (p == sh.last_book || p.find(sh.last_book) != std::string::npos)) {
             row_name = "[★上次] " + row_name;
         }
@@ -807,33 +1010,10 @@ void BuildHomeScreen() {
             reinterpret_cast<void*>(static_cast<std::intptr_t>(i)));
     }
 
-    // Settings shortcut row inside the list.
-    const int settings_idx = static_cast<int>(sh.books.size());
-    lv_obj_t* set_row = BuildRow(list, "⚙  系统设置 · Settings (S)", sh.home_sel == settings_idx);
-    lv_obj_add_event_cb(
-        set_row,
-        [](lv_event_t*) {
-            book_reader_show_settings();
-        },
-        LV_EVENT_CLICKED,
-        nullptr);
-
-    // Standby shortcut row inside the list.
-    const int standby_idx = settings_idx + 1;
-    lv_obj_t* stb_row = BuildRow(list, "🌙  待机屏保 · Standby (P)", sh.home_sel == standby_idx);
-    lv_obj_add_event_cb(
-        stb_row,
-        [](lv_event_t*) {
-            book_reader_enter_standby();
-        },
-        LV_EVENT_CLICKED,
-        nullptr);
-
-    // Settings shortcut / hint at the bottom.
-    lv_obj_t* gear = lv_label_create(ui.scr);
-    lv_label_set_text(gear, "↑/↓ 选择  ·  ⏎ 打开  ·  P 待机  ·  S 设置  ·  H 返回");
-    lv_obj_align(gear, LV_ALIGN_BOTTOM_LEFT, 12, -24);
-    lv_obj_set_style_text_font(gear, ListFont(), 0);
+    lv_obj_t* hint = lv_label_create(ui.scr);
+    lv_label_set_text(hint, "↑/↓ 选择书籍  ·  ⏎ 打开阅读  ·  H 返回主页");
+    lv_obj_align(hint, LV_ALIGN_BOTTOM_LEFT, 12, -24);
+    lv_obj_set_style_text_font(hint, ListFont(), 0);
 
     BuildVStrip(ui.scr);
     lv_screen_load(ui.scr);
@@ -842,9 +1022,13 @@ void BuildHomeScreen() {
     }
 }
 
+// ---------------------------------------------------------------------------
+// 3. SettingsScreen: Clean layout without text overlapping!
+// ---------------------------------------------------------------------------
 void BuildSettingsScreen() {
     auto& ui = Ui();
     auto& sh = Shell();
+    sh.screen = ShellScreen::kSettings;
     lv_obj_t* old_scr = ui.scr;
     ui.content = nullptr;
     ui.footer = nullptr;
@@ -861,13 +1045,27 @@ void BuildSettingsScreen() {
     lv_obj_remove_style_all(list);
     lv_obj_set_size(list, EPD_HOR_RES - 24, EPD_VER_RES - 110);
     lv_obj_align(list, LV_ALIGN_TOP_LEFT, 12, ui.status_h + 10);
+    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(list, 8, 0);
     lv_obj_set_style_bg_opa(list, LV_OPA_TRANSP, 0);
     lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_ON);
 
+    // Return to Home button at top
+    lv_obj_t* back_row = BuildRow(list, "< 返回主页 · Back to Home (H)", false);
+    lv_obj_add_event_cb(back_row, [](lv_event_t*) { book_reader_show_home(); }, LV_EVENT_CLICKED, nullptr);
+
+    // Section 1: Font Size
+    lv_obj_t* font_hdr = lv_label_create(list);
+    lv_label_set_text(font_hdr, "[A] 正文字号设置 · Reading Font Size");
+    lv_obj_set_style_pad_top(font_hdr, 8, 0);
+    lv_obj_set_style_text_font(font_hdr, ListFont(), 0);
+    lv_obj_set_style_text_color(font_hdr, lv_color_hex(0x555555), 0);
+
     for (int i = 0; i < kFontSizeCount; ++i) {
         char buf[32];
-        std::snprintf(buf, sizeof(buf), "字号 %d%s", kFontSizes[i],
-                      i == sh.font_size_idx ? "  ✓" : "");
+        std::snprintf(buf, sizeof(buf), "字号 %d pt %s", kFontSizes[i],
+                      i == sh.font_size_idx ? " [当前]" : "");
         lv_obj_t* row = BuildRow(list, buf, i == sh.settings_sel);
         lv_obj_add_event_cb(
             row,
@@ -889,11 +1087,17 @@ void BuildSettingsScreen() {
             reinterpret_cast<void*>(static_cast<std::intptr_t>(i)));
     }
 
-    // Refresh mode toggle row
+    // Section 2: Display & Refresh
+    lv_obj_t* refr_hdr = lv_label_create(list);
+    lv_label_set_text(refr_hdr, "[*] 刷屏模式与电源 · Display & Power");
+    lv_obj_set_style_pad_top(refr_hdr, 8, 0);
+    lv_obj_set_style_text_font(refr_hdr, ListFont(), 0);
+    lv_obj_set_style_text_color(refr_hdr, lv_color_hex(0x555555), 0);
+
     const int refr_idx = kFontSizeCount;
     char refr_buf[64];
     std::snprintf(refr_buf, sizeof(refr_buf), "刷新模式: %s",
-                  sh.refresh_mode == 0 ? "局刷 (Partial) ✓" : "全刷 (Full) ✓");
+                  sh.refresh_mode == 0 ? "局刷 (Partial Fast) [ON]" : "全刷 (Full Clean) [ON]");
     lv_obj_t* refr_row = BuildRow(list, refr_buf, sh.settings_sel == refr_idx);
     lv_obj_add_event_cb(
         refr_row,
@@ -906,39 +1110,42 @@ void BuildSettingsScreen() {
         LV_EVENT_CLICKED,
         nullptr);
 
-    // Standby row
     const int standby_idx = kFontSizeCount + 1;
-    lv_obj_t* stb_row = BuildRow(list, "🌙  立即进入待机 · Standby (P)", sh.settings_sel == standby_idx);
-    lv_obj_add_event_cb(
-        stb_row,
-        [](lv_event_t*) {
-            book_reader_enter_standby();
-        },
-        LV_EVENT_CLICKED,
-        nullptr);
+    lv_obj_t* stb_row = BuildRow(list, "[>] 立即进入待机 · Enter Standby (P)", sh.settings_sel == standby_idx);
+    lv_obj_add_event_cb(stb_row, [](lv_event_t*) { book_reader_enter_standby(); }, LV_EVENT_CLICKED, nullptr);
 
-    // Hardware spec card
+    // Section 3: Hardware specs card
+    lv_obj_t* hw_hdr = lv_label_create(list);
+    lv_label_set_text(hw_hdr, "[i] 硬件规格与固件信息 · System Specifications");
+    lv_obj_set_style_pad_top(hw_hdr, 8, 0);
+    lv_obj_set_style_text_font(hw_hdr, ListFont(), 0);
+    lv_obj_set_style_text_color(hw_hdr, lv_color_hex(0x555555), 0);
+
     lv_obj_t* card = lv_obj_create(list);
     lv_obj_remove_style_all(card);
     lv_obj_set_width(card, lv_pct(100));
-    lv_obj_set_style_pad_all(card, 12, 0);
+    lv_obj_set_style_pad_all(card, 14, 0);
     lv_obj_set_style_border_width(card, 1, 0);
     lv_obj_set_style_border_color(card, lv_color_hex(0xBBBBBB), 0);
-    lv_obj_set_style_radius(card, 6, 0);
+    lv_obj_set_style_bg_color(card, lv_color_hex(0xF6F2E8), 0);
+    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(card, 8, 0);
     lv_obj_clear_flag(card, LV_OBJ_FLAG_CLICKABLE);
 
     lv_obj_t* info_lbl = lv_label_create(card);
     lv_label_set_text(info_lbl,
-        "硬件型号: Metalio E-Ink 4 Plus (684×1216)\n"
-        "电量状态: 70% (BQ27220)  ·  时钟: PCF8563\n"
-        "按键映射: BOOT(B), VOL+(]/=), VOL-([/-), PWR(P)\n"
+        "硬件型号: Metalio E-Ink 4.7 Plus (684×1216)\n"
+        "显示面板: E-Ink ED047TC1 (16-Level Grayscale, Anti-Glare)\n"
+        "主控架构: ESP32-S3 Dual-Core Xtensa LX7 @ 240MHz\n"
+        "电源时钟: BQ27220 (70% 正常)  ·  PCF8563 RTC 时钟\n"
+        "物理按键: BOOT(B), VOL+(]/=), VOL-([/-), PWR(P)\n"
         "虚拟触控: HOME(H), PREV(K), NEXT(J)\n"
-        "数据存储: NVS File Storage ($ZONHAND_NVS_DIR)");
+        "存储挂载: Virtual VFS SD-Card (/storage/sdcard/books)");
     lv_obj_set_style_text_font(info_lbl, ListFont(), 0);
-    lv_obj_set_style_text_color(info_lbl, lv_color_hex(0x555555), 0);
+    lv_obj_set_style_text_color(info_lbl, lv_color_hex(0x333333), 0);
 
     lv_obj_t* hint = lv_label_create(ui.scr);
-    lv_label_set_text(hint, "↑/↓ 选择  ·  ⏎ 确定/切换  ·  P 待机  ·  ESC/H 返回");
+    lv_label_set_text(hint, "↑/↓ 选择  ·  ⏎ 确定/切换  ·  P 待机  ·  ESC/H 返回主页");
     lv_obj_align(hint, LV_ALIGN_BOTTOM_LEFT, 12, -24);
     lv_obj_set_style_text_font(hint, ListFont(), 0);
 
@@ -947,6 +1154,150 @@ void BuildSettingsScreen() {
     if (old_scr != nullptr && lv_obj_is_valid(old_scr)) {
         lv_obj_delete_async(old_scr);
     }
+}
+
+// ---------------------------------------------------------------------------
+// 4. Auxiliary Screens (AI Assistant, Daily Tasks, WiFi Transfer)
+// ---------------------------------------------------------------------------
+void BuildAiScreen() {
+    auto& ui = Ui();
+    auto& sh = Shell();
+    sh.screen = ShellScreen::kAi;
+    lv_obj_t* old_scr = ui.scr;
+    ui.scr = lv_obj_create(nullptr);
+    lv_obj_set_style_bg_color(ui.scr, lv_color_hex(0xEFEBE0), 0);
+    lv_obj_set_style_bg_opa(ui.scr, LV_OPA_COVER, 0);
+    lv_obj_set_style_text_font(ui.scr, ListFont(), 0);
+    DisableScroll(ui.scr);
+
+    BuildTopStatusBar(ui.scr, "AI 问答 · AI Assistant");
+
+    lv_obj_t* list = lv_obj_create(ui.scr);
+    lv_obj_remove_style_all(list);
+    lv_obj_set_size(list, EPD_HOR_RES - 24, EPD_VER_RES - 110);
+    lv_obj_align(list, LV_ALIGN_TOP_LEFT, 12, ui.status_h + 10);
+    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(list, 12, 0);
+    DisableScroll(list);
+
+    lv_obj_t* back_row = BuildRow(list, "<  返回主页 · Back to Home (H)", false);
+    lv_obj_add_event_cb(back_row, [](lv_event_t*) { book_reader_show_home(); }, LV_EVENT_CLICKED, nullptr);
+
+    lv_obj_t* chat_card = lv_obj_create(list);
+    lv_obj_remove_style_all(chat_card);
+    lv_obj_set_width(chat_card, lv_pct(100));
+    lv_obj_set_style_pad_all(chat_card, 16, 0);
+    lv_obj_set_style_border_width(chat_card, 1, 0);
+    lv_obj_set_style_border_color(chat_card, lv_color_hex(0xBBBBBB), 0);
+    lv_obj_set_style_bg_color(chat_card, lv_color_hex(0xF6F2E8), 0);
+    lv_obj_set_style_bg_opa(chat_card, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(chat_card, 10, 0);
+
+    lv_obj_t* chat_msg = lv_label_create(chat_card);
+    lv_label_set_text(chat_msg,
+        "🤖  Metalio AI 智能阅读助手\n\n"
+        "“您好！我是搭载于 Metalio Plus 的 AI 伴读助手。\n"
+        "当前模型通道: DeepSeek-V3 / Qwen-2.5 7B (Ready)\n\n"
+        "我可以为您提供：\n"
+        "• 当前书籍精彩段落深度解析\n"
+        "• 复杂历史背景与生僻词汇查阅\n"
+        "• 每日阅读心得与知识点总结”");
+    lv_obj_set_style_text_font(chat_msg, ListFont(), 0);
+    lv_obj_set_style_text_color(chat_msg, lv_color_hex(0x222222), 0);
+
+    lv_obj_t* q1 = BuildRow(list, "💬  1. 总结我正在阅读的章节核心要点", false);
+    lv_obj_t* q2 = BuildRow(list, "💬  2. 推荐 3 本与本书题材相似的经典著作", false);
+    (void)q1; (void)q2;
+
+    BuildVStrip(ui.scr);
+    lv_screen_load(ui.scr);
+    if (old_scr != nullptr && lv_obj_is_valid(old_scr)) lv_obj_delete_async(old_scr);
+}
+
+void BuildTaskScreen() {
+    auto& ui = Ui();
+    auto& sh = Shell();
+    sh.screen = ShellScreen::kTasks;
+    lv_obj_t* old_scr = ui.scr;
+    ui.scr = lv_obj_create(nullptr);
+    lv_obj_set_style_bg_color(ui.scr, lv_color_hex(0xEFEBE0), 0);
+    lv_obj_set_style_bg_opa(ui.scr, LV_OPA_COVER, 0);
+    lv_obj_set_style_text_font(ui.scr, ListFont(), 0);
+    DisableScroll(ui.scr);
+
+    BuildTopStatusBar(ui.scr, "每日清单 · Daily Tasks");
+
+    lv_obj_t* list = lv_obj_create(ui.scr);
+    lv_obj_remove_style_all(list);
+    lv_obj_set_size(list, EPD_HOR_RES - 24, EPD_VER_RES - 110);
+    lv_obj_align(list, LV_ALIGN_TOP_LEFT, 12, ui.status_h + 10);
+    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(list, 10, 0);
+    DisableScroll(list);
+
+    lv_obj_t* back_row = BuildRow(list, "<  返回主页 · Back to Home (H)", false);
+    lv_obj_add_event_cb(back_row, [](lv_event_t*) { book_reader_show_home(); }, LV_EVENT_CLICKED, nullptr);
+
+    BuildRow(list, "☑  1. 每日阅读打卡: 30 分钟 (已完成)", false);
+    BuildRow(list, "☐  2. 导出《三体》精彩书签与批注到 SD 卡", false);
+    BuildRow(list, "☐  3. 开启 WiFi 传输同步最新技术电子书", false);
+    BuildRow(list, "☐  4. 检查 Metalio Plus 固件更新 (v1.2.9)", false);
+
+    BuildVStrip(ui.scr);
+    lv_screen_load(ui.scr);
+    if (old_scr != nullptr && lv_obj_is_valid(old_scr)) lv_obj_delete_async(old_scr);
+}
+
+void BuildTransferScreen() {
+    auto& ui = Ui();
+    auto& sh = Shell();
+    sh.screen = ShellScreen::kTransfer;
+    lv_obj_t* old_scr = ui.scr;
+    ui.scr = lv_obj_create(nullptr);
+    lv_obj_set_style_bg_color(ui.scr, lv_color_hex(0xEFEBE0), 0);
+    lv_obj_set_style_bg_opa(ui.scr, LV_OPA_COVER, 0);
+    lv_obj_set_style_text_font(ui.scr, ListFont(), 0);
+    DisableScroll(ui.scr);
+
+    BuildTopStatusBar(ui.scr, "无线传输 · WiFi Transfer");
+
+    lv_obj_t* list = lv_obj_create(ui.scr);
+    lv_obj_remove_style_all(list);
+    lv_obj_set_size(list, EPD_HOR_RES - 24, EPD_VER_RES - 110);
+    lv_obj_align(list, LV_ALIGN_TOP_LEFT, 12, ui.status_h + 10);
+    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(list, 12, 0);
+    DisableScroll(list);
+
+    lv_obj_t* back_row = BuildRow(list, "<  返回主页 · Back to Home (H)", false);
+    lv_obj_add_event_cb(back_row, [](lv_event_t*) { book_reader_show_home(); }, LV_EVENT_CLICKED, nullptr);
+
+    lv_obj_t* tf_card = lv_obj_create(list);
+    lv_obj_remove_style_all(tf_card);
+    lv_obj_set_width(tf_card, lv_pct(100));
+    lv_obj_set_style_pad_all(tf_card, 16, 0);
+    lv_obj_set_style_border_width(tf_card, 1, 0);
+    lv_obj_set_style_border_color(tf_card, lv_color_hex(0xBBBBBB), 0);
+    lv_obj_set_style_bg_color(tf_card, lv_color_hex(0xF6F2E8), 0);
+    lv_obj_set_style_bg_opa(tf_card, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(tf_card, 10, 0);
+
+    lv_obj_t* tf_msg = lv_label_create(tf_card);
+    lv_label_set_text(tf_msg,
+        "📡  无线传书服务已启动 (WiFi Web Server)\n\n"
+        "请确保电脑/手机与 Metalio 处于同一局域网\n"
+        "在浏览器地址栏输入：\n\n"
+        "    👉  http://192.168.1.188:8080/  👈\n\n"
+        "支持操作：\n"
+        "• 网页拖拽上传 .epub / .txt 电子书\n"
+        "• 批量管理书架与自定义字体 (.ttf)\n"
+        "• 备份与同步阅读进度");
+    lv_obj_set_style_text_font(tf_msg, ListFont(), 0);
+    lv_obj_set_style_text_color(tf_msg, lv_color_hex(0x222222), 0);
+
+    BuildVStrip(ui.scr);
+    lv_screen_load(ui.scr);
+    if (old_scr != nullptr && lv_obj_is_valid(old_scr)) lv_obj_delete_async(old_scr);
 }
 
 void BuildStandbyScreen() {
@@ -1119,30 +1470,60 @@ void book_reader_input_init(void) {
                 }
 
                 if (sh.screen == ShellScreen::kHome) {
-                    const int max_sel = static_cast<int>(sh.books.size()) + 1;
-                    if (key == LV_KEY_UP || key == LV_KEY_LEFT || key == 'k' || key == 'K' || key == 'a' || key == 'A' || key == '=' || key == '+' || key == ']') {
-                        if (sh.home_sel > 0) {
-                            sh.home_sel--;
+                    if (key == LV_KEY_UP || key == 'w' || key == 'W' || key == 'k' || key == 'K') {
+                        if (sh.home_grid_sel >= 2) {
+                            sh.home_grid_sel -= 2;
                             BuildHomeScreen();
                         }
-                    } else if (key == LV_KEY_DOWN || key == LV_KEY_RIGHT || key == 'j' || key == 'J' || key == 'd' || key == 'D' || key == '-' || key == '_' || key == '[') {
-                        if (sh.home_sel < max_sel) {
-                            sh.home_sel++;
+                    } else if (key == LV_KEY_DOWN || key == 's' || key == 'S' || key == 'j' || key == 'J') {
+                        if (sh.home_grid_sel <= 3) {
+                            sh.home_grid_sel += 2;
+                            BuildHomeScreen();
+                        }
+                    } else if (key == LV_KEY_LEFT || key == 'a' || key == 'A') {
+                        if (sh.home_grid_sel % 2 == 1) {
+                            sh.home_grid_sel--;
+                            BuildHomeScreen();
+                        }
+                    } else if (key == LV_KEY_RIGHT || key == 'd' || key == 'D') {
+                        if (sh.home_grid_sel % 2 == 0) {
+                            sh.home_grid_sel++;
                             BuildHomeScreen();
                         }
                     } else if (key == LV_KEY_ENTER || key == '\n' || key == '\r') {
-                        if (sh.home_sel < static_cast<int>(sh.books.size())) {
-                            OpenSessionPath(sh.books[sh.home_sel].c_str());
-                        } else if (sh.home_sel == static_cast<int>(sh.books.size())) {
-                            book_reader_show_settings();
-                        } else {
-                            book_reader_enter_standby();
+                        switch (sh.home_grid_sel) {
+                            case 0: BuildShelfScreen(); break;
+                            case 1: book_reader_enter_standby(); break;
+                            case 2: BuildAiScreen(); break;
+                            case 3: BuildTaskScreen(); break;
+                            case 4: BuildTransferScreen(); break;
+                            case 5: book_reader_show_settings(); break;
                         }
-                    } else if (key == 's' || key == 'S') {
-                        book_reader_show_settings();
                     } else if (key == 'h' || key == 'H' || key == LV_KEY_ESC) {
-                        sh.home_sel = 0;
                         BuildHomeScreen();
+                    }
+                } else if (sh.screen == ShellScreen::kShelf) {
+                    const int max_shelf = static_cast<int>(sh.books.size());
+                    if (key == LV_KEY_UP || key == 'k' || key == 'K' || key == 'a' || key == 'A') {
+                        if (sh.home_sel > 0) {
+                            sh.home_sel--;
+                            BuildShelfScreen();
+                        }
+                    } else if (key == LV_KEY_DOWN || key == 'j' || key == 'J' || key == 'd' || key == 'D') {
+                        if (sh.home_sel < max_shelf - 1) {
+                            sh.home_sel++;
+                            BuildShelfScreen();
+                        }
+                    } else if (key == LV_KEY_ENTER || key == '\n' || key == '\r') {
+                        if (sh.home_sel >= 0 && sh.home_sel < static_cast<int>(sh.books.size())) {
+                            OpenSessionPath(sh.books[sh.home_sel].c_str());
+                        }
+                    } else if (key == 'h' || key == 'H' || key == LV_KEY_ESC || key == 'q' || key == 'Q') {
+                        book_reader_show_home();
+                    }
+                } else if (sh.screen == ShellScreen::kAi || sh.screen == ShellScreen::kTasks || sh.screen == ShellScreen::kTransfer) {
+                    if (key == 'h' || key == 'H' || key == LV_KEY_ESC || key == 'q' || key == 'Q') {
+                        book_reader_show_home();
                     }
                 } else if (sh.screen == ShellScreen::kSettings) {
                     const int max_settings_sel = kFontSizeCount + 1;

@@ -43,13 +43,16 @@ void ui_click_feedback_reset(void) {
     s_nav.tab=-1;s_nav.phase=0;s_nav.due=0;s_nav.dirty=(EpdRect){0};
 }
 void ui_click_feedback_begin(uint8_t *fb) {
-    // 四主页共用完全相同的图标底色，保留这一个小控件原像素，切页后仍能准确复位。
-    // Main roots share identical icon backgrounds; retain this one control baseline so it settles correctly after navigation.
-    if(s_pixels&&s_active.kind==UI_CLICK_NAV&&ui_click_feedback_nav_pending()&&fb==s_frame) {
-        restore_pixels(fb);s_count=0;return;
-    }
-    heap_caps_free(s_pixels);s_pixels=NULL;s_count=0;s_frame=fb;
-    if(ui_click_feedback_nav_pending()){s_nav.phase=0;s_nav.due=0;}
+    /* Full-page render will repaint ui_nav cleanly; never keep stale pre-render nav pixels
+     * across page transitions or tab state changes (white keycap -> black active keycap). */
+    heap_caps_free(s_pixels);
+    s_pixels = NULL;
+    s_count = 0;
+    s_frame = fb;
+    s_nav.tab = -1;
+    s_nav.phase = 0;
+    s_nav.due = 0;
+    s_nav.dirty = (EpdRect){0};
 }
 void ui_click_feedback_register(uint8_t *fb, EpdRect rect, ui_click_kind_t kind, ui_icon_t icon) {
     if (fb != s_frame || !fb) return;
@@ -137,7 +140,8 @@ bool ui_click_feedback_press(uint8_t *fb, int x, int y, EpdRect *area) {
             // Retain the original footer gray in every mode rather than binarizing the entire pressed cache.
             // 放大笔画从32列对齐的横条扫描边界下方开始，避开横条及底部文字。
             // Enlarged ink starts below the marker's aligned 32-column scan boundary, clear of its marker and labels.
-            uint8_t bg = s_pixels[(r.height / 2) * r.width + (r.width / 2)];
+            /* Sample outer keycap/rail background pixel rather than icon center stroke/fill */
+            uint8_t bg = s_pixels[0];
             uint8_t fg = (bg < 0x80u) ? UI_GRAY_WHITE : UI_GRAY_BLACK;
             epd_fill_rect((EpdRect){cx - 21, cy - 21, 42, 42}, bg, fb);
             ui_draw_icon(fb, cx, cy + 1, 38, s_active.icon, fg);
@@ -173,7 +177,7 @@ bool ui_click_feedback_nav_finish(uint8_t *fb,EpdRect *area) {
 static void nav_pose(uint8_t *fb) {
     EpdRect r=s_active.area;
     int cx=r.x+r.width/2,cy=r.y+r.height/2;
-    uint8_t bg = s_pixels[(r.height / 2) * r.width + (r.width / 2)];
+    uint8_t bg = s_pixels[0];
     uint8_t fg = (bg < 0x80u) ? UI_GRAY_WHITE : UI_GRAY_BLACK;
     epd_fill_rect((EpdRect){cx-21,cy-21,42,42},bg,fb);
     ui_draw_icon(fb,cx,cy+(s_nav.accent?0:1),s_nav.accent?36:38,s_active.icon,fg);
@@ -187,12 +191,15 @@ bool ui_click_feedback_nav_tick(uint8_t *fb,int64_t now_ms,EpdRect *area) {
             control=&s_controls[i];break;
         }
         static const ui_icon_t tabs[] = {
-            UI_ICON_HOUSE, UI_ICON_LIBRARY_BIG, UI_ICON_FOLDER_OPEN, UI_ICON_SLIDERS_HORIZONTAL
+            UI_ICON_PH_HOUSE_FILL,
+            UI_ICON_PH_BOOKS_FILL,
+            UI_ICON_PH_FOLDER_OPEN_FILL,
+            UI_ICON_PH_FADERS_HORIZONTAL_FILL
         };
         static const int slot_map[4] = { 0, 1, 3, 4 };
         int slot = (s_nav.tab == 5) ? 2 : slot_map[s_nav.tab];
         int center = 12 + 66 + slot * 132;
-        ui_icon_t fallback_icon = (s_nav.tab == 5) ? UI_ICON_BOOK_OPEN : tabs[s_nav.tab];
+        ui_icon_t fallback_icon = (s_nav.tab == 5) ? UI_ICON_PH_COMPASS_FILL : tabs[s_nav.tab];
         s_active = control ? *control : (click_control_t){(EpdRect){center - 28, 1114, 56, 56}, UI_CLICK_NAV, fallback_icon};
         EpdRect r=s_active.area;
         s_pixels=heap_caps_malloc((size_t)r.width*r.height,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);

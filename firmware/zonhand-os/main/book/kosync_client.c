@@ -1,8 +1,8 @@
 /*
- * SPDX-FileCopyrightText: 2026 dpReader
+ * SPDX-FileCopyrightText: 2026 zOnhand
  * SPDX-License-Identifier: Apache-2.0
  *
- * Triển khai KOSyncClient (KOReader Sync) cho dpReader trên nền ESP32-S31.
+ * Triển khai KOSyncClient (KOReader Sync) cho zOnhand trên nền ESP32-S31.
  */
 #if KIIKO_BOARD_METALIO47 && defined(ESP_PLATFORM)
 #include "esp_attr.h"
@@ -269,7 +269,7 @@ static esp_err_t kosync_request(esp_http_client_method_t method, const char *pat
     strlcpy(base,app_settings_kosync_url(),sizeof(base));
     strlcpy(user,app_settings_kosync_user(),sizeof(user));
     strlcpy(key,app_settings_kosync_key(),sizeof(key));
-    if (!base[0]) strlcpy(base,DPREADER_DEFAULT_KOSYNC_URL,sizeof(base));
+    if (!base[0]) strlcpy(base,ZONHAND_DEFAULT_KOSYNC_URL,sizeof(base));
     if (!user[0] || !key[0]) {
         if (msg && msg_cap) snprintf(msg, msg_cap, "Chưa nhập tài khoản KOSync");
         return ESP_ERR_INVALID_STATE;
@@ -303,7 +303,7 @@ static esp_err_t kosync_request(esp_http_client_method_t method, const char *pat
     }
     esp_http_client_set_header(client, "Accept", "application/vnd.koreader.v1+json");
     esp_http_client_set_header(client, "Content-Type", "application/vnd.koreader.v1+json");
-    esp_http_client_set_header(client, "User-Agent", "dpReader/1.0 (Metalio47; ESP32-S31)");
+    esp_http_client_set_header(client, "User-Agent", "zOnhand/2.0 (Metalio47; ESP32-S31)");
     esp_http_client_set_header(client, "x-auth-user", user);
     esp_http_client_set_header(client, "x-auth-key", key);
     if (body && body[0]) {
@@ -379,7 +379,7 @@ static esp_err_t kosync_push_book_progress_impl(const char *file_path, const boo
     uint8_t mac[6] = {0};
     (void)esp_read_mac(mac, ESP_MAC_WIFI_STA);
     char device_id[32];
-    snprintf(device_id, sizeof(device_id), "dpReader-%02X%02X%02X%02X", mac[2], mac[3], mac[4], mac[5]);
+    snprintf(device_id, sizeof(device_id), "zOnhand-%02X%02X%02X%02X", mac[2], mac[3], mac[4], mac[5]);
 
     char progress_str[96];
     snprintf(progress_str, sizeof(progress_str), "/body/DocFragment[%u]/body/p[1].%lu",
@@ -428,12 +428,12 @@ static esp_err_t kosync_push_book_progress_impl(const char *file_path, const boo
 }
 
 // 解析进度串里的章节号与章内偏移。两种格式偏移含义不同，不能混用：
-// dpReader 自己写入 /body/DocFragment[N]/body/p[1].<章内UTF-8字节偏移>；
+// zOnhand 自己写入 /body/DocFragment[N]/body/p[1].<章内UTF-8字节偏移>；
 // KOReader/crengine 写入 /body/DocFragment[N]/body/div/p[7]/text().<元素内字符序号>。
 // 后者的末尾数字是元素内字符序号，不是章内字节偏移，当作偏移用会跳到错误页，
 // 因此 crengine 串只取章节号，不报告精确偏移。
 // Parse the chapter and in-chapter offset from a progress pointer. The two shapes carry
-// different units: dpReader writes /body/DocFragment[N]/body/p[1].<chapter byte offset>,
+// different units: zOnhand writes /body/DocFragment[N]/body/p[1].<chapter byte offset>,
 // while KOReader/crengine writes .../text().<character index inside one element>. The
 // trailing number is not a chapter byte offset, so a crengine pointer yields the chapter
 // only and never claims an exact offset.
@@ -457,12 +457,12 @@ static void kosync_parse_pointer(const char *progress, uint16_t *out_chapter,
     if (has_exact_offset) *has_exact_offset = true;
 }
 
-// 判断远端进度是否应覆盖本地。两端都是全书比例；dpReader 本地只有 1% 粒度，
+// 判断远端进度是否应覆盖本地。两端都是全书比例；zOnhand 本地只有 1% 粒度，
 // 远端（尤其 KOReader）有四位小数，先量化到 1% 会把 42.0% 对 42.4% 判成相等，
 // 于是走“本地不落后”分支，远端更新拉不下来。这里直接比较原始比例。
 // 比例相同时仅当远端确实指向更靠后的位置才拉；否则由本地推送刷新时间戳。
 // Decide whether the remote progress should replace the local one. Both sides are whole-book
-// ratios; dpReader's local value only has 1% granularity while the remote (KOReader especially)
+// ratios; zOnhand's local value only has 1% granularity while the remote (KOReader especially)
 // carries four decimals, so quantising to 1% makes 42.0% tie against 42.4% and the pull never
 // happens. Compare the raw ratios instead. On an equal ratio, pull only when the remote
 // provably points further; otherwise the local push refreshes the server timestamp.

@@ -24,6 +24,12 @@
 2. **Không đoán GPIO / Hardware behavior**: mọi pinout, I2C (TCA9555 `0x20`, FT6336U `0x38`, BQ27220 `0x55`, PCF8563 `0x51`, SC7A20H `0x19/0x18`), I2S audio (`BH1098G` UART AT + `NS4150B` `PA_EN`), phím vật lý (4 nút thật + `P13` shutdown pulse + 3 virtual keys `Y=1600`) phải trích từ source/datasheet đã verify.
 3. **Zero-PII & Zero-Secret**: tuyệt đối **CẤM** commit token (`ghp_`, `github_pat_`, `gho_`), `.git-credentials*`, key riêng hay đường dẫn tuyệt đối máy dev vào repo hoặc `zapp-brain`. Token GitHub đặt ở `.git/.git-credentials-local` (`chmod 600`).
 4. **Không phá Git hooks hay pipeline build hiện tại** (`sim/dpReader-sim/Makefile`, `sim/run.sh`, `sim/test_phase1.sh`, `launcher/build_app.sh`).
+5. **Quy chuẩn Kho Icon E-Ink 4 Nhóm Bắt Buộc (`tools/gen_ui_icons.py`):** Mọi yêu cầu cập nhật icon hoặc thiết kế UI/UX cho firmware **PHẢI** phân loại và dùng đúng nhóm kho icon tương ứng với khu vực UI trên E-Ink:
+   - **Lucide Icons** (`lucide/`): Nét thoáng, sắc sảo ở ~297 PPI → **Thanh trạng thái (Status bar: Pin/sạc, Wi-Fi, Bluetooth, Giờ)**.
+   - **Phosphor Icons** (`phosphor/`, bản `Fill` & `Duotone` 2 tông xám) → **Thanh điều hướng dưới cùng (Bottom Nav) & Các nút/thành phần lõi Thư viện, Đang đọc, Thành tích**.
+   - **Tabler Icons** (`tabler/`) → **Menu cài đặt chi tiết & Bảng dàn trang trình đọc (Font, Lề trang, Đèn nền, Làm mới, Kết nối)**.
+   - **Pixelarticons** (`pixelarticons/`, Nearest-Neighbor 1-bit không AA) → **Thông báo nhỏ (Popup, Dialog, Toast, Lock badge) & Giao diện chế độ tiết kiệm pin / Nguồn**.
+   Khi thêm/sửa icon luôn chạy `python3 firmware/zonhand-os/tools/gen_ui_icons.py --board all` và kiểm định bằng `python3 firmware/zonhand-os/tools/ui_icon_generator_host_test.py`.
 
 ## 4. TỰ ĐỘNG ĐỒNG BỘ BÀI HỌC VỀ `zapp-brain` (SAU DEBUG / KẾT THÚC PHIÊN)
 - **Sau MỖI lần debug xong, hoàn thành feature hoặc khi kết thúc phiên (BẮT BUỘC):**

@@ -40,7 +40,7 @@ fw_profile_t sim_fw_profile_detect(const char *name, const char *path) {
     if (strstr(combined, "kiiko")) return FW_PROFILE_KIIKO;
     if (strstr(combined, "pagerest")) return FW_PROFILE_PAGEREST;
 
-    return FW_PROFILE_DPREADER;
+    return FW_PROFILE_ZONHAND;
 }
 
 const char* sim_fw_profile_name(fw_profile_t prof) {
@@ -51,7 +51,7 @@ const char* sim_fw_profile_name(fw_profile_t prof) {
         case FW_PROFILE_CROSSLINK: return "Crosslink E-Reader";
         case FW_PROFILE_KIIKO: return "Kiiko Reader";
         case FW_PROFILE_PAGEREST: return "Pagerest Minimalist";
-        case FW_PROFILE_DPREADER: default: return "dpReader 31";
+        case FW_PROFILE_ZONHAND: default: return "zOnhand OS";
     }
 }
 
@@ -88,7 +88,7 @@ static void scan_books(void) {
 // ---------------------------------------------------------------------------
 static const char *kBootOsList[7] = {
     "1. CloudZao Metalio Plus (Chinh Hang Slash Grid)",
-    "2. dpReader 31 v1.2.1-vn (Doc Sach Chuyen Sau)",
+    "2. zOnhand OS v2.0.0-zn (Doc Sach Chuyen Sau)",
     "3. Ricky OS v1.2.9 (CrossPoint Minimalism)",
     "4. Crosslink E-Reader (Cloud Sync Edition)",
     "5. Crosspink Pixel Edition (Retro 8-Bit UI)",
@@ -451,8 +451,8 @@ void sim_fw_profile_run(fw_profile_t prof, uint8_t *fb, SDL_Renderer *renderer, 
                             running = false;
                             break;
                         } else if (sel_idx == 1) {
-                            printf("[Inkboot] Booting into dpReader 31...\n");
-                            // Fall through to dpReader
+                            printf("[Inkboot] Booting into zOnhand OS...\n");
+                            // Fall through to zOnhand OS
                             running = false;
                             break;
                         } else if (sel_idx == 2) {

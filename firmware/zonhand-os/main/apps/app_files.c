@@ -464,7 +464,7 @@ static int count_root(int folder) {
 static void file_icon(uint8_t *fb, int x, int y, bool folder) {
     ui_draw_icon(
         fb, x + 21, y + 21, FILE_ICON_PX,
-        folder ? UI_ICON_FOLDER : UI_ICON_FILE, UI_GRAY_BLACK
+        folder ? UI_ICON_TB_FOLDER : UI_ICON_TB_FILE_TEXT, UI_GRAY_BLACK
     );
 }
 
@@ -650,14 +650,14 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         }
     } else {
         /* Bespoke Editorial Press Masthead + Rectangular Sort Stamp */
-        ui_text_fixed_ink_vc(fb, 36, 86, 15, "LƯU TRỮ & TRUYỀN TẢI", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
-        ui_text_fixed_vc(fb, 36, 122, 40, "Tệp tin", EPD_DRAW_ALIGN_LEFT, false);
-        ui_press_draw_btn(fb, (EpdRect){542, 90, 106, 44}, "Tên ↑", UI_MUSE_ICON_NONE, false);
+        ui_text_fixed_ink_vc(fb, 36, 86, 15, "KHO LƯU TRỮ · ZONHAND OS", EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
+        ui_text_fixed_vc(fb, 36, 122, 40, "Kho Tệp", EPD_DRAW_ALIGN_LEFT, false);
+        ui_press_draw_action_btn(fb, (EpdRect){542, 90, 106, 44}, "TÊN ↑", UI_PRESS_ICON_NONE, false);
         ui_press_draw_double_rule(fb, 36, 154, 612);
 
         EpdRect storage = storage_card_rect();
-        ui_press_draw_folio_card(fb, storage, UI_PRESS_PAPER, UI_PRESS_BORDER);
-        ui_text_fixed_vc(fb, 58, storage.y + 26, 25, "Thẻ nhớ", EPD_DRAW_ALIGN_LEFT, false);
+        ui_press_draw_folio_card(fb, storage, UI_PRESS_PAPER, UI_PRESS_INK);
+        ui_text_fixed_vc(fb, 58, storage.y + 26, 25, "Thẻ nhớ microSD", EPD_DRAW_ALIGN_LEFT, false);
         char total[32], usage[96];
         if (s_sd.mounted) {
             storage_usage(&s_sd,total,sizeof(total),usage,sizeof(usage));
@@ -671,19 +671,30 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         }
         ui_text_fixed_vc(fb, 624, storage.y + 26, 20, total, EPD_DRAW_ALIGN_RIGHT, false);
         ui_text_fixed_vc(fb, 58, storage.y + 56, 18, usage, EPD_DRAW_ALIGN_LEFT, false);
-        EpdRect capacity = {58, storage.y + 82, 566, 8};
-        ui_fill_round_rect(fb, capacity, 4, UI_PRESS_RULE_LIGHT);
+        /* Monochrome-safe capacity track (<= 0x60 stays crisp black under 0x80 threshold) */
+        EpdRect capacity = {58, storage.y + 82, 566, 10};
+        ui_draw_round_rect(fb, capacity, 2, 0x40);
         if (storage_space_valid(&s_sd)) {
-            capacity.width = (int)((s_sd.filesystem_bytes - s_sd.free_bytes) * 566 / s_sd.filesystem_bytes);
-            if (capacity.width > 0) ui_fill_round_rect(fb, capacity, 4, UI_PRESS_CHARCOAL);
+            int fill_w = (int)((s_sd.filesystem_bytes - s_sd.free_bytes) * (capacity.width - 4) / s_sd.filesystem_bytes);
+            if (fill_w > 0) {
+                ui_fill_rect_fast((EpdRect){capacity.x + 2, capacity.y + 2, fill_w, capacity.height - 4}, 0x20, fb);
+            }
         }
 
-        static const char *const methods[] = {"WiFi", "Điểm phát", "USB"};
-        static const char *const details[] = {"Cùng mạng", "Không cần mạng", "Cáp máy tính"};
-        static const ui_icon_t m_icons[3] = {UI_ICON_WIFI, UI_ICON_RADIO_TOWER, UI_ICON_CPU};
+        static const char *const methods[] = {"WiFi Web", "Điểm phát", "USB Cáp"};
+        static const char *const details[] = {"Cùng mạng", "Không cần mạng", "Nối máy tính"};
+        static const ui_icon_t m_icons[3] = {UI_ICON_TB_WIFI, UI_ICON_TB_CLOUD_DOWNLOAD, UI_ICON_TB_CPU};
         for (int i = 0; i < 3; ++i) {
             EpdRect card = home_transfer_rect(i);
-            ui_press_draw_folio_card(fb, card, UI_PRESS_PAPER, UI_PRESS_BORDER);
+            if (ui_theme_is_tactile()) {
+                ui_tactile_draw_shadow_box(fb, card, UI_TACTILE_RADIUS_MD, UI_TACTILE_PAPER, 2, 2, false);
+            } else {
+                ui_fill_rect_fast(card, UI_PRESS_PAPER, fb);
+                if (i > 0) {
+                    ui_fill_rect_fast((EpdRect){card.x - 7, card.y + 10, 1, card.height - 20}, 0x40, fb);
+                }
+                ui_fill_rect_fast((EpdRect){card.x, card.y + card.height - 1, card.width, 1}, 0x40, fb);
+            }
             ui_draw_icon(fb, card.x + card.width / 2, card.y + 26, 24, m_icons[i], UI_PRESS_INK);
             ui_text_box(fb,(EpdRect){card.x+12,card.y+42,card.width-24,28},19,methods[i],EPD_DRAW_ALIGN_CENTER,false);
             ui_text_box(fb,(EpdRect){card.x+12,card.y+70,card.width-24,24},16,details[i],EPD_DRAW_ALIGN_CENTER,false);

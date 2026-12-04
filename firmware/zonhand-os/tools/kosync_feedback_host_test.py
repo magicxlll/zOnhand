@@ -38,12 +38,12 @@ typedef struct{const char*url;int method,timeout_ms;void*crt_bundle_attach,*even
 #define ESP_OK 0
 #define ESP_ERR_INVALID_STATE 1
 #define ESP_ERR_NO_MEM 2
-#define DPREADER_DEFAULT_KOSYNC_URL "https://example.test"
+#define ZONHAND_DEFAULT_KOSYNC_URL "https://example.test"
 #define esp_crt_bundle_attach NULL
 #define kosync_http_event NULL
 #define ESP_LOGW(...) ((void)0)
 static bool own,fail_init;static int perform_error,live,cleanups,releases;static void*allocation;
-static const char*app_settings_kosync_url(void){return DPREADER_DEFAULT_KOSYNC_URL;}
+static const char*app_settings_kosync_url(void){return ZONHAND_DEFAULT_KOSYNC_URL;}
 static const char*app_settings_kosync_user(void){return "user";}
 static const char*app_settings_kosync_key(void){return "key";}
 #undef strlcpy

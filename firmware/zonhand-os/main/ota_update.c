@@ -27,7 +27,7 @@
 /*
  * Giữ project_name = "Kiikoread_Metalio_S31" trong header esp_app_desc_t của file .bin
  * để máy đang chạy Firmware gốc của nhà sản xuất (Metalio-S31) có thể cập nhật thẳng
- * lên dpReader qua thẻ nhớ SD (/sdcard/Metalio-S31-update.bin) mà không cần cáp USB.
+ * lên zOnhand qua thẻ nhớ SD (/sdcard/Metalio-S31-update.bin) mà không cần cáp USB.
  */
 const __attribute__((section(".rodata_desc"))) esp_app_desc_t esp_app_desc = {
     .magic_word = ESP_APP_DESC_MAGIC_WORD,
@@ -50,8 +50,6 @@ static const char *resolve_ota_path(const char *path) {
     static const char *const candidates[] = {
         "/sdcard/zOnhand_metalio47_firmware.bin",
         "/sdcard/zOnhand-update.bin",
-        "/sdcard/dpReader-update.bin",
-        "/sdcard/dpReader_metalio47_firmware.bin",
         "/sdcard/Metalio-E-Ink4-Plus.bin",
         "/sdcard/Metalio-S31-update.bin",
         "/sdcard/update.bin",
@@ -126,9 +124,9 @@ esp_err_t pico_ota_inspect(const char *path, pico_ota_info_t *info) {
     fclose(file);
     if (err != ESP_OK) {
 #if KIIKO_BOARD_METALIO47
-        set_message(info->message, sizeof(info->message), "Gói cập nhật không phải firmware dpReader hợp lệ");
+        set_message(info->message, sizeof(info->message), "Gói cập nhật không phải firmware zOnhand hợp lệ");
 #else
-        set_message(info->message, sizeof(info->message), "Gói cập nhật không phải firmware dpReader hợp lệ");
+        set_message(info->message, sizeof(info->message), "Gói cập nhật không phải firmware zOnhand hợp lệ");
 #endif
         return err;
     }
@@ -141,14 +139,13 @@ esp_err_t pico_ota_inspect(const char *path, pico_ota_info_t *info) {
         (strcmp(current_project, candidate_project) == 0 ||
          strcmp(candidate_project, "zOnhand") == 0 ||
          strcmp(candidate_project, "zOnhand_Metalio_S31") == 0 ||
-         strcmp(candidate_project, "dpReader") == 0 ||
          strcmp(candidate_project, "Kiikoread_Metalio_S31") == 0 ||
          strcmp(candidate_project, "Metalio-E-Ink4-Plus") == 0);
     if (!valid_project) {
 #if KIIKO_BOARD_METALIO47
         set_message(info->message, sizeof(info->message), "Gói cập nhật không thuộc dòng máy Metalio 4.7");
 #else
-        set_message(info->message, sizeof(info->message), "Gói cập nhật không thuộc firmware dpReader hiện tại");
+        set_message(info->message, sizeof(info->message), "Gói cập nhật không thuộc firmware zOnhand hiện tại");
 #endif
         return ESP_ERR_INVALID_RESPONSE;
     }

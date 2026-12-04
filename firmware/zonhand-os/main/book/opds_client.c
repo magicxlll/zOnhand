@@ -1,8 +1,8 @@
 /*
- * SPDX-FileCopyrightText: 2026 dpReader
+ * SPDX-FileCopyrightText: 2026 zOnhand
  * SPDX-License-Identifier: Apache-2.0
  *
- * Triển khai OPDSBrowser (Calibre-Web Atom XML parser & Book Downloader) cho dpReader.
+ * Triển khai OPDSBrowser (Calibre-Web Atom XML parser & Book Downloader) cho zOnhand.
  */
 #include "opds_client.h"
 #include "settings.h"
@@ -403,7 +403,7 @@ esp_err_t opds_fetch_feed(const char *url, opds_feed_t *out_feed, char *message,
     if (!out_feed) return ESP_ERR_INVALID_ARG;
     memset(out_feed, 0, sizeof(*out_feed));
     const char *target_url = (url && url[0]) ? url : app_settings_opds_url();
-    if (!target_url || !target_url[0]) target_url = DPREADER_DEFAULT_OPDS_URL;
+    if (!target_url || !target_url[0]) target_url = ZONHAND_DEFAULT_OPDS_URL;
 
     bool started_wifi = false;
     esp_err_t err = opds_acquire_network(&started_wifi, message, message_cap);
@@ -437,7 +437,7 @@ esp_err_t opds_fetch_feed(const char *url, opds_feed_t *out_feed, char *message,
         opds_release_network(started_wifi);
         return ESP_ERR_NO_MEM;
     }
-    esp_http_client_set_header(client, "User-Agent", "dpReader/1.0 (Metalio47; ESP32-S31; OPDS)");
+    esp_http_client_set_header(client, "User-Agent", "zOnhand/2.0 (Metalio47; ESP32-S31; OPDS)");
     esp_http_client_set_header(client, "Accept", "application/atom+xml, application/xml, text/xml, */*");
     opds_attach_auth(client);
 
@@ -529,7 +529,7 @@ esp_err_t opds_download_book(const opds_entry_t *entry, char *saved_path, size_t
         opds_release_network(started_wifi);
         return ESP_ERR_NO_MEM;
     }
-    esp_http_client_set_header(client, "User-Agent", "dpReader/1.0 (Metalio47; ESP32-S31; OPDS)");
+    esp_http_client_set_header(client, "User-Agent", "zOnhand/2.0 (Metalio47; ESP32-S31; OPDS)");
     opds_attach_auth(client);
 
     err = esp_http_client_open(client, 0);

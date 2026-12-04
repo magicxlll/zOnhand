@@ -45,3 +45,18 @@ gateway/zhub-eink-gateway/node_modules/
 releases/
 web/flasher/releases/*.bin
 
+# Local reference APKs, reference binaries, macOS bundle & scratch
+muse/
+docs/muse/
+fw metalio/
+zOnhand.app/
+screenshot_*.bmp
+/storage
+sim/dpReader-sim/storage/
+sim/zonhand-sim/storage/
+sim/zonhand-sim/build/
+graphify-out/.graphify_*
+server/ink-space-worker/node_modules/
+server/ink-space-worker/.wrangler/
+*.log
+

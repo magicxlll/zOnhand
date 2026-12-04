@@ -175,7 +175,7 @@ static void execute_preset(int preset_idx) {
     run_ai_prompt(sys, prompt);
 }
 
-/* ---- Layout Geometry (BookMuse AI Chat Bento) ---- */
+/* ---- Layout Geometry (AI Chat Bento) ---- */
 static EpdRect provider_badge_rect(void) { return (EpdRect){ 406, 90, 146, 44 }; }
 static EpdRect key_btn_rect(void)        { return (EpdRect){ 560, 90, 88, 44 }; }
 static EpdRect action_btn_rect(int idx) {
@@ -211,13 +211,14 @@ static void ai_render(app_ctx_t *ctx, uint8_t *fb) {
     }
 
     /* Header */
-    ui_text_fixed_vc(fb, 114, 113, 36, "Trợ lý AI", EPD_DRAW_ALIGN_LEFT, false);
+    ui_draw_icon(fb, 126, 113, 24, UI_ICON_TB_SPARKLES, UI_PRESS_INK);
+    ui_text_fixed_vc(fb, 148, 113, 32, "Trợ Lý Đọc AI", EPD_DRAW_ALIGN_LEFT, false);
     zai_provider_t prov = zai_get_provider();
-    ui_press_draw_btn(fb, provider_badge_rect(),
-                      prov == ZAI_PROVIDER_GROQ ? "GROQ" : "GEMINI", UI_MUSE_ICON_NONE, false);
-    ui_press_draw_btn(fb, key_btn_rect(),
-                      zai_has_api_key(prov) ? "Key✓" : "Key!",
-                      UI_MUSE_ICON_NONE, !zai_has_api_key(prov));
+    ui_press_draw_action_btn(fb, provider_badge_rect(),
+                             prov == ZAI_PROVIDER_GROQ ? "GROQ" : "GEMINI", UI_PRESS_ICON_NONE, false);
+    ui_press_draw_action_btn(fb, key_btn_rect(),
+                             zai_has_api_key(prov) ? "Key✓" : "Key!",
+                             UI_PRESS_ICON_NONE, !zai_has_api_key(prov));
     ui_press_draw_double_rule(fb, 36, 148, 612);
 
     /* Context Excerpt Folio */
@@ -240,7 +241,7 @@ static void ai_render(app_ctx_t *ctx, uint8_t *fb) {
                              EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     }
 
-    /* 4 Press Action Buttons */
+    /* 4 Action Buttons */
     static const char *labels[4] = {
         "Dịch Tiếng Việt",
         "Giải thích",
@@ -248,7 +249,7 @@ static void ai_render(app_ctx_t *ctx, uint8_t *fb) {
         "Hỏi tự do...",
     };
     for (int i = 0; i < 4; ++i) {
-        ui_press_draw_btn(fb, action_btn_rect(i), labels[i], UI_MUSE_ICON_NONE, i == 3);
+        ui_press_draw_action_btn(fb, action_btn_rect(i), labels[i], UI_PRESS_ICON_NONE, i == 3);
     }
 
     /* Reply Folio */

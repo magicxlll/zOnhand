@@ -388,14 +388,14 @@ static void render_browse(uint8_t *fb) {
     /* Bespoke Editorial Press Masthead + 3 Square Icon Stamps */
     bool is_lan = (zhub_get_mode() == ZHUB_MODE_LAN);
     char mode_lbl[96];
-    snprintf(mode_lbl, sizeof(mode_lbl), "TRỰC TUYẾN · %s · %s",
+    snprintf(mode_lbl, sizeof(mode_lbl), "KHÁM PHÁ · %s · %s",
              s_active_source, is_lan ? "LAN (C)" : "Z-Hub");
     ui_text_fixed_ink_vc(fb, 36, 86, 15, mode_lbl, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
-    ui_text_fixed_vc(fb, 36, 122, 40, "Z-Truyện", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text_fixed_vc(fb, 36, 122, 40, "Khám Phá", EPD_DRAW_ALIGN_LEFT, false);
 
-    ui_press_draw_icon_stamp(fb, src_btn_rect(), UI_ICON_LIST, false);
-    ui_press_draw_icon_stamp(fb, mode_badge_rect(), UI_ICON_WIFI, is_lan);
-    ui_press_draw_icon_stamp(fb, reload_pill_rect(), UI_ICON_REFRESH_CW, false);
+    ui_press_draw_icon_stamp(fb, src_btn_rect(), UI_ICON_TB_LIST_TREE, false);
+    ui_press_draw_icon_stamp(fb, mode_badge_rect(), UI_ICON_TB_WIFI, is_lan);
+    ui_press_draw_icon_stamp(fb, reload_pill_rect(), UI_ICON_TB_REFRESH, false);
     ui_press_draw_double_rule(fb, 36, 150, 612);
 
     /* Architectural Search Bar */
@@ -429,7 +429,7 @@ static void render_browse(uint8_t *fb) {
                 snprintf(badge, sizeof(badge), "%s", gf->ext[0] ? gf->ext : "FILE");
                 for (size_t k = 0; badge[k]; ++k) badge[k] = (char)toupper((unsigned char)badge[k]);
                 ui_press_draw_btn(fb, (EpdRect){ row.x + 14, row.y + 25, 82, 40 },
-                                  badge, UI_MUSE_ICON_NONE, false);
+                                  badge, UI_PRESS_ICON_NONE, false);
                 ui_text_box(fb, (EpdRect){ row.x + 108, row.y + 12, row.width - 232, 38 },
                             22, gf->name, EPD_DRAW_ALIGN_LEFT, false);
                 if (gf->size_hint[0]) {
@@ -437,7 +437,7 @@ static void render_browse(uint8_t *fb) {
                                          EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
                 }
                 ui_press_draw_btn(fb, (EpdRect){ row.x + row.width - 112, row.y + 23, 98, 44 },
-                                  "Tải SD", UI_MUSE_ICON_NONE, true);
+                                  "Tải SD", UI_PRESS_ICON_NONE, true);
             }
             int pages = (int)((total + ZT_GDRIVE_PER_PAGE - 1) / ZT_GDRIVE_PER_PAGE);
             char pg[32];
@@ -474,7 +474,7 @@ static void render_browse(uint8_t *fb) {
 
                 /* Left Original Editorial Book Cover (zero dot badges) */
                 EpdRect cov = { card.x + 16, card.y + 16, 108, 166 };
-                ui_press_draw_book_cover(fb, cov, bk->title, bk->author, ui_muse_hash_str(bk->title));
+                ui_press_draw_book_cover(fb, cov, bk->title, bk->author, ui_press_hash_str(bk->title));
 
                 /* Right Editorial Metadata */
                 int rx = card.x + 142;
@@ -493,7 +493,7 @@ static void render_browse(uint8_t *fb) {
                     ui_text_box(fb, (EpdRect){ rx + 118, card.y + 146, rw - 164, 34 }, 17,
                                 bk->latest_chapter, EPD_DRAW_ALIGN_LEFT, false);
                 }
-                ui_muse_draw_arrow_right(fb, card.x + card.width - 54, card.y + 163, 34, UI_PRESS_CHARCOAL);
+                ui_press_draw_arrow_right(fb, card.x + card.width - 54, card.y + 163, 34, UI_PRESS_CHARCOAL);
             }
             int pages = (match_count + ZT_BOOKS_PER_PAGE - 1) / ZT_BOOKS_PER_PAGE;
             char pg[32];

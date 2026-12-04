@@ -1,0 +1,1 @@
+../../dpReader-sim/src/chassis_asset.h

@@ -113,6 +113,7 @@ static bool reader_full_pages_valid(uint8_t pages) {
 #define NVS_KEY_OPDS_PASS "opds_pass"
 #define NVS_KEY_ZEN_CONTRAST "zen_cnt"
 #define NVS_KEY_AUTO_FRONTLIGHT "auto_fl"
+#define NVS_KEY_UI_THEME "ui_theme"
 #define FONT_PATH_MAX 160
 #define MEDIA_DIR_MAX 96
 
@@ -133,15 +134,15 @@ static app_home_component_t s_home_component = APP_HOME_FOLDER;
 static uint8_t s_home_goal_minutes = 30;
 static app_main_refresh_mode_t s_main_refresh;
 #if KIIKO_BOARD_METALIO47
-static char s_device_name[64] = "dpReader";
+static char s_device_name[64] = "zOnhand";
 #else
-static char s_device_name[64] = "dpReader";
+static char s_device_name[64] = "zOnhand";
 #endif
-static char s_kosync_url[128] = DPREADER_DEFAULT_KOSYNC_URL;
+static char s_kosync_url[128] = ZONHAND_DEFAULT_KOSYNC_URL;
 static char s_kosync_user[64];
 static char s_kosync_key[36];
 static bool s_kosync_auto;
-static char s_opds_url[160] = DPREADER_DEFAULT_OPDS_URL;
+static char s_opds_url[160] = ZONHAND_DEFAULT_OPDS_URL;
 static char s_opds_user[64];
 static char s_opds_pass[64];
 static char s_avatar[288];
@@ -152,6 +153,7 @@ static uint8_t s_system_size = 120;
 static uint8_t s_system_contrast = 100;
 static int8_t s_zen_contrast = 0;
 static bool s_auto_frontlight = false;
+static uint8_t s_ui_theme = APP_UI_THEME_INK_FOLIO;
 static uint8_t s_lock_style;
 static char s_wallpaper[288];
 static char s_bookmark[288];
@@ -315,14 +317,14 @@ void app_settings_init(void) {
     if (nvs_get_u8(h, NVS_KEY_BLE_TIMEOUT, &raw) == ESP_OK && (raw == 0 || raw == 5 || raw == 10 || raw == 15 || raw == 30)) s_ble_timeout_minutes = raw;
     size_t value_len = sizeof(s_device_name);
     if (nvs_get_str(h, NVS_KEY_DEVICE_NAME, s_device_name, &value_len) != ESP_OK || !s_device_name[0])
-        strlcpy(s_device_name, "dpReader", sizeof(s_device_name));
+        strlcpy(s_device_name, "zOnhand", sizeof(s_device_name));
     // 仅迁移旧默认名字，保留用户填写的姓名。/ Migrate only the old default, preserving custom names.
     if (!strcmp(s_device_name, "Pico") || !strcmp(s_device_name, "kiikoread") || !strcmp(s_device_name, "Metalio S31"))
-        strlcpy(s_device_name, "dpReader", sizeof(s_device_name));
+        strlcpy(s_device_name, "zOnhand", sizeof(s_device_name));
     value_len = sizeof(s_kosync_url);
     if (nvs_get_str(h, NVS_KEY_KOSYNC_URL, s_kosync_url, &value_len) != ESP_OK || !s_kosync_url[0] ||
         !strcmp(s_kosync_url, "https://sync.nemmanquy.com") || !strcmp(s_kosync_url, "sync.nemmanquy.com"))
-        strlcpy(s_kosync_url, DPREADER_DEFAULT_KOSYNC_URL, sizeof(s_kosync_url));
+        strlcpy(s_kosync_url, ZONHAND_DEFAULT_KOSYNC_URL, sizeof(s_kosync_url));
     value_len = sizeof(s_kosync_user);
     if (nvs_get_str(h, NVS_KEY_KOSYNC_USER, s_kosync_user, &value_len) != ESP_OK) s_kosync_user[0] = 0;
     value_len = sizeof(s_kosync_key);
@@ -332,7 +334,7 @@ void app_settings_init(void) {
     value_len = sizeof(s_opds_url);
     if (nvs_get_str(h, NVS_KEY_OPDS_URL, s_opds_url, &value_len) != ESP_OK || !s_opds_url[0] ||
         !strcmp(s_opds_url, "https://sach.nemmanquy.com/opds") || !strcmp(s_opds_url, "sach.nemmanquy.com/opds"))
-        strlcpy(s_opds_url, DPREADER_DEFAULT_OPDS_URL, sizeof(s_opds_url));
+        strlcpy(s_opds_url, ZONHAND_DEFAULT_OPDS_URL, sizeof(s_opds_url));
     value_len = sizeof(s_opds_user);
     if (nvs_get_str(h, NVS_KEY_OPDS_USER, s_opds_user, &value_len) != ESP_OK) s_opds_user[0] = 0;
     value_len = sizeof(s_opds_pass);
@@ -349,6 +351,9 @@ void app_settings_init(void) {
     raw = 0;
     if (nvs_get_u8(h, NVS_KEY_AUTO_FRONTLIGHT, &raw) == ESP_OK)
         s_auto_frontlight = (raw == 1);
+    raw = 0;
+    if (nvs_get_u8(h, NVS_KEY_UI_THEME, &raw) == ESP_OK && raw <= APP_UI_THEME_TACTILE_DECK)
+        s_ui_theme = raw;
     size_t dir_len=sizeof(s_books_dir);
     if(nvs_get_str(h,NVS_KEY_BOOKS_DIR,s_books_dir,&dir_len)!=ESP_OK||!valid_media_dir(s_books_dir))
         strlcpy(s_books_dir,"/sdcard/books",sizeof(s_books_dir));
@@ -1153,7 +1158,7 @@ const char *app_settings_kosync_url(void) { return s_kosync_url; }
 bool app_settings_set_kosync_url(const char *url) {
     char normalized[sizeof(s_kosync_url)];
     if (!url || !url[0]) {
-        strlcpy(normalized, DPREADER_DEFAULT_KOSYNC_URL, sizeof(normalized));
+        strlcpy(normalized, ZONHAND_DEFAULT_KOSYNC_URL, sizeof(normalized));
     } else if (strncmp(url, "http://", 7) && strncmp(url, "https://", 8)) {
         if (strnlen(url, sizeof(normalized)) + 8 >= sizeof(normalized)) return false;
         strlcpy(normalized, "https://", sizeof(normalized));
@@ -1193,7 +1198,7 @@ const char *app_settings_opds_url(void) { return s_opds_url; }
 bool app_settings_set_opds_url(const char *url) {
     char normalized[sizeof(s_opds_url)];
     if (!url || !url[0]) {
-        strlcpy(normalized, DPREADER_DEFAULT_OPDS_URL, sizeof(normalized));
+        strlcpy(normalized, ZONHAND_DEFAULT_OPDS_URL, sizeof(normalized));
     } else if (strncmp(url, "http://", 7) && strncmp(url, "https://", 8)) {
         if (strnlen(url, sizeof(normalized)) + 8 >= sizeof(normalized)) return false;
         strlcpy(normalized, "https://", sizeof(normalized));
@@ -1227,13 +1232,13 @@ bool app_settings_set_opds_pass(const char *pass) {
 #define APP_SETTINGS_BACKUP_ROOT "/sdcard"
 #endif
 #if KIIKO_BOARD_METALIO47
-#define BACKUP_FILE APP_SETTINGS_BACKUP_ROOT "/dpReader-settings.backup"
-#define BACKUP_TEMP APP_SETTINGS_BACKUP_ROOT "/dpReader-settings.backup.tmp"
-#define BACKUP_PREVIOUS APP_SETTINGS_BACKUP_ROOT "/dpReader-settings.backup.previous"
+#define BACKUP_FILE APP_SETTINGS_BACKUP_ROOT "/zOnhand-settings.backup"
+#define BACKUP_TEMP APP_SETTINGS_BACKUP_ROOT "/zOnhand-settings.backup.tmp"
+#define BACKUP_PREVIOUS APP_SETTINGS_BACKUP_ROOT "/zOnhand-settings.backup.previous"
 #else
-#define BACKUP_FILE APP_SETTINGS_BACKUP_ROOT "/dpReader-settings.backup"
-#define BACKUP_TEMP APP_SETTINGS_BACKUP_ROOT "/dpReader-settings.backup.tmp"
-#define BACKUP_PREVIOUS APP_SETTINGS_BACKUP_ROOT "/dpReader-settings.backup.previous"
+#define BACKUP_FILE APP_SETTINGS_BACKUP_ROOT "/zOnhand-settings.backup"
+#define BACKUP_TEMP APP_SETTINGS_BACKUP_ROOT "/zOnhand-settings.backup.tmp"
+#define BACKUP_PREVIOUS APP_SETTINGS_BACKUP_ROOT "/zOnhand-settings.backup.previous"
 #endif
 
 // All fields are bytes, so the v1 disk layout is independent of structure padding.
@@ -1845,4 +1850,17 @@ void app_settings_set_auto_frontlight(bool on) {
     if (on == s_auto_frontlight) return;
     s_auto_frontlight = on;
     nvs_put_u8(NVS_KEY_AUTO_FRONTLIGHT, on ? 1 : 0);
+}
+
+app_ui_theme_t app_settings_ui_theme(void) {
+    return (s_ui_theme == APP_UI_THEME_TACTILE_DECK)
+        ? APP_UI_THEME_TACTILE_DECK : APP_UI_THEME_INK_FOLIO;
+}
+
+void app_settings_set_ui_theme(app_ui_theme_t theme) {
+    uint8_t val = (theme == APP_UI_THEME_TACTILE_DECK)
+        ? APP_UI_THEME_TACTILE_DECK : APP_UI_THEME_INK_FOLIO;
+    if (val == s_ui_theme) return;
+    s_ui_theme = val;
+    nvs_put_u8(NVS_KEY_UI_THEME, val);
 }

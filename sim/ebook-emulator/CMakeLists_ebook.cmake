@@ -42,6 +42,8 @@ set(EBOOK_EMULATOR_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/emulator/book_reader_emulator.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/emulator/image_util_emulator.cc
     ${REPO_ROOT}/sim/shim/nvs/src/nvs_shim.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/sim_device_ui.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/sim_cocoa.m
 )
 
 function(ebook_emulator_target target_name main_src)
@@ -51,9 +53,9 @@ function(ebook_emulator_target target_name main_src)
         ${EBOOK_FONT_SRC}
         ${EBOOK_READER_SRC}
     )
-    target_include_directories(${target_name} PRIVATE ${EBOOK_INCLUDES})
+    target_include_directories(${target_name} PRIVATE ${EBOOK_INCLUDES} ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_definitions(${target_name} PRIVATE EBOOK_EMULATOR=1)
-    target_link_libraries(${target_name} lvgl_linux lvgl m z pthread)
+    target_link_libraries(${target_name} lvgl_linux lvgl m z pthread "-framework Cocoa" -L/opt/homebrew/lib -lSDL2_ttf)
 endfunction()
 
 # 原生 SDL 模拟器（684×1216 + vstrip 44）

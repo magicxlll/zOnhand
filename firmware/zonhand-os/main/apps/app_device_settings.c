@@ -123,7 +123,7 @@ typedef enum { SETTINGS_MAIN, SETTINGS_WIFI, SETTINGS_WIFI_TIMEOUT, SETTINGS_BLE
                SETTINGS_SD_RECOVERY,
 #endif
                SETTINGS_SYSTEM_SIZE, SETTINGS_SYSTEM_CONTRAST, SETTINGS_MAIN_REFRESH, SETTINGS_LOCK_STYLE,
-               SETTINGS_WALLPAPER, SETTINGS_WALLPAPER_PREVIEW,
+               SETTINGS_WALLPAPER, SETTINGS_WALLPAPER_PREVIEW, SETTINGS_UI_THEME,
                SETTINGS_CONFIG, SETTINGS_UPGRADE, SETTINGS_BOOT, SETTINGS_FACTORY_RESET,
                SETTINGS_LOG_EXPORT,
 #if KIIKO_BOARD_METALIO47
@@ -144,7 +144,8 @@ static settings_page_t s_page;
 static int s_settings_group = -1;
 static int s_settings_root_scroll;
 static const char *const settings_group_titles[] = {
-    "Kết nối", "Hiển thị", "Cá nhân hóa", "Điều khiển", "Cập nhật & Khôi phục"
+    "Giấy & Ánh Sáng", "Pin & Bảo Mật", "Mạng & Đồng Bộ",
+    "Diện Mạo & Kệ", "Phím & Cử Chỉ", "Bảo Trì & ROM"
 };
 #if KIIKO_BOARD_METALIO47
 static char s_sd_notice[96];
@@ -418,50 +419,40 @@ static int settings_main_row_height(void) {
     return settings_stacked() ? 128 : 82;
 }
 #define SETTINGS_ROW_H settings_main_row_height()
-#define SETTINGS_WIRELESS_ROWS 10
 #if KIIKO_BOARD_METALIO47
-#define SETTINGS_DISPLAY_ROWS 8
+#define SETTINGS_G0_ROWS 6
 #else
-#define SETTINGS_DISPLAY_ROWS 7
+#define SETTINGS_G0_ROWS 5
 #endif
-#define SETTINGS_PERSONAL_ROWS 4
-#define SETTINGS_CONTROLS_ROWS 1
+#define SETTINGS_G1_ROWS 5
+#define SETTINGS_G2_ROWS 6
+#define SETTINGS_G3_ROWS 5
+#define SETTINGS_G4_ROWS 1
 #if KIIKO_BOARD_METALIO47
-#define SETTINGS_MAINTENANCE_ROWS 7
+#define SETTINGS_G5_ROWS 6
 #else
-#define SETTINGS_MAINTENANCE_ROWS 6
+#define SETTINGS_G5_ROWS 5
 #endif
-#define SETTINGS_WIRELESS_Y 240
-#define SETTINGS_DISPLAY_Y 240
-#define SETTINGS_PERSONAL_Y 240
-#define SETTINGS_CONTROLS_Y 240
-#define SETTINGS_MAINTENANCE_Y 240
-#define SETTINGS_PARENT_Y (180 + settings_profile_height() + 28)
-#define SETTINGS_PARENT_ROW_H 136
+#define SETTINGS_GROUP_Y 240
 static int settings_menu_scroll_max(void) {
-    const int rows[] = {SETTINGS_WIRELESS_ROWS, SETTINGS_DISPLAY_ROWS,
-        SETTINGS_PERSONAL_ROWS, SETTINGS_CONTROLS_ROWS, SETTINGS_MAINTENANCE_ROWS};
-    int bottom = s_settings_group < 0 ? SETTINGS_PARENT_Y + 5 * SETTINGS_PARENT_ROW_H
-        : 240 + rows[s_settings_group] * SETTINGS_ROW_H;
+    if (s_settings_group < 0 || s_settings_group > 5) return 0;
+    const int rows[] = {
+        SETTINGS_G0_ROWS, SETTINGS_G1_ROWS, SETTINGS_G2_ROWS,
+        SETTINGS_G3_ROWS, SETTINGS_G4_ROWS, SETTINGS_G5_ROWS
+    };
+    int bottom = SETTINGS_GROUP_Y + rows[s_settings_group] * SETTINGS_ROW_H;
     int limit = bottom - settings_viewport_end() + 12;
     return limit > 0 ? limit : 0;
-}
-static bool settings_parent_open(int y) {
-    if(y<SETTINGS_PARENT_Y)return false;
-    int group=(y-SETTINGS_PARENT_Y)/SETTINGS_PARENT_ROW_H;
-    if(group>=5 || (y-SETTINGS_PARENT_Y)%SETTINGS_PARENT_ROW_H>=SETTINGS_PARENT_ROW_H-12)return false;
-    s_settings_root_scroll=s_main_scroll;s_main_scroll=0;s_settings_group=group;
-    return true;
 }
 static bool settings_parent_back(void) {
     if(s_settings_group<0)return false;
     s_settings_group=-1;s_main_scroll=s_settings_root_scroll;return true;
 }
-// 设置行图标：32 像素盒，在行高 68 里垂直居中；墨色统一，避免一行一个灰度。
-// Setting row icons: a 32 px box centred in the 68 px row with one shared ink level.
+// 设置行图标：32 像素盒，在行高 68 里垂直居中；墨色统一（<=0x60 保证 1-bit 二值化清晰）。
+// Setting row icons: 32 px box using Tabler (layout/settings) & Pixelarticons (power/lock/battery).
 #define SETTINGS_UNLOCK_ICON 18
 #define SETTINGS_ICON_PX 32
-#define SETTINGS_ICON_INK 0x58
+#define SETTINGS_ICON_INK 0x20
 // 主页面滚动上限：把最后一组的最后一行刚好推到导航栏之上，多留 8px 余量。
 // Main-page scroll limit: just enough to bring the last row of the last group above the nav bar,
 // with 8 px to spare.
@@ -622,7 +613,7 @@ static void settings_editor_open(settings_editor_mode_t mode) {
     switch (mode) {
         case EDITOR_DEVICE_NAME: {
             const char *raw_dev = app_settings_device_name();
-            val = (!raw_dev[0] || !strcmp(raw_dev, "dpReader")) ? "" : raw_dev;
+            val = !raw_dev[0] ? "" : raw_dev;
             break;
         }
         case EDITOR_SIGNATURE:
@@ -1056,28 +1047,32 @@ static void back_header(uint8_t *fb, const char *title) {
 }
 
 static void setting_icon(uint8_t *fb, int index, int cx, int cy) {
-    // 每个设置项对应一个 Lucide 图标；索引顺序由各分组传入的 icons[] 数组决定。
-    // One Lucide icon per setting row; the index order comes from each group's icons[] array.
+    /* 4-Family Icon Law: Tabler for settings/layout, Pixelarticons for power/battery/lock */
     static const ui_icon_t icons[] = {
-        UI_ICON_WIFI,              // 0 无线连接
-        UI_ICON_BLUETOOTH,         // 1 蓝牙
-        UI_ICON_TYPE,              // 2 系统字体、阅读操作
-        UI_ICON_A_LARGE_SMALL,     // 3 系统字号
-        UI_ICON_LIBRARY_BIG,       // 4 书架样式
-        UI_ICON_TICKET,            // 5 锁屏样式
-        UI_ICON_CLOCK,             // 6 日期与时间
-        UI_ICON_CONTRAST,          // 7 系统对比度
-        UI_ICON_COPY,              // 8 保存与恢复
-        UI_ICON_POWER,             // 9 关机睡眠
-        UI_ICON_TEXT_ALIGN_START,  // 10 状态栏签名
-        UI_ICON_REFRESH_CW,        // 11 首页强刷
-        UI_ICON_DOWNLOAD,          // 12 系统升级
-        UI_ICON_CPU,               // 13 BOOT 刷机
-        UI_ICON_EYE_CLOSED,        // 14 自动休眠
-        UI_ICON_SLIDERS_HORIZONTAL, // 15 主页刷新模式 / Main refresh mode
-        UI_ICON_LOCK,              // 16 锁屏密码 / lock screen password
-        UI_ICON_ROTATE_CW,         // 17 屏幕修复 / panel repair
-        UI_ICON_LOCK,              // 18 双击解锁 / double-press unlock
+        UI_ICON_TB_WIFI,                    // 0  Wi-Fi
+        UI_ICON_TB_BLUETOOTH,               // 1  Bluetooth
+        UI_ICON_TB_TYPOGRAPHY,              // 2  Font chữ
+        UI_ICON_TB_TEXT_SIZE,               // 3  Cỡ chữ
+        UI_ICON_TB_BOOK_2,                  // 4  Tủ sách / OPDS
+        UI_ICON_TB_LAYOUT_ALIGN_MIDDLE,     // 5  Màn hình khóa / Dàn trang
+        UI_ICON_TB_CLOCK_EDIT,              // 6  Ngày & Giờ
+        UI_ICON_TB_CONTRAST_2,              // 7  Đậm mực & Tương phản
+        UI_ICON_TB_DATABASE_EXPORT,         // 8  Sao lưu / Thẻ nhớ
+        UI_ICON_PX_POWER,                   // 9  Ngủ & Nguồn (Pixelarticons)
+        UI_ICON_TB_ADJUSTMENTS_HORIZONTAL,  // 10 Hồ sơ & Chữ ký
+        UI_ICON_TB_REFRESH,                 // 11 Làm mới E-Ink / Tẩy bóng mờ
+        UI_ICON_TB_CLOUD_DOWNLOAD,          // 12 Cập nhật / Đồng bộ KOSync
+        UI_ICON_TB_CPU,                     // 13 Nạp ROM BOOT
+        UI_ICON_PX_MOON,                    // 14 Tự động khóa / Ngủ (Pixelarticons)
+        UI_ICON_TB_SPARKLES,                // 15 AI / Làm sạch
+        UI_ICON_TB_LOCK_ACCESS,             // 16 Mật khẩu PIN
+        UI_ICON_PX_BATTERY_CHARGING,        // 17 Tiết kiệm pin (Pixelarticons)
+        UI_ICON_PX_LOCK,                    // 18 Nhấn đúp mở khóa (Pixelarticons + inline switch)
+        UI_ICON_TB_SUN_HIGH,                // 19 Đèn nền Nóng/Lạnh
+        UI_ICON_TB_HAND_CLICK,              // 20 Phím cứng & Cử chỉ
+        UI_ICON_TB_LIST_TREE,               // 21 Nhật ký & Chẩn đoán
+        UI_ICON_PX_ALERT,                   // 22 Đặt lại xuất xưởng (Pixelarticons)
+        UI_ICON_TB_LAYOUT_ALIGN_MIDDLE,     // 23 Giao diện & Chủ đề
     };
     if (index < 0 || index >= (int)(sizeof(icons) / sizeof(icons[0]))) return;
     ui_draw_icon(fb, cx, cy, SETTINGS_ICON_PX, icons[index], SETTINGS_ICON_INK);
@@ -1117,8 +1112,13 @@ static void setting_group(uint8_t *fb, int group, int title_y, const char *title
     if (card_y + count * row_height <= 160 || title_y >= settings_viewport_end()) return;
     if (title_y + ui_text_effective_px(20) > 160 && title_y < settings_viewport_end())
         settings_line(fb, 42, title_y, 20, s_notice[0]?s_notice:title, EPD_DRAW_ALIGN_LEFT, false);
-    settings_card(fb, (EpdRect){36, card_y, 612, count * row_height}, 22,
-                  UI_GRAY_WHITE, 0x70);
+    if (ui_theme_is_tactile()) {
+        ui_tactile_draw_shadow_box(fb, (EpdRect){36, card_y, 612, count * row_height},
+                                   UI_TACTILE_RADIUS_LG, UI_TACTILE_PAPER, 3, 3, false);
+    } else {
+        settings_card(fb, (EpdRect){36, card_y, 612, count * row_height}, 22,
+                      UI_GRAY_WHITE, 0x70);
+    }
     for (int i = 0; i < count; ++i) {
         int y = card_y + i * row_height;
         if (y + row_height <= 160 || y >= settings_viewport_end()) continue;
@@ -1321,7 +1321,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         back_header(fb, "Hồ sơ cá nhân");
         settings_line(fb, 42, 214, 21, "Tùy chỉnh tên chủ thiết bị & ảnh đại diện", EPD_DRAW_ALIGN_LEFT, false);
         const char *raw_dev = app_settings_device_name();
-        const char *shown_dev = (!raw_dev[0] || !strcmp(raw_dev, "dpReader")) ? "zOnhand" : raw_dev;
+        const char *shown_dev = !raw_dev[0] ? "zOnhand" : raw_dev;
         row(fb, 266, "Tên chủ thiết bị", shown_dev);
         row(fb, 366, "Đổi ảnh đại diện", app_settings_avatar_path()[0] ? "Đã chọn ảnh  ›" : "Biểu tượng mặc định  ›");
         settings_navigation(fb);
@@ -1389,6 +1389,106 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         ui_text_input_draw(fb, &s_editor_input, (EpdRect){36, 243, 612, 82}, 28, false, NULL);
         if (s_editor_notice[0]) ui_text_fixed_vc(fb, 36, 510, 22, s_editor_notice, EPD_DRAW_ALIGN_LEFT, false);
         ui_keyboard_draw(fb, UI_SYSTEM_KEYBOARD_TOP);
+        settings_navigation(fb);
+        return;
+    }
+    if (s_page == SETTINGS_UI_THEME) {
+        back_header(fb, "Giao diện & Chủ đề");
+        settings_line(fb, 36, 206, 22, "Chọn phong cách thị giác cho Trang chủ, Thanh điều hướng & Thẻ", EPD_DRAW_ALIGN_LEFT, false);
+
+        static const char *const titles[2] = { "Mực Giấy", "Phím Nổi" };
+        static const char *const subtitles[2] = {
+            "Tối giản biên tập · Nút chạm không viền",
+            "Khối phím cơ học · Đổ bóng cứng & Rãnh đo"
+        };
+        static const char *const specs[2] = {
+            "Trang chủ dàn trang lớn · Khoảng thở rộng",
+            "Bàn đọc Workbench · Chỉ mục 01-03 & Phím tắt"
+        };
+        app_ui_theme_t cur_theme = app_settings_ui_theme();
+        for (int i = 0; i < 2; ++i) {
+            int y = 250 + i * 380;
+            EpdRect card = {36, y, 612, 344};
+            bool active = ((int)cur_theme == i);
+
+            if (i == 1) {
+                ui_tactile_draw_shadow_box(fb, card, UI_TACTILE_RADIUS_LG, UI_TACTILE_PAPER, 4, 4, false);
+            } else {
+                ui_fill_round_rect(fb, card, 14, UI_GRAY_WHITE);
+                ui_draw_round_rect(fb, card, 14, 0x20);
+                if (active) {
+                    ui_draw_round_rect(fb, (EpdRect){card.x + 2, card.y + 2, card.width - 4, card.height - 4}, 12, 0x20);
+                }
+            }
+
+            /* Left Mini Wireframe Thumbnail (monochrome-safe <=0x60 strokes) */
+            EpdRect thumb = {56, y + 24, 184, 296};
+            if (i == 0) {
+                /* Mực Giấy Preview Wireframe: crisp top hairline + left hero book + bottom shelf */
+                ui_draw_round_rect(fb, thumb, 8, 0x20);
+                ui_fill_rect_fast((EpdRect){thumb.x + 12, thumb.y + 18, 56, 8}, 0x00, fb);
+                ui_fill_rect_fast((EpdRect){thumb.x + 12, thumb.y + 34, 44, 6}, 0x40, fb);
+                ui_fill_rect_fast((EpdRect){thumb.x + 82, thumb.y + 18, 90, 18}, 0x40, fb);
+                ui_fill_rect_fast((EpdRect){thumb.x + 12, thumb.y + 52, 160, 1}, 0x20, fb);
+                ui_draw_round_rect(fb, (EpdRect){thumb.x + 16, thumb.y + 62, 92, 128}, 4, 0x20);
+                ui_fill_rect_fast((EpdRect){thumb.x + 26, thumb.y + 84, 72, 10}, 0x00, fb);
+                ui_fill_rect_fast((EpdRect){thumb.x + 26, thumb.y + 102, 52, 6}, 0x40, fb);
+                ui_fill_rect_fast((EpdRect){thumb.x + 122, thumb.y + 68, 44, 6}, 0x20, fb);
+                ui_fill_rect_fast((EpdRect){thumb.x + 122, thumb.y + 84, 44, 6}, 0x40, fb);
+                ui_fill_rect_fast((EpdRect){thumb.x + 122, thumb.y + 102, 44, 10}, 0x20, fb);
+                /* Borderless underline action hint */
+                ui_fill_rect_fast((EpdRect){thumb.x + 20, thumb.y + 206, 36, 5}, 0x40, fb);
+                ui_fill_rect_fast((EpdRect){thumb.x + 68, thumb.y + 206, 48, 5}, 0x00, fb);
+                ui_fill_rect_fast((EpdRect){thumb.x + 68, thumb.y + 214, 48, 2}, 0x00, fb);
+                ui_fill_rect_fast((EpdRect){thumb.x + 128, thumb.y + 206, 30, 5}, 0x40, fb);
+                /* Bottom minimal rule & 3 book thumbnails */
+                ui_fill_rect_fast((EpdRect){thumb.x + 12, thumb.y + 228, 160, 1}, 0x20, fb);
+                for (int b = 0; b < 3; ++b) {
+                    ui_draw_round_rect(fb, (EpdRect){thumb.x + 16 + b * 54, thumb.y + 238, 44, 46}, 3, 0x20);
+                }
+            } else {
+                /* Phím Nổi Preview Wireframe: shadow workbench card + stripes + gauge + keycap buttons */
+                ui_tactile_draw_shadow_box(fb, thumb, 6, UI_TACTILE_PAPER, 2, 2, false);
+                EpdRect mini_wb = {thumb.x + 10, thumb.y + 14, thumb.width - 20, 128};
+                ui_tactile_draw_shadow_box(fb, mini_wb, 5, UI_TACTILE_PAPER, 2, 2, false);
+                ui_tactile_draw_diagonal_stripes(fb, (EpdRect){mini_wb.x + 2, mini_wb.y + 2, mini_wb.width - 4, 18}, 6, 0x40);
+                ui_fill_rect_fast((EpdRect){mini_wb.x, mini_wb.y + 20, mini_wb.width, 2}, UI_TACTILE_BORDER, fb);
+                ui_fill_rect_fast((EpdRect){mini_wb.x + 10, mini_wb.y + 28, 42, 60}, 0x20, fb);
+                ui_fill_rect_fast((EpdRect){mini_wb.x + 60, mini_wb.y + 32, 86, 7}, 0x00, fb);
+                ui_fill_rect_fast((EpdRect){mini_wb.x + 60, mini_wb.y + 46, 62, 5}, 0x40, fb);
+                ui_tactile_draw_progress_gauge(fb, (EpdRect){mini_wb.x + 60, mini_wb.y + 62, 84, 10}, 65u);
+                ui_tactile_draw_shadow_box(fb, (EpdRect){mini_wb.x + 10, mini_wb.y + 96, 42, 22}, 3, 0xFF, 2, 2, false);
+                ui_tactile_draw_shadow_box(fb, (EpdRect){mini_wb.x + 58, mini_wb.y + 96, 50, 22}, 3, 0x00, 2, 2, false);
+                ui_tactile_draw_shadow_box(fb, (EpdRect){mini_wb.x + 114, mini_wb.y + 96, 38, 22}, 3, 0xFF, 2, 2, false);
+                /* 3-col stat bar */
+                ui_tactile_draw_shadow_box(fb, (EpdRect){thumb.x + 10, thumb.y + 152, thumb.width - 20, 32}, 4, 0xFF, 2, 2, false);
+                /* 01..03 index rows */
+                for (int r = 0; r < 3; ++r) {
+                    ui_tactile_draw_shadow_box(fb, (EpdRect){thumb.x + 10, thumb.y + 194 + r * 30, thumb.width - 20, 24},
+                                               3, 0xFF, 2, 2, false);
+                    ui_fill_rect_fast((EpdRect){thumb.x + 18, thumb.y + 201 + r * 30, 16, 10}, 0x00, fb);
+                    ui_fill_rect_fast((EpdRect){thumb.x + 42, thumb.y + 203 + r * 30, 96, 6}, 0x40, fb);
+                }
+            }
+
+            /* Right Details & Active Radio Stamp */
+            int tx = 264;
+            ui_text_fixed_vc(fb, tx, y + 60, 30, titles[i], EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_fixed_vc(fb, tx + 1, y + 60, 30, titles[i], EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_box(fb, (EpdRect){tx, y + 96, 356, 56}, 20, subtitles[i], EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_box(fb, (EpdRect){tx, y + 162, 356, 56}, 18, specs[i], EPD_DRAW_ALIGN_LEFT, false);
+
+            EpdRect pill = {tx, y + 252, 344, 52};
+            if (active) {
+                ui_fill_round_rect(fb, pill, 8, 0x00);
+                ui_text_fixed_ink_vc(fb, pill.x + pill.width / 2, pill.y + pill.height / 2, 20,
+                                     "Đang áp dụng ✓", EPD_DRAW_ALIGN_CENTER, 0xFF);
+            } else {
+                ui_draw_round_rect(fb, pill, 8, 0x20);
+                ui_text_fixed_vc(fb, pill.x + pill.width / 2, pill.y + pill.height / 2, 20,
+                                 "Chọn giao diện này", EPD_DRAW_ALIGN_CENTER, false);
+            }
+        }
         settings_navigation(fb);
         return;
     }
@@ -1509,11 +1609,11 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         section(fb,l.preview_title,"Xem trước hiệu ứng");
         settings_card(fb,l.preview,22,UI_GRAY_WHITE,0x70);
 #if KIIKO_BOARD_METALIO47
-        ui_text_box(fb,(EpdRect){60,l.preview.y+12,564,66},29,"Đọc sách mỗi ngày cùng dpReader",EPD_DRAW_ALIGN_LEFT,false);
-        ui_text_box(fb,(EpdRect){60,l.preview.y+90,564,52},25,"Aa 123",EPD_DRAW_ALIGN_LEFT,false);
+        ui_text_box(fb,(EpdRect){60,l.preview.y+12,564,66},29,"Đọc sách tĩnh tâm cùng zOnhand",EPD_DRAW_ALIGN_LEFT,false);
+        ui_text_box(fb,(EpdRect){60,l.preview.y+90,564,52},25,"Aa 123 · Chữ Việt sắc nét",EPD_DRAW_ALIGN_LEFT,false);
 #else
-        settings_center_line(fb,60,l.preview.y+(settings_stacked()?68:51),29,"Đọc sách mỗi ngày cùng dpReader",EPD_DRAW_ALIGN_LEFT,false);
-        settings_center_line(fb,60,l.preview.y+(settings_stacked()?151:107),25,"Aa 123",EPD_DRAW_ALIGN_LEFT,false);
+        settings_center_line(fb,60,l.preview.y+(settings_stacked()?68:51),29,"Đọc sách tĩnh tâm cùng zOnhand",EPD_DRAW_ALIGN_LEFT,false);
+        settings_center_line(fb,60,l.preview.y+(settings_stacked()?151:107),25,"Aa 123 · Chữ Việt sắc nét",EPD_DRAW_ALIGN_LEFT,false);
 #endif
         ui_text_box(fb,(EpdRect){40,l.font_title,380,38},22,"Chọn phông chữ",EPD_DRAW_ALIGN_LEFT,false);
         const char *selected = app_settings_system_font_path();
@@ -1613,9 +1713,9 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         settings_card(fb, (EpdRect){36, 902, 612, 86}, UI_PRESS_RADIUS_LG, UI_PRESS_PAPER, 0x40);
         char zen_lbl[64];
         snprintf(zen_lbl, sizeof(zen_lbl), "Độ đậm chữ Zen: %+d (-5..+5)", (int)app_settings_zen_contrast());
-        ui_press_draw_btn(fb, (EpdRect){48, 916, 120, 58}, "- Giảm", UI_MUSE_ICON_NONE, false);
+        ui_press_draw_btn(fb, (EpdRect){48, 916, 120, 58}, "- Giảm", UI_PRESS_ICON_NONE, false);
         ui_text_vc(fb, 342, 945, 21, zen_lbl, EPD_DRAW_ALIGN_CENTER, false);
-        ui_press_draw_btn(fb, (EpdRect){516, 916, 120, 58}, "+ Đậm", UI_MUSE_ICON_NONE, false);
+        ui_press_draw_btn(fb, (EpdRect){516, 916, 120, 58}, "+ Đậm", UI_PRESS_ICON_NONE, false);
         settings_navigation(fb);
         return;
     }
@@ -1874,7 +1974,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         settings_card(fb, (EpdRect){36, 254, 612, 298}, 22, UI_GRAY_WHITE, 0x70);
 #if KIIKO_BOARD_METALIO47
         settings_line(fb, 60, 288, 29, "Chuẩn bị cổng nạp BOOT", EPD_DRAW_ALIGN_LEFT, false);
-        settings_line(fb, 60, 350, 22, "Dùng để nạp firmware dpReader hoặc khôi phục qua USB", EPD_DRAW_ALIGN_LEFT, false);
+        settings_line(fb, 60, 350, 22, "Dùng để nạp firmware zOnhand OS hoặc khôi phục qua USB", EPD_DRAW_ALIGN_LEFT, false);
         ui_draw_button(fb, (EpdRect){60, 438, 564, 78}, s_boot_pending ? "Đang chuẩn bị" :
             app_download_active() ? "Mở lại cổng nạp ROM" : "Mở cổng nạp ROM", false);
         settings_line(fb, 48, 620, 22, s_boot_notice[0] ? s_boot_notice :
@@ -1929,7 +2029,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             settings_line(fb, 60, 689, 29, "Cập nhật từ thẻ nhớ", EPD_DRAW_ALIGN_LEFT, false);
             settings_line(fb, 60, 739, 23, "Đặt tệp cập nhật ở thư mục gốc thẻ nhớ", EPD_DRAW_ALIGN_LEFT, false);
 #if KIIKO_BOARD_METALIO47
-            settings_line(fb, 60, 786, 21, s_local_update.ready ? s_local_update.candidate_version : "Chép dpReader-update.bin vào thẻ nhớ", EPD_DRAW_ALIGN_LEFT, false);
+            settings_line(fb, 60, 786, 21, s_local_update.ready ? s_local_update.candidate_version : "Chép gói cập nhật zOnhand OS vào thư mục gốc thẻ nhớ", EPD_DRAW_ALIGN_LEFT, false);
 #else
             settings_line(fb, 60, 786, 21, s_local_update.ready ? s_local_update.candidate_version : "Chép gói cập nhật vào thư mục gốc của thẻ nhớ", EPD_DRAW_ALIGN_LEFT, false);
 #endif
@@ -1998,7 +2098,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             snprintf(preview, sizeof(preview), "Nhật ký hệ thống trống hoặc chưa có bản ghi mới.\nBấm nút bên dưới để xuất toàn bộ log ra thẻ nhớ.");
         }
         ui_text_box(fb, (EpdRect){48, 544, 588, 226}, 16, preview, EPD_DRAW_ALIGN_LEFT, false);
-        ui_draw_button(fb, (EpdRect){36, 804, 612, 80}, "Xuất log ra thẻ nhớ (/sdcard/dpreader_log.txt)", false);
+        ui_draw_button(fb, (EpdRect){36, 804, 612, 80}, "Xuất log ra thẻ nhớ (/sdcard/zonhand_log.txt)", false);
         ui_draw_button(fb, (EpdRect){36, 902, 612, 80}, "Xóa nhật ký lưu tạm", false);
         if (s_notice[0]) {
             settings_line(fb, 48, 1010, 20, s_notice, EPD_DRAW_ALIGN_LEFT, false);
@@ -2119,52 +2219,163 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         settings_navigation(fb);
         return;
     }
-    const int profile_y=180-s_main_scroll, profile_h=settings_profile_height();
-    if (s_settings_group < 0 && profile_y+profile_h>160) {
-        settings_card(fb,(EpdRect){36,profile_y,612,profile_h},UI_PRESS_RADIUS_LG,UI_PRESS_PAPER,0x40);
-        int avatar_y=profile_y+(profile_h-82)/2;
-        bool avatar_ok=s_avatar_ready;
-        if (avatar_ok) ui_wallpaper_draw_avatar(fb,s_avatar_pixels,(EpdRect){57,avatar_y,82,82},UI_PRESS_RADIUS_LG);
-#if KIIKO_BOARD_METALIO47
-        if (app_settings_main_fast_refresh() && avatar_ok) ui_image_bw_rect(fb,(EpdRect){57,avatar_y,82,82});
-#endif
-        const char *raw_dev = app_settings_device_name();
-        const char *shown_dev = (!raw_dev[0] || !strcmp(raw_dev, "dpReader")) ? "zOnhand" : raw_dev;
-        if (!avatar_ok) {
-            ui_fill_round_rect(fb,(EpdRect){57,avatar_y,82,82},UI_PRESS_RADIUS_LG,0x20);
-            char mono[2] = { shown_dev[0] >= 'a' && shown_dev[0] <= 'z' ? (char)(shown_dev[0] - 32) : shown_dev[0], 0 };
-            ui_text_fixed_vc(fb,98,avatar_y+41,44,mono,EPD_DRAW_ALIGN_CENTER,true);
-        }
-        char name[64];snprintf(name,sizeof(name),"%s",shown_dev);
-        int width=520-164;
-        while (name[0] && ui_text_fixed_width_px(ui_text_effective_px(30),name)>width) {
-            size_t n=strlen(name)-1;while(n&&((unsigned char)name[n]&0xc0)==0x80)--n;name[n]=0;
-        }
-        settings_center_line(fb,160,profile_y+38,30,name,EPD_DRAW_ALIGN_LEFT,false);
-        ui_text_fixed_ink_vc(fb,160,profile_y+72,18,"zOnhand OS · Metalio 4 Plus",EPD_DRAW_ALIGN_LEFT,0x40);
-        ui_press_draw_btn(fb,(EpdRect){524,profile_y+31,104,44},"Sửa",UI_MUSE_ICON_NONE,false);
-    }
     if (s_settings_group < 0) {
-        const int icons[] = {0, 2, 5, 1, 12};
-        const char *const summaries[] = {
-            "WiFi · Bluetooth · Z-Truyện · TTS · AI",
-            "Phông chữ · Làm mới · Đèn nền & Rung",
-            "Thư viện · Màn hình khóa · Chữ ký",
-            "Phím cứng & Cử chỉ",
-            "Cập nhật · Sao lưu · Chẩn đoán"
+        /* zOnhand Control Deck (Monochrome-safe <=0x60 borders, 4-family icon law) */
+        const bool tactile = ui_theme_is_tactile();
+        static const char *const ql_titles[3] = { "Sách Nói TTS", "Trợ Lý AI", "Đèn Nền & Rung" };
+        static const char *const ql_subs[3]   = { "3 tầng giọng · BT", "Gemini / Groq", "Sáng · Ấm · Lịch" };
+        static const ui_icon_t ql_icons[3] = {
+            UI_ICON_PH_HEADPHONES_DUOTONE,
+            UI_ICON_TB_SPARKLES,
+            UI_ICON_TB_SUN_HIGH
         };
-        for (int i=0; i<5; ++i) {
-            int y=SETTINGS_PARENT_Y+i*SETTINGS_PARENT_ROW_H-s_main_scroll;
-            if(y+SETTINGS_PARENT_ROW_H<=160 || y>=settings_viewport_end())continue;
-            settings_card(fb,(EpdRect){36,y,612,SETTINGS_PARENT_ROW_H-12},UI_PRESS_RADIUS_LG,UI_PRESS_PAPER,0x40);
-            ui_draw_round_rect(fb,(EpdRect){50,y+36,52,52},UI_PRESS_RADIUS_MD,0x40);
-            setting_icon(fb,icons[i],76,y+62);
-            ui_text_box(fb,(EpdRect){118,y+12,470,52},26,settings_group_titles[i],EPD_DRAW_ALIGN_LEFT,false);
-            ui_text_box(fb,(EpdRect){118,y+68,470,42},19,summaries[i],EPD_DRAW_ALIGN_LEFT,false);
-            ui_draw_icon(fb,620,y+62,26,UI_ICON_CHEVRON_RIGHT,UI_GRAY_BLACK);
+        for (int q = 0; q < 3; ++q) {
+            EpdRect tile = { 36 + q * 208, 168, 196, 104 };
+            if (tactile) {
+                ui_tactile_draw_shadow_box(fb, tile, UI_TACTILE_RADIUS_MD, UI_TACTILE_PAPER, 3, 3, false);
+            } else {
+                ui_fill_rect_fast(tile, UI_PRESS_PAPER, fb);
+                if (q > 0) {
+                    ui_fill_rect_fast((EpdRect){ tile.x - 6, 178, 1, 86 }, 0x40, fb);
+                }
+            }
+            ui_draw_icon(fb, tile.x + 28, tile.y + 34, 30, ql_icons[q], UI_PRESS_INK);
+            ui_text_fixed_vc(fb, tile.x + 16, tile.y + 68, 20, ql_titles[q], EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_fixed_ink_vc(fb, tile.x + 16, tile.y + 90, 14, ql_subs[q], EPD_DRAW_ALIGN_LEFT, UI_PRESS_BORDER);
         }
+        if (!tactile) {
+            ui_fill_rect_fast((EpdRect){ 36, 276, 612, 1 }, 0x40, fb);
+        }
+
+        static const char *const deck_codes[6] = { "01", "02", "03", "04", "05", "06" };
+        static const char *const deck_subs[6] = {
+            "Phông · Đậm mực · Quét E-Ink",
+            "Tiết kiệm pin · Khóa · Giờ",
+            "Wi-Fi · BLE · KOSync · OPDS",
+            "Giao diện · Tủ sách · Màn khóa",
+            "Nút AI · Âm lượng · 3 phím cằm",
+            "Cập nhật OS · Thẻ nhớ · Sao lưu"
+        };
+        static const ui_icon_t deck_icons[6] = {
+            UI_ICON_TB_CONTRAST_2,
+            UI_ICON_PX_MOON,
+            UI_ICON_TB_WIFI,
+            UI_ICON_TB_BOOK_2,
+            UI_ICON_TB_HAND_CLICK,
+            UI_ICON_TB_CPU
+        };
+        for (int i = 0; i < 6; ++i) {
+            int col = i % 2;
+            int row_idx = i / 2;
+            EpdRect card = { 36 + col * 314, 290 + row_idx * 190, 298, 176 };
+            if (tactile) {
+                ui_tactile_draw_shadow_box(fb, card, UI_TACTILE_RADIUS_LG, UI_TACTILE_PAPER, 3, 3, false);
+            } else {
+                settings_card(fb, card, 10, UI_PRESS_PAPER, 0x20);
+            }
+            /* Crisp top-left icon stamp + index tag + top-right chevron */
+            ui_draw_round_rect(fb, (EpdRect){ card.x + 16, card.y + 16, 46, 46 }, 6, 0x20);
+            ui_draw_icon(fb, card.x + 39, card.y + 39, 28, deck_icons[i], UI_PRESS_INK);
+            ui_text_fixed_ink_vc(fb, card.x + 74, card.y + 28, 14, deck_codes[i], EPD_DRAW_ALIGN_LEFT, 0x40);
+            ui_draw_icon(fb, card.x + card.width - 24, card.y + 36, 22, UI_ICON_CHEVRON_RIGHT, UI_PRESS_INK);
+            ui_text_box(fb, (EpdRect){ card.x + 16, card.y + 72, card.width - 32, 38 }, 24,
+                        settings_group_titles[i], EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_box(fb, (EpdRect){ card.x + 16, card.y + 114, card.width - 32, 48 }, 17,
+                        deck_subs[i], EPD_DRAW_ALIGN_LEFT, false);
+        }
+
+        /* Band 3: Live Telemetry Ledger + Quick Maintenance Actions */
+        char wifi_st[40];
+        snprintf(wifi_st, sizeof(wifi_st), "%s", s_main_wifi_saved ? s_main_wifi : "Ngoại tuyến");
+        fit_value(wifi_st, 180);
+        char font_st[72];
+        snprintf(font_st, sizeof(font_st), "%s · %u%%",
+                 system_font_label(app_settings_system_font_path()), app_settings_system_font_size());
+        fit_value(font_st, 230);
+
+        EpdRect tel = { 36, 868, 612, 118 };
+        if (tactile) {
+            ui_tactile_draw_shadow_box(fb, tel, UI_TACTILE_RADIUS_LG, UI_TACTILE_PAPER, 3, 3, false);
+        } else {
+            settings_card(fb, tel, 10, UI_PRESS_PAPER, 0x20);
+        }
+        if (s_notice[0]) {
+            ui_text_box(fb, (EpdRect){ tel.x + 18, tel.y + 18, tel.width - 36, 82 }, 20, s_notice, EPD_DRAW_ALIGN_LEFT, false);
+        } else {
+            ui_text_fixed_ink_vc(fb, tel.x + 18, tel.y + 22, 14, "TRẠNG THÁI THIẾT BỊ", EPD_DRAW_ALIGN_LEFT, 0x40);
+            ui_text_fixed_ink_vc(fb, tel.x + tel.width - 18, tel.y + 22, 14, "v2.0.0-zn · Metalio 4.7", EPD_DRAW_ALIGN_RIGHT, 0x40);
+            ui_fill_rect_fast((EpdRect){ tel.x + 18, tel.y + 38, tel.width - 36, 1 }, 0x40, fb);
+            char line1[160], line2[128];
+            snprintf(line1, sizeof(line1), "Mạng: %s  ·  Phông: %s", wifi_st, font_st);
+            snprintf(line2, sizeof(line2), "Đậm mực: %u%%  ·  Khóa tự động: %u ph",
+                     app_settings_system_contrast(), app_settings_auto_lock_minutes());
+            fit_value(line1, tel.width - 36);
+            fit_value(line2, tel.width - 36);
+            ui_text_fixed_vc(fb, tel.x + 18, tel.y + 62, 19, line1, EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_fixed_vc(fb, tel.x + 18, tel.y + 94, 19, line2, EPD_DRAW_ALIGN_LEFT, false);
+        }
+
+        ui_press_draw_action_btn(fb, (EpdRect){ 36, 1002, 298, 62 }, "Tẩy bóng mờ", UI_ICON_TB_REFRESH, false);
+        if (!tactile) {
+            ui_fill_rect_fast((EpdRect){ 342, 1014, 1, 38 }, 0x40, fb);
+        }
+        ui_press_draw_action_btn(fb, (EpdRect){ 350, 1002, 298, 62 }, "Cập nhật OS", UI_ICON_TB_CLOUD_DOWNLOAD, true);
     }
-    char wifi[56];snprintf(wifi,sizeof(wifi),"%s",s_main_wifi_saved?s_main_wifi:"Chưa cấu hình");
+
+    char font_name[96], contrast[24], idle[24], signature[96];
+    snprintf(font_name, sizeof(font_name), "%s · %u%%",
+             system_font_label(app_settings_system_font_path()), app_settings_system_font_size());
+    snprintf(contrast, sizeof(contrast), "%u%%", app_settings_system_contrast());
+    unsigned minutes = app_settings_auto_lock_minutes();
+    if (minutes) snprintf(idle, sizeof(idle), "%u phút", minutes); else strcpy(idle, "Tắt");
+
+#if KIIKO_BOARD_METALIO47
+    const char *g0_labels[] = {
+        "Phông & Cỡ chữ hệ thống", "Độ đậm mực & Tương phản", "Chế độ quét E-Ink",
+        "Làm sạch kỹ khi về Bàn Đọc", "Đèn nền Nóng/Lạnh & Rung", "Tẩy bóng mờ màn hình ngay"
+    };
+    const char *g0_values[] = {
+        font_name, contrast,
+        app_settings_main_refresh_mode()==APP_MAIN_REFRESH_FAST ? "Quét nhanh" :
+            app_settings_main_refresh_mode()==APP_MAIN_REFRESH_WATER ? "Sóng nước" : "Chuẩn 16-xám",
+        app_settings_home_full_refresh() ? "Bật" : "Tắt",
+        "Độ sáng & Ấm",
+        "Chạy ngay"
+    };
+    const int g0_icons[] = { 2, 7, 11, 11, 19, 15 };
+#else
+    const char *g0_labels[] = {
+        "Phông & Cỡ chữ hệ thống", "Độ đậm mực & Tương phản", "Chế độ quét E-Ink",
+        "Làm sạch kỹ khi về Bàn Đọc", "Tẩy bóng mờ màn hình ngay"
+    };
+    const char *g0_values[] = {
+        font_name, contrast,
+        app_settings_main_refresh_mode()==APP_MAIN_REFRESH_FAST ? "Quét nhanh" :
+            app_settings_main_refresh_mode()==APP_MAIN_REFRESH_WATER ? "Sóng nước" : "Chuẩn 16-xám",
+        app_settings_home_full_refresh() ? "Bật" : "Tắt",
+        "Chạy ngay"
+    };
+    const int g0_icons[] = { 2, 7, 11, 11, 15 };
+#endif
+    setting_group(fb, 0, SETTINGS_GROUP_Y - 49, "Giấy, Mực & Ánh Sáng", SETTINGS_GROUP_Y,
+                  g0_icons, g0_labels, g0_values, SETTINGS_G0_ROWS);
+
+    const char *g1_labels[] = {
+        "Tự động khóa khi nghỉ", "Chế độ ngủ & Tiết kiệm pin",
+        "Nhấn đúp nút Nguồn mở khóa", "Mật khẩu khóa máy (PIN)", "Ngày giờ & Múi giờ"
+    };
+    const char *g1_values[] = {
+        idle,
+        app_settings_staged_shutdown() ? "Ngủ nhẹ trước" : "Tắt hẳn",
+        "",
+        lock_pin_enabled() ? "Đã bật" : "Đã tắt",
+        "Cài đặt"
+    };
+    const int g1_icons[] = { 14, 9, SETTINGS_UNLOCK_ICON, 16, 6 };
+    setting_group(fb, 1, SETTINGS_GROUP_Y - 49, "Năng Lượng & An Toàn", SETTINGS_GROUP_Y,
+                  g1_icons, g1_labels, g1_values, SETTINGS_G1_ROWS);
+
+    char wifi[56]; snprintf(wifi, sizeof(wifi), "%s", s_main_wifi_saved ? s_main_wifi : "Chưa lưu");
     char wifi_tout[32];
     unsigned w_tout = app_settings_wifi_timeout_minutes();
     if (w_tout) snprintf(wifi_tout, sizeof(wifi_tout), "%u phút", w_tout); else strcpy(wifi_tout, "Tắt");
@@ -2172,98 +2383,76 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
     unsigned b_tout = app_settings_ble_timeout_minutes();
     if (b_tout) snprintf(ble_tout, sizeof(ble_tout), "%u phút", b_tout); else strcpy(ble_tout, "Tắt");
     char kosync_val[48];
-    if (!app_settings_kosync_user()[0]) {
-        snprintf(kosync_val, sizeof(kosync_val), "Chưa cấu hình");
-    } else {
-        snprintf(kosync_val, sizeof(kosync_val), "%s", app_settings_kosync_auto() ? "Tự động" : "Bật");
-    }
-    const char *connection_labels[]={
-        "WiFi",
-        "Tự tắt Wi-Fi khi rảnh",
-        "Điều khiển lật trang BLE",
-        "Tự tắt Bluetooth khi rảnh",
-        "Đồng bộ KOSync",
-        "Kho sách OPDS",
-        "Ngày & Giờ",
-        "Z-Truyen Online & Drive",
-        "Đọc giọng nói TTS & Loa BT",
-        "Trợ lý AI (Gemini / Groq)"
+    if (!app_settings_kosync_user()[0]) snprintf(kosync_val, sizeof(kosync_val), "Chưa cấu hình");
+    else snprintf(kosync_val, sizeof(kosync_val), "%s", app_settings_kosync_auto() ? "Tự động" : "Bật");
+
+    const char *g2_labels[] = {
+        "Mạng Wi-Fi", "Tự ngắt Wi-Fi tiết kiệm pin",
+        "Tay bấm lật trang BLE", "Tự ngắt Bluetooth khi rảnh",
+        "Đồng bộ tiến độ KOSync", "Kho sách mạng OPDS"
     };
-    const char *connection_values[]={
-        wifi,
-        wifi_tout,
-        app_settings_ble_turner()?"Đã bật":"Đã tắt",
-        ble_tout,
-        kosync_val,
-        "Kho trực tuyến",
-        "Cài đặt",
-        "Mở",
-        "Mở",
-        "Mở"
+    const char *g2_values[] = {
+        wifi, wifi_tout, app_settings_ble_turner() ? "Đã bật" : "Đã tắt",
+        ble_tout, kosync_val, "Kho trực tuyến"
     };
-    const int connection_icons[]={0,14,1,14,11,4,6,4,1,15};
-    setting_group(fb,0,SETTINGS_WIRELESS_Y-49,"Kết nối",SETTINGS_WIRELESS_Y,
-                  connection_icons,connection_labels,connection_values,SETTINGS_WIRELESS_ROWS);
-    char font_name[96],contrast[24],idle[24],signature[96];
-    snprintf(font_name,sizeof(font_name),"%s · %u%%",system_font_label(app_settings_system_font_path()),app_settings_system_font_size());
-    snprintf(contrast,sizeof(contrast),"%u%%",app_settings_system_contrast());
-    unsigned minutes=app_settings_auto_lock_minutes();
-    if(minutes)snprintf(idle,sizeof(idle),"%u phút",minutes);else strcpy(idle,"Tắt");
+    const int g2_icons[] = { 0, 17, 1, 14, 12, 4 };
+    setting_group(fb, 2, SETTINGS_GROUP_Y - 49, "Kết Nối & Thư Viện Mạng", SETTINGS_GROUP_Y,
+                  g2_icons, g2_labels, g2_values, SETTINGS_G2_ROWS);
+
+    snprintf(signature, sizeof(signature), "%s", app_settings_status_signature()[0] ? app_settings_status_signature() : "Chưa đặt");
+    const char *g3_labels[] = {
+        "Giao diện & Chủ đề", "Hồ sơ chủ máy & Ảnh đại diện", "Bố cục hiển thị Tủ Sách",
+        "Giao diện Màn hình khóa", "Chữ ký trên Thanh trạng thái"
+    };
+    const char *g3_values[] = {
+        app_settings_ui_theme() == APP_UI_THEME_TACTILE_DECK ? "Phím Nổi" : "Mực Giấy",
+        "Tùy chỉnh",
+        app_settings_shelf_style()==5 ? "Danh sách" : app_settings_shelf_style()==1 ? "Kệ tối giản" : "Lưới bìa",
+        app_settings_lock_style()==3 ? "Khung trong suốt" : app_settings_lock_style()==2 ? "Ghép bìa" : app_settings_lock_style()==1 ? "Hình nền" : "Phiếu đọc sách",
+        signature
+    };
+    const int g3_icons[] = { 23, 10, 4, 5, 2 };
+    setting_group(fb, 3, SETTINGS_GROUP_Y - 49, "Cá Nhân Hóa & Bố Cục", SETTINGS_GROUP_Y,
+                  g3_icons, g3_labels, g3_values, SETTINGS_G3_ROWS);
+
+    const char *g4_labels[] = { "Phím cứng & Cử chỉ" };
+    const char *g4_values[] = { "Mở" };
+    const int g4_icons[] = { 20 };
+    setting_group(fb, 4, SETTINGS_GROUP_Y - 49, "Phím Cứng & Cảm Ứng", SETTINGS_GROUP_Y,
+                  g4_icons, g4_labels, g4_values, SETTINGS_G4_ROWS);
+
 #if KIIKO_BOARD_METALIO47
-    const char *display_labels[]={"Phông chữ hệ thống","Độ tương phản hệ thống","Chế độ làm mới Trang chủ","Làm mới kỹ Trang chủ","Tự động khóa màn hình","Nhấn đúp mở khóa","Chế độ tắt nguồn / ngủ","Đèn nền & Rung"};
+    const char *g5_labels[] = {
+        "Cập nhật zOnhand OS", "Kiểm tra & Cứu hộ Thẻ nhớ",
+        "Sao lưu & Khôi phục thiết lập", "Xuất nhật ký chẩn đoán",
+        "Chế độ Nạp ROM (BOOT USB)", "Đặt lại xuất xưởng"
+    };
+    const char *g5_values[] = { "OTA / Thẻ nhớ", "Thẻ TF & Phông", "Cấu hình", "Xuất log", "Cổng USB", "Đặt lại" };
+    const int g5_icons[] = { 12, 8, 8, 21, 13, 22 };
 #else
-    const char *display_labels[]={"Phông chữ hệ thống","Độ tương phản hệ thống","Chế độ làm mới Trang chủ","Làm mới kỹ Trang chủ","Tự động khóa màn hình","Nhấn đúp mở khóa","Chế độ tắt nguồn / ngủ"};
+    const char *g5_labels[] = {
+        "Cập nhật zOnhand OS", "Sao lưu & Khôi phục thiết lập",
+        "Xuất nhật ký chẩn đoán", "Chế độ Nạp ROM (BOOT USB)", "Đặt lại xuất xưởng"
+    };
+    const char *g5_values[] = { "OTA / Thẻ nhớ", "Cấu hình", "Xuất log", "Cổng USB", "Đặt lại" };
+    const int g5_icons[] = { 12, 8, 21, 13, 22 };
 #endif
-    const char *display_values[]={font_name,contrast,
-        app_settings_main_refresh_mode()==APP_MAIN_REFRESH_FAST?"Làm mới nhanh":app_settings_main_refresh_mode()==APP_MAIN_REFRESH_WATER?"Sóng nước":"Thường",
-#if KIIKO_BOARD_METALIO47
-        app_settings_home_full_refresh()?"Bật":"Tắt",idle,"",app_settings_staged_shutdown()?"Ngủ nhẹ rồi tắt":"Ngắt nguồn hoàn toàn","Độ sáng & Nhiệt màu"};
-    const int display_icons[]={2,7,15,11,14,SETTINGS_UNLOCK_ICON,9,7};
-#else
-        app_settings_home_full_refresh()?"Bật":"Tắt",idle,"",app_settings_staged_shutdown()?"Ngủ nhẹ rồi sâu":"Ngắt nguồn hoàn toàn"};
-    const int display_icons[]={2,7,15,11,14,SETTINGS_UNLOCK_ICON,9};
-#endif
-    setting_group(fb,1,SETTINGS_DISPLAY_Y-49,"Hiển thị",SETTINGS_DISPLAY_Y,
-                  display_icons,display_labels,display_values,SETTINGS_DISPLAY_ROWS);
-    snprintf(signature,sizeof(signature),"%s",app_settings_status_signature()[0]?app_settings_status_signature():"Chưa đặt");
-    const char *personal_labels[]={"Kiểu hiển thị Tủ sách","Kiểu màn hình khóa","Mật khẩu màn hình khóa","Chữ ký thanh trạng thái"};
-    const char *personal_values[]={app_settings_shelf_style()==5?"Danh sách":app_settings_shelf_style()==1?"Thanh kệ tối màu":"Kệ sách Acrylic",
-        app_settings_lock_style()==3?"Khung PNG trong suốt":app_settings_lock_style()==2?"Ghép bìa Tủ sách":app_settings_lock_style()==1?"Hình nền":"Thẻ đọc sách",
-        lock_pin_enabled()?"Đã bật":"Đã tắt",signature};
-    const int personal_icons[]={4,5,16,10};
-    setting_group(fb,2,SETTINGS_PERSONAL_Y-49,"Cá nhân hóa",SETTINGS_PERSONAL_Y,
-                  personal_icons,personal_labels,personal_values,SETTINGS_PERSONAL_ROWS);
-    const char *controls_labels[]={"Phím cứng & Cử chỉ"};
-    const char *controls_values[]={"Cài đặt"};
-    const int controls_icons[]={1};
-    setting_group(fb,3,SETTINGS_CONTROLS_Y-49,"Điều khiển",SETTINGS_CONTROLS_Y,
-                  controls_icons,controls_labels,controls_values,SETTINGS_CONTROLS_ROWS);
-#if KIIKO_BOARD_METALIO47
-    const char *maintenance_labels[]={"Cập nhật hệ thống","Khôi phục thẻ nhớ","Sao lưu & Khôi phục","Nhật ký & Chẩn đoán","Khử bóng mờ màn hình","Nạp ROM (BOOT)","Khôi phục cài đặt gốc"};
-    const char *maintenance_values[]={"OTA / Thẻ nhớ","Thẻ nhớ & Phông chữ","Cấu hình","Xuất log ra thẻ nhớ","Làm sạch vệt mờ","Nạp ROM qua máy tính","Đặt lại hệ thống"};
-    const int maintenance_icons[]={12,11,8,10,17,13,11};
-#else
-    const char *maintenance_labels[]={"Cập nhật hệ thống","Sao lưu & Khôi phục","Nhật ký & Chẩn đoán","Khử bóng mờ màn hình","Nạp ROM (BOOT)","Khôi phục cài đặt gốc"};
-    const char *maintenance_values[]={"OTA / Thẻ nhớ","Cấu hình","Xuất log ra thẻ nhớ","Làm sạch vệt mờ","Nạp ROM qua máy tính","Đặt lại hệ thống"};
-    const int maintenance_icons[]={12,8,10,17,13,11};
-#endif
-    setting_group(fb,4,SETTINGS_MAINTENANCE_Y-49,"Cập nhật & Khôi phục",SETTINGS_MAINTENANCE_Y,
-                  maintenance_icons,maintenance_labels,maintenance_values,SETTINGS_MAINTENANCE_ROWS);
-    // 主列表也要有一行提示位：确认、修复结果都写在这里，不然点了没有任何回音。
-    // The main list needs a notice line too: confirmation and the repair result land here, or a tap
-    // would have no answer at all.
+    setting_group(fb, 5, SETTINGS_GROUP_Y - 49, "Bảo Trì, Lưu Trữ & Firmware", SETTINGS_GROUP_Y,
+                  g5_icons, g5_labels, g5_values, SETTINGS_G5_ROWS);
+
     ui_fill_rect_fast((EpdRect){0,0,UI_LOCK_WIDTH,160},UI_GRAY_WHITE,fb);
     ui_nav_status(fb);
-    if(s_settings_group < 0) {
-        ui_text_fixed_ink_vc(fb, 36, 84, 15, "HỆ THỐNG ZONHAND OS", EPD_DRAW_ALIGN_LEFT, 0x40);
-        ui_text_fixed_vc(fb, 36, 122, 42, "Cài đặt", EPD_DRAW_ALIGN_LEFT, false);
-        if (!s_notice[0]) {
-            ui_text_fixed_ink_vc(fb, 648, 126, 16, "v2.0.0-zn", EPD_DRAW_ALIGN_RIGHT, 0x40);
-        }
+    if (s_settings_group < 0) {
+        ui_text_fixed_ink_vc(fb, 36, 84, 15, "TRUNG TÂM ĐIỀU KHIỂN · ZONHAND OS", EPD_DRAW_ALIGN_LEFT, 0x40);
+        ui_text_fixed_vc(fb, 36, 122, 42, "Hệ Thống", EPD_DRAW_ALIGN_LEFT, false);
+        const char *raw_dev = app_settings_device_name();
+        const char *shown_dev = !raw_dev[0] ? "zOnhand" : raw_dev;
+        char owner_pill[48];
+        snprintf(owner_pill, sizeof(owner_pill), "%.22s · Hồ sơ", shown_dev);
+        ui_press_draw_btn(fb, (EpdRect){428, 92, 220, 44}, owner_pill, UI_ICON_TB_ADJUSTMENTS_HORIZONTAL, false);
         ui_press_draw_double_rule(fb, 36, 152, 612);
     }
-    else back_header(fb,settings_group_titles[s_settings_group]);
-    if(s_notice[0] && s_settings_group<0)ui_text_box(fb,(EpdRect){300,86,348,64},20,s_notice,EPD_DRAW_ALIGN_LEFT,false);
+    else back_header(fb, settings_group_titles[s_settings_group]);
     settings_navigation(fb);
 #if KIIKO_BOARD_METALIO47
     if(app_settings_main_refresh_mode()==APP_MAIN_REFRESH_NORMAL){
@@ -2336,7 +2525,7 @@ static void on_enter(app_ctx_t *ctx) {
     (void)read_pico_transfer_get_saved_wifi(s_main_wifi,&s_main_wifi_saved);
     settings_prepare_profile();
 #if KIIKO_BOARD_METALIO47
-    if(settings_take_lock_style_return()){s_page=SETTINGS_LOCK_STYLE;s_settings_group=2;}
+    if(settings_take_lock_style_return()){s_page=SETTINGS_LOCK_STYLE;s_settings_group=3;}
 #endif
 }
 
@@ -2414,22 +2603,11 @@ static app_redraw_t on_tick(app_ctx_t *ctx) {
         return APP_REDRAW_DONE;
     }
 
-    if (s_page==SETTINGS_MAIN && s_settings_group<0 && s_avatar_pending && !(ctx->touch && ctx->touch->touched)) {
+    if (s_page==SETTINGS_PROFILE && s_avatar_pending && !(ctx->touch && ctx->touch->touched)) {
         ui_avatar_state_t state=ui_avatar_poll(s_avatar_path,82,s_avatar_pixels);
         s_avatar_pending=state==UI_AVATAR_PENDING;
         s_avatar_ready=state==UI_AVATAR_READY;
-        if (s_avatar_ready && s_main_scroll < 180+settings_profile_height()-160) {
-            render(ctx,ctx->fb);
-            EpdRect area={57,180-s_main_scroll+(settings_profile_height()-82)/2,82,82};
-            if (area.y<160) { area.height-=160-area.y; area.y=160; }
-            if(area.height>0)guard_draw_result(ctx->hl,update_display_area_diff_with(ctx->hl,
-#if KIIKO_BOARD_METALIO47
-                display_main_bw_waveform(),MODE_DU,area));
-#else
-                app_settings_main_refresh_mode()==APP_MAIN_REFRESH_NORMAL?display_main_normal_waveform():display_main_gray_waveform(),MODE_GL16,area));
-#endif
-            return APP_REDRAW_DONE;
-        }
+        if (s_avatar_ready) return APP_REDRAW_PAGE;
     }
     if(s_reset_pending && s_page==SETTINGS_FACTORY_RESET)return reset_tick();
     if (s_page == SETTINGS_PIN_ENTRY) return pin_setup_tick(ctx);
@@ -2628,7 +2806,7 @@ save_text:
             s_page = SETTINGS_MAIN;
             break;
         case EDITOR_KOSYNC_URL:
-            if (!s_editor[0]) app_settings_set_kosync_url(DPREADER_DEFAULT_KOSYNC_URL);
+            if (!s_editor[0]) app_settings_set_kosync_url(ZONHAND_DEFAULT_KOSYNC_URL);
             else app_settings_set_kosync_url(s_editor);
             snprintf(s_kosync_notice, sizeof(s_kosync_notice), "Đã cập nhật máy chủ KOSync");
             s_page = SETTINGS_KOSYNC;
@@ -2648,7 +2826,7 @@ save_text:
             s_page = SETTINGS_KOSYNC;
             break;
         case EDITOR_OPDS_URL:
-            if (!s_editor[0]) app_settings_set_opds_url(DPREADER_DEFAULT_OPDS_URL);
+            if (!s_editor[0]) app_settings_set_opds_url(ZONHAND_DEFAULT_OPDS_URL);
             else app_settings_set_opds_url(s_editor);
             snprintf(s_opds_notice, sizeof(s_opds_notice), "Đã cập nhật kho sách OPDS");
             s_page = SETTINGS_OPDS;
@@ -3019,6 +3197,16 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
         s_page = SETTINGS_LOCK_STYLE;
         return APP_REDRAW_PAGE;
     }
+    if (s_page == SETTINGS_UI_THEME) {
+        if (y < 190) { s_page = SETTINGS_MAIN; (void)read_pico_transfer_get_saved_wifi(s_main_wifi,&s_main_wifi_saved); settings_prepare_profile(); return APP_REDRAW_PAGE; }
+        for (int i = 0; i < 2; ++i) {
+            if (ui_rect_hit((EpdRect){36, 250 + i * 380, 612, 344}, ev->x0, y)) {
+                app_settings_set_ui_theme((app_ui_theme_t)i);
+                return APP_REDRAW_FULL;
+            }
+        }
+        return APP_REDRAW_NONE;
+    }
     if (s_page == SETTINGS_SHELF_STYLE) {
         if (y < 190) { s_page = SETTINGS_MAIN; (void)read_pico_transfer_get_saved_wifi(s_main_wifi,&s_main_wifi_saved); settings_prepare_profile(); return APP_REDRAW_PAGE; }
         for (int i = 0; i < 3; ++i) {
@@ -3246,8 +3434,8 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
             return APP_REDRAW_NONE;
         }
         if (y >= 753 && y < 825) {
-            app_settings_set_kosync_url(DPREADER_DEFAULT_KOSYNC_URL);
-            snprintf(s_kosync_notice, sizeof(s_kosync_notice), "Đã đặt lại máy chủ: %s", DPREADER_DEFAULT_KOSYNC_URL);
+            app_settings_set_kosync_url(ZONHAND_DEFAULT_KOSYNC_URL);
+            snprintf(s_kosync_notice, sizeof(s_kosync_notice), "Đã đặt lại máy chủ: %s", ZONHAND_DEFAULT_KOSYNC_URL);
             return APP_REDRAW_PAGE;
         }
         return APP_REDRAW_NONE;
@@ -3271,8 +3459,8 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
             return APP_REDRAW_NONE;
         }
         if (y >= 641 && y < 713) {
-            app_settings_set_opds_url(DPREADER_DEFAULT_OPDS_URL);
-            snprintf(s_opds_notice, sizeof(s_opds_notice), "Đã đặt lại kho sách: %s", DPREADER_DEFAULT_OPDS_URL);
+            app_settings_set_opds_url(ZONHAND_DEFAULT_OPDS_URL);
+            snprintf(s_opds_notice, sizeof(s_opds_notice), "Đã đặt lại kho sách: %s", ZONHAND_DEFAULT_OPDS_URL);
             return APP_REDRAW_PAGE;
         }
         return APP_REDRAW_NONE;
@@ -3356,7 +3544,7 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
             char path[64] = {0};
             esp_err_t err_code = log_export_to_sd(path, sizeof(path), err, sizeof(err));
             if (err_code == ESP_OK) {
-                snprintf(s_notice, sizeof(s_notice), "Đã xuất log thành công ra %s", path[0] ? path : "/sdcard/dpreader_log.txt");
+                snprintf(s_notice, sizeof(s_notice), "Đã xuất log thành công ra %s", path[0] ? path : "/sdcard/zonhand_log.txt");
             } else {
                 snprintf(s_notice, sizeof(s_notice), "Lỗi: %s", err[0] ? err : "Thất bại");
             }
@@ -3482,93 +3670,131 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
         }
         return APP_REDRAW_NONE;
     }
-    if (y<160 || y>=UI_NAV_TOP || ev->x0<36 || ev->x0>=648) return APP_REDRAW_NONE;
-    y+=s_main_scroll;
     if (s_settings_group < 0) {
-        if (y>=180 && y<180+settings_profile_height()) { s_page=SETTINGS_PROFILE;return APP_REDRAW_PAGE; }
-        if(settings_parent_open(y))return APP_REDRAW_PAGE;
+        /* Masthead Owner Stamp */
+        if (y >= 82 && y < 146 && ev->x0 >= 420) {
+            s_page = SETTINGS_PROFILE;
+            return APP_REDRAW_PAGE;
+        }
+        /* Band 1: Quick Launch Studio Tiles */
+        if (y >= 168 && y < 272) {
+            if (ev->x0 >= 36 && ev->x0 < 232) { ctx->request_app = &app_tts_player; return APP_REDRAW_NONE; }
+            if (ev->x0 >= 244 && ev->x0 < 440) { ctx->request_app = &app_ai_assistant; return APP_REDRAW_NONE; }
+            if (ev->x0 >= 452 && ev->x0 < 648) {
+#if KIIKO_BOARD_METALIO47
+                s_page = SETTINGS_FRONTLIGHT;
+#else
+                s_page = SETTINGS_POWER_SLEEP;
+#endif
+                return APP_REDRAW_PAGE;
+            }
+        }
+        /* Band 2: 2x3 Bento Modules */
+        for (int i = 0; i < 6; ++i) {
+            int col = i % 2;
+            int row_idx = i / 2;
+            EpdRect card = { 36 + col * 314, 290 + row_idx * 190, 298, 176 };
+            if (ui_rect_hit(card, ev->x0, y)) {
+                if (i == 4) {
+                    s_page = SETTINGS_CONTROLS;
+                    s_control_key = s_control_pick = -1;
+                    return APP_REDRAW_PAGE;
+                }
+                s_settings_root_scroll = s_main_scroll;
+                s_main_scroll = 0;
+                s_settings_group = i;
+                return APP_REDRAW_PAGE;
+            }
+        }
+        /* Band 3: Quick Maintenance Actions */
+        if (ui_rect_hit((EpdRect){ 36, 1002, 298, 62 }, ev->x0, y)) {
+            s_panel_repair_pending = true;
+            snprintf(s_notice, sizeof(s_notice), "Đang làm sạch màn hình…");
+            return APP_REDRAW_PAGE;
+        }
+        if (ui_rect_hit((EpdRect){ 350, 1002, 298, 62 }, ev->x0, y)) {
+            upgrade_open();
+            return APP_REDRAW_PAGE;
+        }
         return APP_REDRAW_NONE;
     }
+
+    if (y < 160 || y >= UI_NAV_TOP || ev->x0 < 36 || ev->x0 >= 648) return APP_REDRAW_NONE;
+    y += s_main_scroll;
     int row;
-    if (s_settings_group==0 && y>=SETTINGS_WIRELESS_Y && y<SETTINGS_WIRELESS_Y+SETTINGS_WIRELESS_ROWS*SETTINGS_ROW_H) {
-        row=(y-SETTINGS_WIRELESS_Y)/SETTINGS_ROW_H;
-        if(row==0) {
-            extern const app_desc_t app_transfer;app_transfer_request_wifi_setup();ctx->request_app=&app_transfer;return APP_REDRAW_NONE;
-        }
-        if(row==1) {
-            s_page=SETTINGS_WIFI_TIMEOUT;return APP_REDRAW_PAGE;
-        }
-        if(row==2) {
-            s_page=SETTINGS_BLUETOOTH;s_ble_scroll=s_ble_learning=0;s_ble_notice[0]=s_ble_feedback[0]=0;
-            ble_pt_raw_t unused;while(ble_pt_pop_raw(&unused)){}return APP_REDRAW_PAGE;
-        }
-        if(row==3) {
-            s_page=SETTINGS_BLE_TIMEOUT;return APP_REDRAW_PAGE;
-        }
-        if(row==4) {
-            s_page=SETTINGS_KOSYNC;s_kosync_notice[0]=0;return APP_REDRAW_PAGE;
-        }
-        if(row==5) {
-            s_page=SETTINGS_OPDS;s_opds_notice[0]=0;return APP_REDRAW_PAGE;
-        }
-        if(row==6) { s_page=SETTINGS_TIME;return APP_REDRAW_PAGE; }
-        if(row==7) { ctx->request_app=&app_ztruyen; return APP_REDRAW_NONE; }
-        if(row==8) { ctx->request_app=&app_tts_player; return APP_REDRAW_NONE; }
-        ctx->request_app=&app_ai_assistant; return APP_REDRAW_NONE;
-    }
-    if(s_settings_group==1 && y>=SETTINGS_DISPLAY_Y && y<SETTINGS_DISPLAY_Y+SETTINGS_DISPLAY_ROWS*SETTINGS_ROW_H) {
-        row=(y-SETTINGS_DISPLAY_Y)/SETTINGS_ROW_H;
-        if(row==0) { ttf_font_scan();s_font_page=0;s_notice[0]=0;s_page=SETTINGS_SYSTEM_FONT; }
-        else if(row==1)s_page=SETTINGS_SYSTEM_CONTRAST;
-        else if(row==2)s_page=SETTINGS_MAIN_REFRESH;
-        else if(row==3)app_settings_set_home_full_refresh(!app_settings_home_full_refresh());
-        else if(row==4)s_page=SETTINGS_AUTO_LOCK;
-        else if(row==5)app_settings_set_wake_presses(app_settings_wake_presses()==2?1:2);
+    if (s_settings_group == 0 && y >= SETTINGS_GROUP_Y && y < SETTINGS_GROUP_Y + SETTINGS_G0_ROWS * SETTINGS_ROW_H) {
+        row = (y - SETTINGS_GROUP_Y) / SETTINGS_ROW_H;
+        if (row == 0) { ttf_font_scan(); s_font_page = 0; s_notice[0] = 0; s_page = SETTINGS_SYSTEM_FONT; }
+        else if (row == 1) s_page = SETTINGS_SYSTEM_CONTRAST;
+        else if (row == 2) s_page = SETTINGS_MAIN_REFRESH;
+        else if (row == 3) app_settings_set_home_full_refresh(!app_settings_home_full_refresh());
 #if KIIKO_BOARD_METALIO47
-        else if(row==6)s_page=SETTINGS_POWER_SLEEP;
-        else s_page=SETTINGS_FRONTLIGHT;
+        else if (row == 4) s_page = SETTINGS_FRONTLIGHT;
+        else { s_panel_repair_pending = true; snprintf(s_notice, sizeof(s_notice), "Đang làm sạch màn hình…"); }
 #else
-        else s_page=SETTINGS_POWER_SLEEP;
+        else { s_panel_repair_pending = true; snprintf(s_notice, sizeof(s_notice), "Đang làm sạch màn hình…"); }
 #endif
         return APP_REDRAW_PAGE;
     }
-    if(s_settings_group==2 && y>=SETTINGS_PERSONAL_Y && y<SETTINGS_PERSONAL_Y+SETTINGS_PERSONAL_ROWS*SETTINGS_ROW_H) {
-        row=(y-SETTINGS_PERSONAL_Y)/SETTINGS_ROW_H;
-        if(row==0) {s_page=SETTINGS_SHELF_STYLE;s_style_scroll=0;}
-        else if(row==1)s_page=SETTINGS_LOCK_STYLE;
-        else if(row==2){s_page=SETTINGS_LOCK_PIN;s_notice[0]=0;}
+    if (s_settings_group == 1 && y >= SETTINGS_GROUP_Y && y < SETTINGS_GROUP_Y + SETTINGS_G1_ROWS * SETTINGS_ROW_H) {
+        row = (y - SETTINGS_GROUP_Y) / SETTINGS_ROW_H;
+        if (row == 0) s_page = SETTINGS_AUTO_LOCK;
+        else if (row == 1) s_page = SETTINGS_POWER_SLEEP;
+        else if (row == 2) app_settings_set_wake_presses(app_settings_wake_presses() == 2 ? 1 : 2);
+        else if (row == 3) { s_page = SETTINGS_LOCK_PIN; s_notice[0] = 0; }
+        else s_page = SETTINGS_TIME;
+        return APP_REDRAW_PAGE;
+    }
+    if (s_settings_group == 2 && y >= SETTINGS_GROUP_Y && y < SETTINGS_GROUP_Y + SETTINGS_G2_ROWS * SETTINGS_ROW_H) {
+        row = (y - SETTINGS_GROUP_Y) / SETTINGS_ROW_H;
+        if (row == 0) {
+            extern const app_desc_t app_transfer;
+            app_transfer_request_wifi_setup();
+            ctx->request_app = &app_transfer;
+            return APP_REDRAW_NONE;
+        }
+        if (row == 1) s_page = SETTINGS_WIFI_TIMEOUT;
+        else if (row == 2) {
+            s_page = SETTINGS_BLUETOOTH; s_ble_scroll = s_ble_learning = 0; s_ble_notice[0] = s_ble_feedback[0] = 0;
+            ble_pt_raw_t unused; while (ble_pt_pop_raw(&unused)) {}
+        } else if (row == 3) s_page = SETTINGS_BLE_TIMEOUT;
+        else if (row == 4) { s_page = SETTINGS_KOSYNC; s_kosync_notice[0] = 0; }
+        else { s_page = SETTINGS_OPDS; s_opds_notice[0] = 0; }
+        return APP_REDRAW_PAGE;
+    }
+    if (s_settings_group == 3 && y >= SETTINGS_GROUP_Y && y < SETTINGS_GROUP_Y + SETTINGS_G3_ROWS * SETTINGS_ROW_H) {
+        row = (y - SETTINGS_GROUP_Y) / SETTINGS_ROW_H;
+        if (row == 0) s_page = SETTINGS_UI_THEME;
+        else if (row == 1) s_page = SETTINGS_PROFILE;
+        else if (row == 2) { s_page = SETTINGS_SHELF_STYLE; s_style_scroll = 0; }
+        else if (row == 3) s_page = SETTINGS_LOCK_STYLE;
         else profile_editor_open(true);
         return APP_REDRAW_PAGE;
     }
-    if(s_settings_group==3 && y>=SETTINGS_CONTROLS_Y && y<SETTINGS_CONTROLS_Y+SETTINGS_CONTROLS_ROWS*SETTINGS_ROW_H) {
-        s_page=SETTINGS_CONTROLS;s_control_key=s_control_pick=-1;
+    if (s_settings_group == 4 && y >= SETTINGS_GROUP_Y && y < SETTINGS_GROUP_Y + SETTINGS_G4_ROWS * SETTINGS_ROW_H) {
+        s_page = SETTINGS_CONTROLS; s_control_key = s_control_pick = -1;
         return APP_REDRAW_PAGE;
     }
-    if(s_settings_group==4 && y>=SETTINGS_MAINTENANCE_Y && y<SETTINGS_MAINTENANCE_Y+SETTINGS_MAINTENANCE_ROWS*SETTINGS_ROW_H) {
-        row=(y-SETTINGS_MAINTENANCE_Y)/SETTINGS_ROW_H;
+    if (s_settings_group == 5 && y >= SETTINGS_GROUP_Y && y < SETTINGS_GROUP_Y + SETTINGS_G5_ROWS * SETTINGS_ROW_H) {
+        row = (y - SETTINGS_GROUP_Y) / SETTINGS_ROW_H;
 #if KIIKO_BOARD_METALIO47
-        if(row==1){s_page=SETTINGS_SD_RECOVERY;s_sd_notice[0]=0;return APP_REDRAW_PAGE;}
-        if(row>1)--row;
+        if (row == 1) { s_page = SETTINGS_SD_RECOVERY; s_sd_notice[0] = 0; return APP_REDRAW_PAGE; }
+        if (row > 1) --row;
 #endif
-        if(row==5) {s_page=SETTINGS_FACTORY_RESET;s_reset_confirm=s_reset_pending=false;s_reset_notice[0]=0;}
-        else if(row==0)upgrade_open();
-        else if(row==1){s_page=SETTINGS_CONFIG;s_config_confirm=false;s_notice[0]=0;}
-        else if(row==2){s_page=SETTINGS_LOG_EXPORT;s_notice[0]=0;}
-        else if(row==3){
-            // 屏幕在刷新中途断电会停在半帧，常规差分刷新永远盖不掉那道条纹；点一下就整屏盲刷
-            // 一遍，然后自己把当前页面（含底栏）推回面板。
-            // A power cut mid-refresh leaves the panel half-driven, and an ordinary differential
-            // refresh can never cover that stripe. One tap runs the blind full-screen pass, which
-            // then pushes the current page -- navigation bar included -- back onto the panel.
-            s_panel_repair_pending=true;
-            snprintf(s_notice,sizeof(s_notice),"Đang làm sạch màn hình…");
-            return APP_REDRAW_PAGE;
+        if (row == 0) upgrade_open();
+        else if (row == 1) { s_page = SETTINGS_CONFIG; s_config_confirm = false; s_notice[0] = 0; }
+        else if (row == 2) { s_page = SETTINGS_LOG_EXPORT; s_notice[0] = 0; }
+        else if (row == 3) {
+            s_boot_pending = false;
+#if KIIKO_BOARD_METALIO47
+            s_boot_notice[0] = 0;
+#endif
+            s_page = SETTINGS_BOOT;
+        } else {
+            s_page = SETTINGS_FACTORY_RESET;
+            s_reset_confirm = s_reset_pending = false;
+            s_reset_notice[0] = 0;
         }
-#if KIIKO_BOARD_METALIO47
-        else {s_boot_pending=false;s_boot_notice[0]=0;s_page=SETTINGS_BOOT;}
-#else
-        else {s_boot_pending=false;s_page=SETTINGS_BOOT;}
-#endif
         return APP_REDRAW_PAGE;
     }
     return APP_REDRAW_NONE;
@@ -3765,7 +3991,7 @@ const app_desc_t app_device_settings = {
 #else
     .binary_ui = false,
 #endif
-    .title = "Cài đặt Settings", .detail = "Hiển thị, kết nối & thiết bị", .enter_full = false,
+    .title = "Hệ Thống Control", .detail = "Bảng điều khiển, hiển thị & thiết bị", .enter_full = false,
     .owns_keys = true, .menu_handle_enabled = no_menu_handle,
     .main_page_visible = main_page_visible, .edge_back_enabled = settings_edge_back,
     .back_swipe_area=settings_back_swipe_area,

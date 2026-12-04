@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2026 dpReader
+ * SPDX-FileCopyrightText: 2026 zOnhand
  * SPDX-License-Identifier: Apache-2.0
  *
  * Module duyệt và tải sách trực tiếp qua giao thức OPDS (Calibre-Web / OPDS 1.2 Atom XML).

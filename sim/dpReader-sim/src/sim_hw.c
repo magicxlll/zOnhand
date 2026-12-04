@@ -4,11 +4,22 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#ifdef __APPLE__
+#include <AudioToolbox/AudioToolbox.h>
+#endif
+
 static int s_injected_vol = 0;
 static int s_injected_ai = METALIO_AI_NONE;
 static bool s_injected_power = false;
+static bool s_injected_power_long = false;
 
-static unsigned s_brightness = 100;
+#define METALIO_FRONTLIGHT_RANGE 240
+static unsigned s_brightness_pos = 120; // 50%
+static unsigned s_warmth_pos = 120;     // 50%
+static unsigned s_last_on_pos = 120;
+static bool s_light_enabled = false;
+static unsigned s_brightness = 0; // default frontlight off until toggled
+static unsigned s_saved_brightness = 50;
 static unsigned s_warmth = 50;
 static bool s_haptic_enabled = true;
 
@@ -22,6 +33,10 @@ void sim_hw_inject_ai(int event) {
 
 void sim_hw_inject_power(void) {
     s_injected_power = true;
+}
+
+void sim_hw_inject_power_long(void) {
+    s_injected_power_long = true;
 }
 
 esp_err_t metalio_hw_init(void) { return ESP_OK; }
@@ -55,12 +70,16 @@ void metalio_ai_clear(void) {
 }
 
 bool metalio_confirm_power_key(void) {
-    bool p = s_injected_power;
+    bool p = s_injected_power || s_injected_power_long;
     s_injected_power = false;
     return p;
 }
 
 read_pico_pmu_key_action_t read_pico_pmu_take_key_action(void) {
+    if (s_injected_power_long) {
+        s_injected_power_long = false;
+        return READ_PICO_PMU_KEY_LONG;
+    }
     if (s_injected_power) {
         s_injected_power = false;
         return READ_PICO_PMU_KEY_SHORT;
@@ -85,25 +104,80 @@ esp_err_t metalio_io_set(unsigned pin, bool high) {
     return ESP_OK;
 }
 
-esp_err_t metalio_haptic_click(void) { return ESP_OK; }
+esp_err_t metalio_haptic_click(void) {
+    if (s_haptic_enabled) {
+#ifdef __APPLE__
+        AudioServicesPlaySystemSound(1104);
+#endif
+    }
+    return ESP_OK;
+}
 void metalio_haptic_set_enabled(bool enabled) { s_haptic_enabled = enabled; }
 bool metalio_haptic_enabled(void) { return s_haptic_enabled; }
 void metalio_haptic_stop(void) {}
 void metalio_haptic_resume(void) {}
 
+void metalio_frontlight_preview_position(unsigned brightness, unsigned warmth) {
+    if (brightness > METALIO_FRONTLIGHT_RANGE) brightness = METALIO_FRONTLIGHT_RANGE;
+    if (warmth > METALIO_FRONTLIGHT_RANGE) warmth = METALIO_FRONTLIGHT_RANGE;
+    s_brightness_pos = brightness;
+    s_warmth_pos = warmth;
+    s_brightness = (brightness * 100 + METALIO_FRONTLIGHT_RANGE / 2) / METALIO_FRONTLIGHT_RANGE;
+    s_warmth = (warmth * 100 + METALIO_FRONTLIGHT_RANGE / 2) / METALIO_FRONTLIGHT_RANGE;
+    if (brightness > 0) {
+        s_last_on_pos = brightness;
+        s_saved_brightness = s_brightness;
+    }
+}
+
+void metalio_frontlight_adjust_position(bool warmth, unsigned position) {
+    if (position > METALIO_FRONTLIGHT_RANGE) position = METALIO_FRONTLIGHT_RANGE;
+    if (!warmth && position > 0) s_light_enabled = true;
+    metalio_frontlight_preview_position(warmth ? s_brightness_pos : position,
+                                        warmth ? position : s_warmth_pos);
+}
+
 void metalio_frontlight(unsigned brightness, unsigned warmth) {
+    if (brightness > 100) brightness = 100;
+    if (warmth > 100) warmth = 100;
     s_brightness = brightness;
     s_warmth = warmth;
+    s_brightness_pos = (brightness * METALIO_FRONTLIGHT_RANGE + 50) / 100;
+    s_warmth_pos = (warmth * METALIO_FRONTLIGHT_RANGE + 50) / 100;
+    if (brightness > 0) {
+        s_light_enabled = true;
+        s_last_on_pos = s_brightness_pos;
+        s_saved_brightness = brightness;
+    }
 }
+
 unsigned metalio_brightness(void) { return s_brightness; }
 unsigned metalio_warmth(void) { return s_warmth; }
-bool metalio_frontlight_enabled(void) { return s_brightness > 0; }
-unsigned metalio_frontlight_position(bool warmth) { return warmth ? s_warmth : s_brightness; }
-void metalio_frontlight_preview_position(unsigned brightness, unsigned warmth) { (void)brightness; (void)warmth; }
+bool metalio_frontlight_enabled(void) { return s_light_enabled && s_brightness > 0; }
+unsigned metalio_frontlight_position(bool warmth) { return warmth ? s_warmth_pos : s_brightness_pos; }
 void metalio_frontlight_restore(void) {}
-void metalio_frontlight_save(unsigned brightness, unsigned warmth) { s_brightness = brightness; s_warmth = warmth; }
-void metalio_frontlight_preview(unsigned brightness, unsigned warmth) { (void)brightness; (void)warmth; }
-void metalio_frontlight_toggle(void) {}
+
+void metalio_frontlight_preview(unsigned brightness, unsigned warmth) {
+    if (brightness > 100) brightness = 100;
+    if (warmth > 100) warmth = 100;
+    metalio_frontlight_preview_position((brightness * METALIO_FRONTLIGHT_RANGE + 50) / 100,
+                                        (warmth * METALIO_FRONTLIGHT_RANGE + 50) / 100);
+}
+
+void metalio_frontlight_save(unsigned brightness, unsigned warmth) {
+    metalio_frontlight_preview(brightness, warmth);
+}
+
+void metalio_frontlight_toggle(void) {
+    s_light_enabled = !s_light_enabled;
+    if (s_light_enabled) {
+        if (s_brightness_pos == 0) {
+            s_brightness_pos = s_last_on_pos > 0 ? s_last_on_pos : 120;
+            s_brightness = (s_brightness_pos * 100 + METALIO_FRONTLIGHT_RANGE / 2) / METALIO_FRONTLIGHT_RANGE;
+        }
+    }
+}
+
 void metalio_frontlight_commit(void) {}
 
 esp_err_t metalio_tps_on(int vcom_mv) { (void)vcom_mv; return ESP_OK; }

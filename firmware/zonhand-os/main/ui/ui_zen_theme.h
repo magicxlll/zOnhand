@@ -2,10 +2,10 @@
  * SPDX-FileCopyrightText: 2026 zOnhand
  * SPDX-License-Identifier: Apache-2.0
  *
- * BookMuse Studied-DNA + Z-Ecosystem Editorial Zen E-Ink Theme Helpers:
- * - 16-tone grayscale E-Ink tokens (Paper 0xFF .. Ink 0x00)
- * - BookMuse Bauhaus primitives: clipped circles, orbital rings, halftone dot matrix,
- *   4-line sine wave motif, circular badges, floating pill bars, procedural geometric covers
+ * zOnhand Dual-Theme E-Ink Design System ("Mực Giấy" & "Phím Nổi"):
+ * - 16-tone grayscale E-Ink tokens (Paper 0xFF .. Ink 0x00, monochrome threshold-safe <= 0x60)
+ * - "Mực Giấy": minimalist broadsheet, borderless virtual-hit action icons & typography
+ * - "Phím Nổi": tactile mechanical keycaps, hard-offset shadows, gauge tracks & bento grids
  * - 11-level text contrast LUT (-5..+5) for 4bpp grayscale framebuffers
  * - Auto Warm/Cool frontlight schedule
  */
@@ -36,17 +36,7 @@ extern "C" {
 #define UI_ZEN_INK_SECONDARY 0x40u
 #define UI_ZEN_INK_BLACK     0x00u
 
-/* Locked BookMuse Legacy E-Ink Tokens (preserved for compile compatibility) */
-#define UI_MUSE_PAPER        0xFFu
-#define UI_MUSE_SURFACE      0xF0u
-#define UI_MUSE_SURFACE_ALT  0xE0u
-#define UI_MUSE_BORDER_LIGHT 0xC0u
-#define UI_MUSE_BORDER       0x40u
-#define UI_MUSE_INK_MUTED    0x60u
-#define UI_MUSE_INK_CHARCOAL 0x20u
-#define UI_MUSE_INK_BLACK    0x00u
-
-/* Locked zOnhand Editorial Press Bespoke Tokens (design.md v2.1) */
+/* Editorial Ink-Folio Tokens ("Mực Giấy") */
 #define UI_PRESS_PAPER       0xFFu
 #define UI_PRESS_WASH        0xF0u
 #define UI_PRESS_SURFACE     0xF0u
@@ -57,13 +47,27 @@ extern "C" {
 #define UI_PRESS_CHARCOAL    0x20u
 #define UI_PRESS_INK         0x00u
 
+/* Tactile Mechanical Deck Tokens ("Phím Nổi") */
+#define UI_TACTILE_PAPER     0xFFu
+#define UI_TACTILE_CANVAS    0xF0u
+#define UI_TACTILE_BADGE     0xE0u
+#define UI_TACTILE_HATCH     0xC0u
+#define UI_TACTILE_MUTED     0x60u
+#define UI_TACTILE_BORDER    0x00u
+#define UI_TACTILE_SHADOW    0x20u
+#define UI_TACTILE_INK       0x00u
+
 #define UI_PRESS_RADIUS_SM   6
 #define UI_PRESS_RADIUS_MD   8
 #define UI_PRESS_RADIUS_LG   10
 
-#define UI_MUSE_ICON_PLUS    (-1)
-#define UI_MUSE_ICON_SEARCH  (-2)
-#define UI_MUSE_ICON_NONE    (-3)
+#define UI_TACTILE_RADIUS_SM 4
+#define UI_TACTILE_RADIUS_MD 6
+#define UI_TACTILE_RADIUS_LG 8
+
+#define UI_PRESS_ICON_PLUS   (-1)
+#define UI_PRESS_ICON_SEARCH (-2)
+#define UI_PRESS_ICON_NONE   (-3)
 
 /* ---- Existing Zen Contrasts, Schedule & Helpers (Preserved) ---- */
 uint8_t ui_zen_contrast_pixel(uint8_t gray4, int level);
@@ -76,78 +80,82 @@ void ui_zen_hero_split(EpdRect card, int gap, EpdRect *left_70, EpdRect *right_3
 void ui_zen_draw_hero_card(uint8_t *fb, EpdRect rect, bool selected);
 void ui_zen_draw_card(uint8_t *fb, EpdRect rect, int radius, bool selected);
 
-/* ---- BookMuse Studied-DNA Geometric Primitives (16-Gray E-Ink) ---- */
+/* ---- Geometric & Typography Helpers (16-Gray E-Ink) ---- */
 
 /// Bounds-checked filled circle clipped to y >= clip_top (never overwrites status bar).
-void ui_muse_fill_circle_clipped(uint8_t *fb, int cx, int cy, int r, int clip_top, uint8_t gray);
+void ui_press_fill_circle_clipped(uint8_t *fb, int cx, int cy, int r, int clip_top, uint8_t gray);
 
 /// Bounds-checked circular ring clipped to y >= clip_top.
-void ui_muse_draw_ring_clipped(uint8_t *fb, int cx, int cy, int r, int thickness, int clip_top, uint8_t gray);
-
-/// Bauhaus halftone dot cluster clipped to y >= clip_top.
-void ui_muse_draw_halftone_dots(uint8_t *fb, int cx, int cy, int radius, int spacing, int clip_top, uint8_t gray);
-
-/// Signature BookMuse 4-line sine wave motif.
-void ui_muse_draw_wave_motif(uint8_t *fb, int cx, int cy, int width, int lines, uint8_t gray);
+void ui_press_draw_ring_clipped(uint8_t *fb, int cx, int cy, int r, int thickness, int clip_top, uint8_t gray);
 
 /// Clean horizontal right-pointing editorial arrow (->).
-void ui_muse_draw_arrow_right(uint8_t *fb, int x, int cy, int len, uint8_t gray);
+void ui_press_draw_arrow_right(uint8_t *fb, int x, int cy, int len, uint8_t gray);
 
 /// Crisp procedural magnifying glass icon (circle + 45deg stem).
-void ui_muse_draw_search_icon(uint8_t *fb, int cx, int cy, int r, uint8_t gray);
+void ui_press_draw_search_icon(uint8_t *fb, int cx, int cy, int r, uint8_t gray);
 
 /// Crisp procedural '+' icon.
-void ui_muse_draw_plus_icon(uint8_t *fb, int cx, int cy, int half, uint8_t gray);
+void ui_press_draw_plus_icon(uint8_t *fb, int cx, int cy, int half, uint8_t gray);
 
-/// BookMuse signature circular '...' badge for book covers.
-void ui_muse_draw_dots_badge(uint8_t *fb, int cx, int cy, int r);
+/// Deterministic FNV-1a string hash for procedural book cover variants.
+uint32_t ui_press_hash_str(const char *s);
 
-/// Flat editorial rounded card (fill_gray + crisp 2px border_gray).
-void ui_muse_draw_card(uint8_t *fb, EpdRect rect, int radius, uint8_t fill_gray, uint8_t border_gray);
+/* ---- zOnhand Dual-Theme Primitives ("Mực Giấy" & "Phím Nổi") ---- */
 
-/// Full-radius BookMuse pill CTA button with optional icon (or UI_MUSE_ICON_NONE).
-void ui_muse_draw_pill_btn(uint8_t *fb, EpdRect rect, const char *label, int icon_id, bool solid_dark);
+/// Returns true when user selected Theme 1 ("Phím Nổi"), false for Theme 0 ("Mực Giấy").
+bool ui_theme_is_tactile(void);
 
-/// Circular BookMuse icon button (supports UI_MUSE_ICON_PLUS, UI_MUSE_ICON_SEARCH, or ui_icon_t >= 0).
-void ui_muse_draw_circle_btn(uint8_t *fb, int cx, int cy, int r, int icon_id, bool solid_dark);
-
-/// Full-width 2- or 3-segment pill switcher matching BookMuse Feed tabs.
-void ui_muse_draw_segmented_pills(uint8_t *fb, EpdRect bar, const char *const labels[], int count, int active_idx);
-
-/// BookMuse pill search input bar with left magnifying glass icon.
-void ui_muse_draw_search_bar(uint8_t *fb, EpdRect rect, const char *text, bool is_placeholder);
-
-/// Deterministic FNV-1a string hash for selecting procedural book cover variants.
-uint32_t ui_muse_hash_str(const char *s);
-
-/// Procedural minimalist Bauhaus editorial book cover (4 distinct geometric compositions).
-void ui_muse_draw_geometric_cover(uint8_t *fb, EpdRect box, const char *title, const char *meta, uint32_t seed);
-
-/* ---- zOnhand Editorial Press Bespoke Primitives (design.md v2.1) ---- */
-
-/// Signature double press horizontal rule (2px solid ink + 3px gap + 1px muted hairline).
+/// Double press horizontal rule ("Mực Giấy") or solid 2px structural bar ("Phím Nổi").
 void ui_press_draw_double_rule(uint8_t *fb, int x, int y, int width);
 
-/// Editorial broadsheet masthead: vertical eyebrow + bold roman title + optional right metadata + double rule.
+/// Editorial broadsheet masthead: vertical eyebrow + bold roman title + optional right metadata + rule.
 void ui_press_draw_masthead(uint8_t *fb, const char *eyebrow, const char *title, const char *right_meta, int rule_y);
 
-/// Crisp architectural folio container (r=10px flat fill + sharp 1px border surviving monochrome binarize).
+/// Crisp folio card ("Mực Giấy": r=10 flat 1px border; "Phím Nổi": hard-offset shadow + 2px ink border).
 void ui_press_draw_folio_card(uint8_t *fb, EpdRect rect, uint8_t fill_gray, uint8_t border_gray);
 
-/// Crisp corner register ticks around Hero Cover banners.
+/// Crisp corner register ticks around Hero Cover collector frames.
 void ui_press_draw_corner_ticks(uint8_t *fb, EpdRect rect, int len, uint8_t gray);
 
-/// Rectangular architectural press CTA button (r=8px, centered icon+label or label).
+/// Theme-aware action button:
+/// - "Mực Giấy": pure borderless & backgroundless icon + label inside generous virtual hitbox (+ underline if primary).
+/// - "Phím Nổi": raised mechanical keycap with hard-offset shadow and 2px black border.
+void ui_press_draw_action_btn(uint8_t *fb, EpdRect rect, const char *label, int icon_id, bool primary);
+
+/// Rectangular CTA button (flat press card in "Mực Giấy", raised tactile keycap in "Phím Nổi").
 void ui_press_draw_btn(uint8_t *fb, EpdRect rect, const char *label, int icon_id, bool solid_dark);
 
-/// Square architectural icon stamp (r=8px, supports UI_MUSE_ICON_PLUS/SEARCH or ui_icon_t).
+/// Icon button (borderless & backgroundless virtual hit zone in "Mực Giấy", raised keycap in "Phím Nổi").
 void ui_press_draw_icon_stamp(uint8_t *fb, EpdRect rect, int icon_id, bool solid_dark);
 
-/// Flat horizontal press switcher bar with crisp top/bottom rules and inverted active segment.
+/// Theme-aware horizontal tab switcher bar.
 void ui_press_draw_tab_strip(uint8_t *fb, EpdRect bar, const char *const labels[], int count, int active_idx);
 
-/// Architectural search bar (r=8px, 0xF0 wash, 1px 0x40 border, magnifying glass).
+/// Theme-aware search field.
 void ui_press_draw_search_field(uint8_t *fb, EpdRect rect, const char *text, bool is_placeholder);
+
+/* ---- Tactile Mechanical Primitives ("Phím Nổi") ---- */
+
+/// Raised card/keycap with crisp 2px ink border and hard-offset E-Ink shadow (+dx, +dy).
+void ui_tactile_draw_shadow_box(uint8_t *fb, EpdRect rect, int radius, uint8_t fill_gray,
+                                int shadow_dx, int shadow_dy, bool stippled_shadow);
+
+/// Raised keycap button (pressed shifts +2,+2 with shadow dropped for physical click detent).
+void ui_tactile_draw_keycap_btn(uint8_t *fb, EpdRect rect, const char *label, int icon_id,
+                                bool primary, bool pressed);
+
+/// Clean 45-degree diagonal hatch pattern clipped inside rect.
+void ui_tactile_draw_diagonal_stripes(uint8_t *fb, EpdRect rect, int step, uint8_t gray);
+
+/// Recessed bordered progress gauge track + solid fill + physical square thumb block.
+void ui_tactile_draw_progress_gauge(uint8_t *fb, EpdRect track, unsigned pct);
+
+/// Workbench section rule header: uppercase bold title + continuous 2px rule + optional right badge.
+void ui_tactile_draw_section_header(uint8_t *fb, int x, int y, int width,
+                                    const char *title, const char *right_badge);
+
+/// Tiny raised hardware keycap badge/chip.
+void ui_tactile_draw_kbd_chip(uint8_t *fb, EpdRect rect, const char *text, bool inverted);
 
 /// Engraved editorial opening quotation mark glyph (vector commas, zero emoji).
 void ui_press_draw_quote_glyph(uint8_t *fb, int x, int y, uint8_t gray);

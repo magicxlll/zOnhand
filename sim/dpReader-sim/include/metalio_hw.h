@@ -39,6 +39,7 @@ unsigned metalio_brightness(void);
 unsigned metalio_warmth(void);
 bool metalio_frontlight_enabled(void);
 unsigned metalio_frontlight_position(bool warmth);
+void metalio_frontlight_adjust_position(bool warmth, unsigned position);
 void metalio_frontlight_preview_position(unsigned brightness, unsigned warmth);
 void metalio_frontlight_restore(void);
 void metalio_frontlight_save(unsigned brightness, unsigned warmth);

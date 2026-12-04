@@ -118,6 +118,13 @@ expected_bmps = [
     "11_gacha_reveal.bmp",
     "12_achievements.bmp",
     "13_recap.bmp",
+    "14_theme_picker.bmp",
+    "15_tactile_home.bmp",
+    "16_tactile_settings.bmp",
+    "17_tactile_library.bmp",
+    "18_tactile_files.bmp",
+    "19_tactile_tts.bmp",
+    "20_tactile_ai.bmp",
 ]
 for name in expected_bmps:
     p = qa / name

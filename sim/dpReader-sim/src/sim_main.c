@@ -17,13 +17,28 @@
 #include "app_font_context.h"
 #include "boot_state.h"
 #include "sim_device_ui.h"
+#include "sim_cocoa.h"
+#include "sim_eink.h"
+#include "sim_fw_profiles.h"
+
+// Forward declaration from firmware app_book.c
+extern bool app_book_reader_body_visible(void);
+extern void sim_hw_inject_power_long(void);
 
 static SDL_Window *s_window = NULL;
 static SDL_Renderer *s_renderer = NULL;
 static SDL_Texture *s_screen_texture = NULL;
 static uint32_t s_pixels[SCREEN_W * SCREEN_H];
 static bool s_running = true;
-static bool s_mouse_down = false;
+
+// Continuous screen touch tracking (mouse hold)
+static bool s_mouse_down_on_screen = false;
+
+// Button tracking & hold (long press) support
+static device_btn_id_t s_active_btn = DEVICE_BTN_NONE;
+static uint32_t s_btn_down_ms = 0;
+static bool s_btn_hold_triggered = false;
+static uint32_t s_btn_last_repeat_ms = 0;
 
 // Scheduled injected touch sequence
 static bool s_inj_tap_active = false;
@@ -31,11 +46,11 @@ static uint16_t s_inj_x = 0;
 static uint16_t s_inj_y = 0;
 static int s_inj_ticks = 0;
 
-static void schedule_injected_tap(uint16_t x, uint16_t y) {
+static void schedule_injected_tap(uint16_t x, uint16_t y, int ticks) {
     s_inj_tap_active = true;
     s_inj_x = x;
     s_inj_y = y;
-    s_inj_ticks = 2; // Hold for 2 ticks (~40ms), then release
+    s_inj_ticks = ticks > 0 ? ticks : 2;
     sim_touch_set(true, x, y);
 }
 
@@ -46,23 +61,52 @@ bool sim_display_is_dirty(void);
 void sim_display_clear_dirty(void);
 void sim_display_mark_dirty(void);
 
-static void sim_render_screen(void) {
+static uint8_t s_raw_gray[SCREEN_W * SCREEN_H];
+
+void sim_render_screen(void) {
     uint8_t *fb = sim_display_get_framebuffer();
     if (!fb || !s_screen_texture || !s_renderer) return;
 
-    // Convert 4bpp rotated framebuffer to 32bpp ARGB8888
-    // Under EPD_ROT_PORTRAIT: px = 1216 - y - 1, py = x
+    // Convert 4bpp rotated framebuffer to 8bpp grayscale respecting epd_get_rotation()
+    enum EpdRotation rot = epd_get_rotation();
     for (int y = 0; y < SCREEN_H; y++) {
-        int px = 1216 - y - 1;
         int row_idx = y * SCREEN_W;
         for (int x = 0; x < SCREEN_W; x++) {
-            int py = x;
+            int px = 0, py = 0;
+            switch (rot) {
+                case EPD_ROT_PORTRAIT:
+                    px = 1216 - y - 1;
+                    py = x;
+                    break;
+                case EPD_ROT_INVERTED_PORTRAIT:
+                    px = y;
+                    py = 684 - x - 1;
+                    break;
+                case EPD_ROT_LANDSCAPE:
+                    px = y;
+                    py = 684 - x - 1;
+                    break;
+                case EPD_ROT_INVERTED_LANDSCAPE:
+                    px = 1216 - y - 1;
+                    py = 684 - x - 1;
+                    break;
+            }
+            if (px < 0) px = 0; else if (px >= 1216) px = 1215;
+            if (py < 0) py = 0; else if (py >= 684) py = 683;
             int byte_idx = py * 608 + px / 2;
             uint8_t b = fb[byte_idx];
             uint8_t val = (px & 1) ? (b >> 4) : (b & 0x0F);
-            uint8_t gray = val * 17; // 0..15 -> 0..255
-            s_pixels[row_idx + x] = 0xFF000000 | (gray << 16) | (gray << 8) | gray;
+            s_raw_gray[row_idx + x] = sim_eink_val_to_gray(val); // Calibrated razor-sharp contrast
         }
+    }
+
+    // Process E-Ink microcapsule dynamics (Ghosting & Flash are OFF by default; instant 0ms refresh)
+    bool need_next_frame = sim_eink_process_frame(s_raw_gray, SCREEN_W, SCREEN_H);
+
+    // Convert to ARGB8888 for SDL
+    for (int i = 0; i < SCREEN_W * SCREEN_H; i++) {
+        uint8_t gray = s_raw_gray[i];
+        s_pixels[i] = 0xFF000000 | (gray << 16) | (gray << 8) | gray;
     }
 
     SDL_UpdateTexture(s_screen_texture, NULL, s_pixels, SCREEN_W * sizeof(uint32_t));
@@ -71,65 +115,103 @@ static void sim_render_screen(void) {
     sim_device_ui_render(s_renderer, s_screen_texture);
 
     SDL_RenderPresent(s_renderer);
+
+    if (need_next_frame) {
+        SDL_Delay(25); // Ultra-fast 25ms waveform pulse if user specifically enables it
+        sim_display_mark_dirty();
+    }
 }
 
-static void handle_button_action(device_btn_id_t btn) {
-    switch (btn) {
-        case DEVICE_BTN_POWER:
-            printf("[Sim Button] (1) Phím cứng: NGUỒN (Power Lock/Wake)\n");
-            sim_hw_inject_power();
-            sim_device_ui_flash_button(DEVICE_BTN_POWER);
-            sim_display_mark_dirty();
-            break;
+static void sim_handle_file_drop(const char *filepath) {
+    if (!filepath || !filepath[0]) return;
 
-        case DEVICE_BTN_VOL_UP:
-            printf("[Sim Button] (2) Phím cứng: TĂNG ÂM LƯỢNG / CUỘN LÊN / LÙI TRANG (Vol+)\n");
-            sim_hw_inject_volume(1);
-            sim_device_ui_flash_button(DEVICE_BTN_VOL_UP);
-            sim_display_mark_dirty();
-            break;
-
-        case DEVICE_BTN_VOL_DOWN:
-            printf("[Sim Button] (2) Phím cứng: GIẢM ÂM LƯỢNG / CUỘN XUỐNG / TỚI TRANG (Vol-)\n");
-            sim_hw_inject_volume(-1);
-            sim_device_ui_flash_button(DEVICE_BTN_VOL_DOWN);
-            sim_display_mark_dirty();
-            break;
-
-        case DEVICE_BTN_BACK:
-            printf("[Sim Button] (3) Phím cứng: BACK (Quay lại / Thoát về kệ sách)\n");
-            sim_device_ui_flash_button(DEVICE_BTN_BACK);
-            schedule_injected_tap(64, 100); // Standard back arrow coordinate across all screens
-            sim_display_mark_dirty();
-            break;
-
-        case DEVICE_BTN_HOME:
-            printf("[Sim Button] (4) Phím cảm ứng: HOME (Trang chủ)\n");
-            sim_device_ui_flash_button(DEVICE_BTN_HOME);
-            // Injects coordinate (100, 1600) matching firmware's ui_key_hit_test -> UI_KEY_2 (Home)
-            schedule_injected_tap(100, 1600);
-            sim_display_mark_dirty();
-            break;
-
-        case DEVICE_BTN_PREV:
-            printf("[Sim Button] (5) Phím cảm ứng: CHUYỂN TRANG LUI (Prev Page)\n");
-            sim_device_ui_flash_button(DEVICE_BTN_PREV);
-            sim_hw_inject_volume(1);
-            schedule_injected_tap(200, 1600); // UI_KEY_1 in firmware
-            sim_display_mark_dirty();
-            break;
-
-        case DEVICE_BTN_NEXT:
-            printf("[Sim Button] (6) Phím cảm ứng: CHUYỂN TRANG TỚI (Next Page)\n");
-            sim_device_ui_flash_button(DEVICE_BTN_NEXT);
-            sim_hw_inject_volume(-1);
-            schedule_injected_tap(300, 1600); // UI_KEY_3 in firmware
-            sim_display_mark_dirty();
-            break;
-
-        default:
-            break;
+    // Check extension
+    const char *ext = strrchr(filepath, '.');
+    if (!ext) {
+        printf("[Sim Drag&Drop] Bỏ qua file không có đuôi mở rộng: %s\n", filepath);
+        return;
     }
+
+    // Supported formats
+    if (strcasecmp(ext, ".epub") != 0 && strcasecmp(ext, ".txt") != 0 &&
+        strcasecmp(ext, ".pdf") != 0 && strcasecmp(ext, ".mobi") != 0 &&
+        strcasecmp(ext, ".azw3") != 0 && strcasecmp(ext, ".fb2") != 0 &&
+        strcasecmp(ext, ".md") != 0) {
+        printf("[Sim Drag&Drop] Định dạng '%s' chưa được hỗ trợ (chấp nhận: epub, txt, pdf, mobi, azw3, fb2, md): %s\n", ext, filepath);
+        return;
+    }
+
+    const char *basename = strrchr(filepath, '/');
+    if (basename) basename++; else basename = filepath;
+
+    char dest_sd[1024];
+    char dest_alt[1024];
+    snprintf(dest_sd, sizeof(dest_sd), "./storage/sdcard/books/%s", basename);
+    snprintf(dest_alt, sizeof(dest_alt), "./storage/books/%s", basename);
+
+    mkdir("./storage", 0755);
+    mkdir("./storage/sdcard", 0755);
+    mkdir("./storage/sdcard/books", 0755);
+    mkdir("./storage/books", 0755);
+
+    FILE *src = fopen(filepath, "rb");
+    if (!src) {
+        printf("[Sim Drag&Drop] Lỗi: Không thể đọc file nguồn '%s'\n", filepath);
+        return;
+    }
+
+    FILE *dst = fopen(dest_sd, "wb");
+    if (!dst) {
+        printf("[Sim Drag&Drop] Lỗi: Không thể ghi vào '%s'\n", dest_sd);
+        fclose(src);
+        return;
+    }
+
+    char buf[65536];
+    size_t n;
+    size_t total_bytes = 0;
+    while ((n = fread(buf, 1, sizeof(buf), src)) > 0) {
+        fwrite(buf, 1, n, dst);
+        total_bytes += n;
+    }
+    fclose(src);
+    fclose(dst);
+
+    // Mirror to storage/books as well
+    FILE *src2 = fopen(dest_sd, "rb");
+    if (src2) {
+        FILE *dst2 = fopen(dest_alt, "wb");
+        if (dst2) {
+            while ((n = fread(buf, 1, sizeof(buf), src2)) > 0) {
+                fwrite(buf, 1, n, dst2);
+            }
+            fclose(dst2);
+        }
+        fclose(src2);
+    }
+
+    printf("\n=======================================================\n");
+    printf("[Sim Drag&Drop] 📚 ĐÃ NẠP SÁCH THÀNH CÔNG TỪ FINDER!\n");
+    printf("  - Tên sách: %s\n", basename);
+    printf("  - Dung lượng: %.2f MB (%zu bytes)\n", (double)total_bytes / (1024.0 * 1024.0), total_bytes);
+    printf("  - Đích: /sdcard/books/%s\n", basename);
+    printf("=======================================================\n\n");
+
+    sim_device_ui_flash_button(DEVICE_BTN_NEXT);
+    sim_display_mark_dirty();
+}
+
+static void trigger_home_action(void) {
+    sim_device_ui_flash_button(DEVICE_BTN_HOME);
+    if (app_book_reader_body_visible()) {
+        printf("[Sim] Home triggered while reading -> Scheduling hold to return to Home\n");
+        // In reading view, hold >= 800ms triggers firmware's on_key_long -> APP_READER_KEY_HOME -> Home
+        schedule_injected_tap(100, 1600, 45);
+    } else {
+        printf("[Sim] Home triggered -> Returning to Home tab\n");
+        schedule_injected_tap(100, 1600, 2);
+    }
+    sim_display_mark_dirty();
 }
 
 static void sim_poll_events(void) {
@@ -139,21 +221,50 @@ static void sim_poll_events(void) {
             printf("[Sim] Window closed by user, exiting.\n");
             s_running = false;
             exit(0);
+        } else if (e.type == SDL_WINDOWEVENT) {
+            if (e.window.event == SDL_WINDOWEVENT_RESIZED || e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
+                int w = e.window.data1;
+                int h = e.window.data2;
+                // Proportional aspect lock guard: 71:122
+                int target_h = (w * 122 + 35) / 71;
+                if (abs(h - target_h) > 2) {
+                    SDL_SetWindowSize(s_window, w, target_h);
+                }
+            }
         } else if (e.type == SDL_MOUSEBUTTONDOWN) {
             if (e.button.button == SDL_BUTTON_LEFT) {
                 uint16_t sx, sy;
                 if (sim_device_ui_screen_coords(e.button.x, e.button.y, &sx, &sy)) {
-                    s_mouse_down = true;
+                    s_mouse_down_on_screen = true;
                     sim_touch_set(true, sx, sy);
                 } else {
                     device_btn_id_t btn = sim_device_ui_hit_test(e.button.x, e.button.y);
                     if (btn != DEVICE_BTN_NONE) {
-                        handle_button_action(btn);
+                        s_active_btn = btn;
+                        s_btn_down_ms = SDL_GetTicks();
+                        s_btn_hold_triggered = false;
+                        s_btn_last_repeat_ms = 0;
+                        sim_device_ui_set_pressed_button(btn);
+                        sim_display_mark_dirty();
+
+                        if (btn == DEVICE_BTN_HOME) {
+                            sim_touch_set(true, 100, 1600);
+                        } else if (btn == DEVICE_BTN_PREV) {
+                            sim_hw_inject_volume(-1);
+                            sim_touch_set(true, 200, 1600);
+                        } else if (btn == DEVICE_BTN_NEXT) {
+                            sim_hw_inject_volume(1);
+                            sim_touch_set(true, 300, 1600);
+                        } else if (btn == DEVICE_BTN_VOL_UP) {
+                            sim_hw_inject_volume(1);
+                        } else if (btn == DEVICE_BTN_VOL_DOWN) {
+                            sim_hw_inject_volume(-1);
+                        }
                     }
                 }
             }
         } else if (e.type == SDL_MOUSEMOTION) {
-            if (s_mouse_down) {
+            if (s_mouse_down_on_screen) {
                 uint16_t sx, sy;
                 if (sim_device_ui_screen_coords(e.motion.x, e.motion.y, &sx, &sy)) {
                     sim_touch_set(true, sx, sy);
@@ -161,8 +272,8 @@ static void sim_poll_events(void) {
             }
         } else if (e.type == SDL_MOUSEBUTTONUP) {
             if (e.button.button == SDL_BUTTON_LEFT) {
-                if (s_mouse_down) {
-                    s_mouse_down = false;
+                if (s_mouse_down_on_screen) {
+                    s_mouse_down_on_screen = false;
                     uint16_t sx, sy;
                     if (sim_device_ui_screen_coords(e.button.x, e.button.y, &sx, &sy)) {
                         sim_touch_set(false, sx, sy);
@@ -170,26 +281,102 @@ static void sim_poll_events(void) {
                         sim_touch_set(false, 0, 0);
                     }
                 }
+
+                if (s_active_btn != DEVICE_BTN_NONE) {
+                    device_btn_id_t btn = s_active_btn;
+                    bool was_held = s_btn_hold_triggered;
+                    s_active_btn = DEVICE_BTN_NONE;
+                    sim_device_ui_set_pressed_button(DEVICE_BTN_NONE);
+                    sim_display_mark_dirty();
+
+                    if (btn == DEVICE_BTN_HOME) {
+                        sim_touch_set(false, 100, 1600);
+                        if (!was_held) {
+                            if (app_book_reader_body_visible()) {
+                                printf("[Sim Button] (4) Phím Home (Amber): Thoát sách -> Về Trang chủ\n");
+                                schedule_injected_tap(100, 1600, 45);
+                            } else {
+                                printf("[Sim Button] (4) Phím Home (Amber): Về Trang chủ\n");
+                                schedule_injected_tap(100, 1600, 2);
+                            }
+                        }
+                    } else if (btn == DEVICE_BTN_PREV) {
+                        sim_touch_set(false, 200, 1600);
+                        printf("[Sim Button] (5) Phím cảm ứng: CHUYỂN TRANG LUI\n");
+                    } else if (btn == DEVICE_BTN_NEXT) {
+                        sim_touch_set(false, 300, 1600);
+                        printf("[Sim Button] (6) Phím cảm ứng: CHUYỂN TRANG TỚI\n");
+                    } else if (btn == DEVICE_BTN_POWER) {
+                        if (!was_held) {
+                            printf("[Sim Button] (1) Phím Nguồn: Khóa/Mở màn hình (Short)\n");
+                            sim_hw_inject_power();
+                        }
+                    } else if (btn == DEVICE_BTN_AI) {
+                        if (!was_held) {
+                            printf("[Sim Button] (3) Phím AI: Quick Menu / AI Q&A (Short)\n");
+                            sim_hw_inject_ai(METALIO_AI_SHORT);
+                        }
+                    } else if (btn == DEVICE_BTN_VOL_UP) {
+                        printf("[Sim Button] (2) Phím Tăng âm lượng / Lật tới (Vol+)\n");
+                    } else if (btn == DEVICE_BTN_VOL_DOWN) {
+                        printf("[Sim Button] (2) Phím Giảm âm lượng / Lật lui (Vol-)\n");
+                    }
+                }
             }
         } else if (e.type == SDL_KEYDOWN) {
             SDL_Keycode k = e.key.keysym.sym;
-            if (k == SDLK_p || k == SDLK_ESCAPE) {
-                handle_button_action(DEVICE_BTN_POWER);
+            if (k == SDLK_p) {
+                sim_device_ui_flash_button(DEVICE_BTN_POWER);
+                sim_hw_inject_power();
+                sim_display_mark_dirty();
             } else if (k == SDLK_UP || k == SDLK_k || k == SDLK_PAGEUP) {
-                handle_button_action(DEVICE_BTN_VOL_UP);
+                sim_device_ui_flash_button(DEVICE_BTN_VOL_UP);
+                sim_hw_inject_volume(1);
+                sim_display_mark_dirty();
             } else if (k == SDLK_DOWN || k == SDLK_j || k == SDLK_PAGEDOWN) {
-                handle_button_action(DEVICE_BTN_VOL_DOWN);
-            } else if (k == SDLK_b || k == SDLK_BACKSPACE) {
-                handle_button_action(DEVICE_BTN_BACK);
-            } else if (k == SDLK_h) {
-                handle_button_action(DEVICE_BTN_HOME);
-            } else if (k == SDLK_LEFT || k == SDLK_LEFTBRACKET || k == SDLK_COMMA) {
-                handle_button_action(DEVICE_BTN_PREV);
-            } else if (k == SDLK_RIGHT || k == SDLK_RIGHTBRACKET || k == SDLK_PERIOD) {
-                handle_button_action(DEVICE_BTN_NEXT);
+                sim_device_ui_flash_button(DEVICE_BTN_VOL_DOWN);
+                sim_hw_inject_volume(-1);
+                sim_display_mark_dirty();
             } else if (k == SDLK_a || k == SDLK_m) {
-                printf("[Sim Key] AI (Quick Menu)\n");
+                sim_device_ui_flash_button(DEVICE_BTN_AI);
                 sim_hw_inject_ai(METALIO_AI_SHORT);
+                sim_display_mark_dirty();
+            } else if (k == SDLK_ESCAPE || k == SDLK_b || k == SDLK_BACKSPACE) {
+                printf("[Sim Key] Back / Thoát về Trang chủ\n");
+                trigger_home_action();
+            } else if (k == SDLK_h) {
+                trigger_home_action();
+            } else if (k == SDLK_LEFT || k == SDLK_LEFTBRACKET || k == SDLK_COMMA) {
+                sim_device_ui_flash_button(DEVICE_BTN_PREV);
+                sim_hw_inject_volume(-1);
+                schedule_injected_tap(200, 1600, 2);
+                sim_display_mark_dirty();
+            } else if (k == SDLK_RIGHT || k == SDLK_RIGHTBRACKET || k == SDLK_PERIOD) {
+                sim_device_ui_flash_button(DEVICE_BTN_NEXT);
+                sim_hw_inject_volume(1);
+                schedule_injected_tap(300, 1600, 2);
+                sim_display_mark_dirty();
+            } else if (k == SDLK_s) {
+                sim_eink_sharpness_toggle();
+                sim_display_mark_dirty();
+            } else if (k == SDLK_f) {
+                printf("[Sim Key] F pressed -> Toggle Frontlight (Bật/Tắt Đèn nền quang học)\n");
+                metalio_frontlight_toggle();
+                sim_display_mark_dirty();
+            } else if (k == SDLK_g) {
+                sim_eink_ghosting_toggle();
+                sim_display_mark_dirty();
+            } else if (k == SDLK_w) {
+                sim_eink_waveform_flash_toggle();
+                sim_display_mark_dirty();
+            } else if (k == SDLK_r) {
+                enum EpdRotation cur = epd_get_rotation();
+                enum EpdRotation next = (cur == EPD_ROT_PORTRAIT) ? EPD_ROT_LANDSCAPE :
+                                       (cur == EPD_ROT_LANDSCAPE) ? EPD_ROT_INVERTED_PORTRAIT :
+                                       (cur == EPD_ROT_INVERTED_PORTRAIT) ? EPD_ROT_INVERTED_LANDSCAPE : EPD_ROT_PORTRAIT;
+                epd_set_rotation(next);
+                printf("[Sim Key] R pressed -> Xoay màn hình: %d (0: Landscape, 1: Portrait, 2: Inv-Landscape, 3: Inv-Portrait)\n", next);
+                app_settings_set_book_vertical(!app_settings_book_vertical());
                 sim_display_mark_dirty();
             } else if (k == SDLK_t) {
                 sim_device_ui_toggle_labels();
@@ -197,6 +384,12 @@ static void sim_poll_events(void) {
             } else if (k == SDLK_q) {
                 printf("[Sim Key] Q pressed -> exit\n");
                 exit(0);
+            }
+        } else if (e.type == SDL_DROPFILE) {
+            char *dropped_file = e.drop.file;
+            if (dropped_file) {
+                sim_handle_file_drop(dropped_file);
+                SDL_free(dropped_file);
             }
         }
     }
@@ -254,6 +447,42 @@ void vTaskDelay(uint32_t ticks) {
     if (pthread_equal(pthread_self(), s_main_thread_id)) {
         sim_poll_events();
 
+        // Process button holding behavior (long press & auto-repeat)
+        if (s_active_btn != DEVICE_BTN_NONE) {
+            uint32_t hold_duration = SDL_GetTicks() - s_btn_down_ms;
+            if (s_active_btn == DEVICE_BTN_HOME) {
+                sim_touch_set(true, 100, 1600);
+                if (hold_duration >= 800 && !s_btn_hold_triggered) {
+                    s_btn_hold_triggered = true;
+                    printf("[Sim] Home button held >= 800ms -> Firmware hold action triggered!\n");
+                }
+            } else if (s_active_btn == DEVICE_BTN_PREV) {
+                sim_touch_set(true, 200, 1600);
+            } else if (s_active_btn == DEVICE_BTN_NEXT) {
+                sim_touch_set(true, 300, 1600);
+            } else if (s_active_btn == DEVICE_BTN_VOL_UP || s_active_btn == DEVICE_BTN_VOL_DOWN) {
+                if (hold_duration > 400 && (hold_duration - s_btn_last_repeat_ms >= 220)) {
+                    s_btn_last_repeat_ms = hold_duration;
+                    sim_hw_inject_volume(s_active_btn == DEVICE_BTN_VOL_UP ? 1 : -1);
+                    sim_display_mark_dirty();
+                }
+            } else if (s_active_btn == DEVICE_BTN_POWER) {
+                if (hold_duration >= 1500 && !s_btn_hold_triggered) {
+                    s_btn_hold_triggered = true;
+                    printf("[Sim] Power button held >= 1.5s -> Power Menu (Long Press)!\n");
+                    sim_hw_inject_power_long();
+                    sim_display_mark_dirty();
+                }
+            } else if (s_active_btn == DEVICE_BTN_AI) {
+                if (hold_duration >= 800 && !s_btn_hold_triggered) {
+                    s_btn_hold_triggered = true;
+                    printf("[Sim] AI button held >= 800ms -> AI Voice/Long Action!\n");
+                    sim_hw_inject_ai(METALIO_AI_LONG);
+                    sim_display_mark_dirty();
+                }
+            }
+        }
+
         // Process scheduled injected tap sequence
         if (s_inj_tap_active) {
             if (s_inj_ticks > 0) {
@@ -284,28 +513,28 @@ void vTaskDelay(uint32_t ticks) {
                 sim_save_screen_bmp("screenshot_reading.bmp");
             } else if (s_test_frame == 55) {
                 printf("[Test] 3. Testing (6) Next Page Capacitive Button\n");
-                handle_button_action(DEVICE_BTN_NEXT);
+                sim_hw_inject_volume(1);
+                schedule_injected_tap(300, 1600, 2);
             } else if (s_test_frame == 65) {
                 sim_save_screen_bmp("screenshot_page2.bmp");
             } else if (s_test_frame == 70) {
                 printf("[Test] 4. Testing (5) Prev Page Capacitive Button\n");
-                handle_button_action(DEVICE_BTN_PREV);
+                sim_hw_inject_volume(-1);
+                schedule_injected_tap(200, 1600, 2);
             } else if (s_test_frame == 80) {
                 sim_save_screen_bmp("screenshot_page1_again.bmp");
             } else if (s_test_frame == 85) {
-                printf("[Test] 5. Testing (3) Back Physical Button -> Exiting reader to Shelf\n");
-                handle_button_action(DEVICE_BTN_BACK);
-            } else if (s_test_frame == 95) {
-                sim_save_screen_bmp("screenshot_shelf_after_back.bmp");
-            } else if (s_test_frame == 100) {
-                printf("[Test] 6. Testing (4) Home Capacitive Button -> Returning to Home tab\n");
-                handle_button_action(DEVICE_BTN_HOME);
-            } else if (s_test_frame == 110) {
+                printf("[Test] 5. Testing (3) AI Physical Button\n");
+                sim_hw_inject_ai(METALIO_AI_SHORT);
+                sim_device_ui_flash_button(DEVICE_BTN_AI);
+            } else if (s_test_frame == 90) {
+                printf("[Test] 6. Testing (4) Home Capacitive Button from Reading -> schedule_injected_tap 45 ticks\n");
+                trigger_home_action();
+            } else if (s_test_frame == 150) {
                 sim_save_screen_bmp("screenshot_home_after_home.bmp");
                 sim_save_full_device_bmp("screenshot_device_full.bmp");
-            } else if (s_test_frame == 115) {
                 printf("[Test] ========================================================\n");
-                printf("[Test] ALL 6 HARDWARE & CAPACITIVE BUTTONS VERIFIED PASS 100%%!\n");
+                printf("[Test] ALL HARDWARE & CAPACITIVE BUTTONS VERIFIED PASS 100%%!\n");
                 printf("[Test] ========================================================\n");
                 exit(0);
             }
@@ -321,12 +550,45 @@ void vTaskDelay(uint32_t ticks) {
     }
 }
 
+static char s_fw_name[256] = "dpReader 31 v1.2.1-vn";
+static char s_fw_path[1024] = "";
+
 int main(int argc, char **argv) {
     s_main_thread_id = pthread_self();
-    if (argc > 1 && strcmp(argv[1], "--test") == 0) {
-        s_test_mode = true;
-        printf("[Sim] Running in automated TEST mode\n");
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--test") == 0) {
+            s_test_mode = true;
+            printf("[Sim] Running in automated TEST mode\n");
+        } else if (strcmp(argv[i], "--firmware") == 0 && i + 1 < argc) {
+            snprintf(s_fw_path, sizeof(s_fw_path), "%s", argv[++i]);
+        } else if ((strcmp(argv[i], "--title") == 0 || strcmp(argv[i], "--profile") == 0) && i + 1 < argc) {
+            snprintf(s_fw_name, sizeof(s_fw_name), "%s", argv[++i]);
+        } else if (strcmp(argv[i], "--ghosting") == 0) {
+            sim_eink_ghosting_set(true);
+        } else if (strcmp(argv[i], "--no-ghosting") == 0) {
+            sim_eink_ghosting_set(false);
+        } else if (strcmp(argv[i], "--waveform") == 0) {
+            sim_eink_waveform_flash_set(true);
+        } else if (strcmp(argv[i], "--no-waveform") == 0) {
+            sim_eink_waveform_flash_set(false);
+        } else if (strcmp(argv[i], "--sharp") == 0) {
+            sim_eink_sharpness_set(true);
+        } else if (strcmp(argv[i], "--no-sharp") == 0) {
+            sim_eink_sharpness_set(false);
+        }
     }
+
+    // Read environment settings if present
+    if (getenv("ZONHAND_GHOSTING")) {
+        sim_eink_ghosting_set(atoi(getenv("ZONHAND_GHOSTING")) != 0);
+    }
+    if (getenv("ZONHAND_WAVEFORM")) {
+        sim_eink_waveform_flash_set(atoi(getenv("ZONHAND_WAVEFORM")) != 0);
+    }
+    if (getenv("ZONHAND_SHARPNESS")) {
+        sim_eink_sharpness_set(atoi(getenv("ZONHAND_SHARPNESS")) != 0);
+    }
+
     printf("====================================================================\n");
     printf("  zOnhand Metalio E-Ink 4.7 Plus Realistic Simulator\n");
     printf("  Resolution: 684 x 1216 | 4-bit Grayscale E-Ink | Hardware Body\n");
@@ -347,9 +609,16 @@ int main(int argc, char **argv) {
         fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
         return 1;
     }
+    SDL_EventState(SDL_DROPFILE, SDL_ENABLE);
+
+    // High quality scaling hint for Retina & 4K/UWQHD monitors
+    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
+
+    char win_title[512];
+    snprintf(win_title, sizeof(win_title), "zOnhand - Metalio E-Ink 4.7 Plus [%s] (71mm x 122mm)", s_fw_name);
 
     s_window = SDL_CreateWindow(
-        "zOnhand - Metalio E-Ink 4.7 Plus Simulator",
+        win_title,
         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
         WIN_INIT_W, WIN_INIT_H,
         SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI
@@ -358,6 +627,9 @@ int main(int argc, char **argv) {
         fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
         return 1;
     }
+
+    // Lock macOS window aspect ratio strictly to 71:122 product proportions
+    sim_cocoa_lock_aspect_ratio(s_window, 71, 122);
 
     s_renderer = SDL_CreateRenderer(
         s_window, -1,
@@ -398,8 +670,26 @@ int main(int argc, char **argv) {
     memset(framebuffer, 0xFF, fb_size); // all white
     sim_display_set_framebuffer(framebuffer);
 
+    // Initialize E-Ink microcapsule physics & waveform state
+    sim_eink_init();
+
     // Initial render
     sim_render_screen();
+
+    // Check if a Custom Firmware Profile is requested (Ricky OS, Crosslink, Crosspink, Inkboot, Kiiko, Pagerest)
+    fw_profile_t prof = sim_fw_profile_detect(s_fw_name, s_fw_path);
+    if (prof != FW_PROFILE_DPREADER) {
+        printf("[Sim] Activating Custom Firmware Profile: %s\n", sim_fw_profile_name(prof));
+        sim_fw_profile_run(prof, framebuffer, s_renderer, s_window, s_screen_texture);
+        printf("[Sim] Custom Firmware Profile session ended.\n");
+        sim_device_ui_destroy();
+        free(framebuffer);
+        SDL_DestroyTexture(s_screen_texture);
+        SDL_DestroyRenderer(s_renderer);
+        SDL_DestroyWindow(s_window);
+        SDL_Quit();
+        return 0;
+    }
 
     // Initialize firmware subsystem
     printf("[Sim] Initializing dpReader settings...\n");

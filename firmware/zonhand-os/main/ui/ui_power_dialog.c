@@ -168,16 +168,16 @@ static bool control_overlap(EpdRect a,EpdRect b) {
 static void power_control_base(uint8_t *fb,int slot,bool glass) {
     (void)glass;
     EpdRect r=slot?power_button_rect(slot):power_track_rect();
-    int radius=slot?UI_POWER_BUTTON_R:UI_POWER_TRACK_H/2;
+    int radius=slot?10:12;
     ui_fill_round_rect(fb,r,radius,slot?UI_GRAY_WHITE:0xe8);
-    ui_draw_control_frame(fb,r,radius,0x60);
+    ui_draw_control_frame(fb,r,radius,0x40);
     if(!slot){
         ui_text_box(fb,(EpdRect){r.x+80,r.y+45,r.width-160,60},40,"Trượt để tắt máy",EPD_DRAW_ALIGN_CENTER,false);
         return;
     }
     int cx=r.x+r.width/2,cy=r.y+r.height/2;
-    // 重启和取消都用图标库的描边字形，和锁、电源同一套线宽。/ Restart and cancel both use the icon set's stroke marks, matching the lock and power line weight.
-    ui_draw_icon(fb,cx,cy-20,44,slot==1?UI_ICON_ROTATE_CW:UI_ICON_X,UI_GRAY_BLACK);
+    // Pixelarticons 1-bit NN icons for crisp power/dialog controls
+    ui_draw_icon(fb,cx,cy-20,44,slot==1?UI_ICON_PX_RELOAD:UI_ICON_PX_CLOSE,UI_GRAY_BLACK);
     ui_text_box(fb,(EpdRect){cx-66,cy+18,132,38},24,slot==1?"Khởi động lại":"Hủy",EPD_DRAW_ALIGN_CENTER,false);
 }
 void ui_power_dialog_end(void) {
@@ -193,7 +193,7 @@ void ui_power_dialog_draw_controls(uint8_t *fb,const ui_power_dialog_t *dialog,E
         if(!slot){
             int cx=UI_POWER_THUMB_X+dialog->position;
             epd_fill_circle(cx,UI_POWER_THUMB_Y,UI_POWER_THUMB_R,0xc8,fb);
-            ui_draw_icon(fb,cx,UI_POWER_THUMB_Y,52,UI_ICON_POWER,UI_GRAY_BLACK);
+            ui_draw_icon(fb,cx,UI_POWER_THUMB_Y,52,UI_ICON_PX_POWER,UI_GRAY_BLACK);
         }else if(dialog->pressed&&dialog->hit==slot+1){
             // 内环不覆盖文字或图标，抬手从缓存恢复原灰阶，不出现方框。
             // The inner ring avoids labels/icons; release restores original gray pixels without a box.
@@ -219,7 +219,7 @@ void ui_power_dialog_draw(uint8_t *fb,const ui_power_dialog_t *dialog) {
 void ui_power_final_draw(uint8_t *fb, bool restarting) {
     ui_clear_page(fb);
     const int cx = UI_LOCK_WIDTH / 2;
-    ui_draw_icon(fb, cx, 486, 72, restarting ? UI_ICON_ROTATE_CW : UI_ICON_POWER, UI_GRAY_BLACK);
-    ui_text(fb, cx, 548, 48, restarting ? "Đang khởi động lại" : "dpReader đã tắt máy", EPD_DRAW_ALIGN_CENTER, false);
+    ui_draw_icon(fb, cx, 486, 72, restarting ? UI_ICON_PX_RELOAD : UI_ICON_PX_POWER, UI_GRAY_BLACK);
+    ui_text(fb, cx, 548, 48, restarting ? "Đang khởi động lại" : "zOnhand đã tắt máy", EPD_DRAW_ALIGN_CENTER, false);
     if (!restarting) ui_text(fb, cx, 624, 26, "Nhấn giữ nút nguồn để bật máy", EPD_DRAW_ALIGN_CENTER, false);
 }

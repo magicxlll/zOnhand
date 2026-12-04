@@ -8,7 +8,7 @@ extern "C" {
 #endif
 
 typedef enum {
-    FW_PROFILE_DPREADER = 0,
+    FW_PROFILE_ZONHAND = 0,
     FW_PROFILE_RICKY_OS,
     FW_PROFILE_CROSSLINK,
     FW_PROFILE_CROSSPINK_PIXEL,

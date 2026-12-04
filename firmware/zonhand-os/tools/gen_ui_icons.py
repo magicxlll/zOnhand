@@ -27,16 +27,38 @@ import os
 import re
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DIR = ROOT / "tools/icons/lucide"
 ANIMATE_DIR = ROOT / "tools/icons/animateicons"
+PHOSPHOR_DIR = ROOT / "tools/icons/phosphor"
+TABLER_DIR = ROOT / "tools/icons/tabler"
+PIXEL_DIR = ROOT / "tools/icons/pixelarticons"
 
 def icon_source(name: str) -> Path:
-    return (ANIMATE_DIR if name.startswith(("pager-", "animate-")) else SOURCE_DIR) / f"{name}.svg"
+    if name.startswith("ph-"):
+        return PHOSPHOR_DIR / f"{name}.svg"
+    if name.startswith("tb-"):
+        return TABLER_DIR / f"{name}.svg"
+    if name.startswith("px-"):
+        return PIXEL_DIR / f"{name}.svg"
+    if name.startswith(("pager-", "animate-")):
+        return ANIMATE_DIR / f"{name}.svg"
+    return SOURCE_DIR / f"{name}.svg"
+
+def icon_origin(name: str) -> str:
+    if name.startswith("ph-"):
+        return "phosphor"
+    if name.startswith("tb-"):
+        return "tabler"
+    if name.startswith("px-"):
+        return "pixelarticons"
+    if name.startswith(("pager-", "animate-")):
+        return "animateicons"
+    return "lucide"
 view_marker = ROOT / '.kiiko-source-view.json'
-DEFAULT_BOARD = os.environ.get('KIIKO_BOARD') or (json.loads(view_marker.read_text())['board'] if view_marker.exists() else 'pico')
+DEFAULT_BOARD = os.environ.get('KIIKO_BOARD') or (json.loads(view_marker.read_text())['board'] if view_marker.exists() else ('metalio47' if (ROOT / 'boards/metalio47').exists() else 'pico'))
 if DEFAULT_BOARD not in ('pico', 'metalio47'):
     raise ValueError('Unknown KIIKO_BOARD: ' + DEFAULT_BOARD)
 HEADER = ROOT / 'boards' / DEFAULT_BOARD / 'src/main/assets/ui_icons.h'
@@ -97,6 +119,55 @@ COMMON_ICONS = (
     "animate-circle-chevron-left", # AnimateIcons / shared back
     "animate-bookmark-plus", # 阅读题头已收藏 / saved reader-header favorite
     "x",                 # 电源弹窗·取消 / power dialog, cancel
+    # ---- Phosphor Icons (MIT): Bottom Nav, Library, Reading, Achievements (Fill + Duotone) ----
+    "ph-house-duotone",
+    "ph-house-fill",
+    "ph-books-duotone",
+    "ph-books-fill",
+    "ph-compass-duotone",
+    "ph-compass-fill",
+    "ph-folder-open-duotone",
+    "ph-folder-open-fill",
+    "ph-faders-horizontal-duotone",
+    "ph-faders-horizontal-fill",
+    "ph-book-open-text-fill",
+    "ph-sparkle-duotone",
+    "ph-headphones-duotone",
+    "ph-trophy-duotone",
+    "ph-bookmark-simple-duotone",
+    "ph-bookmark-simple-fill",
+    # ---- Tabler Icons (MIT): Detailed Settings & Layout Controls ----
+    "tb-typography",
+    "tb-text-size",
+    "tb-contrast-2",
+    "tb-refresh",
+    "tb-sun-high",
+    "tb-temperature",
+    "tb-layout-align-middle",
+    "tb-book-2",
+    "tb-wifi",
+    "tb-bluetooth",
+    "tb-cloud-download",
+    "tb-lock-access",
+    "tb-hand-click",
+    "tb-clock-edit",
+    "tb-database-export",
+    "tb-cpu",
+    "tb-sparkles",
+    "tb-list-tree",
+    "tb-chart-bar",
+    "tb-adjustments-horizontal",
+    "tb-folder",
+    "tb-file-text",
+    # ---- Pixelarticons (MIT): Popups, Lock Badge & Power / Battery-Saver UI ----
+    "px-power",
+    "px-reload",
+    "px-close",
+    "px-lock",
+    "px-moon",
+    "px-battery-charging",
+    "px-alert",
+    "px-check",
 )
 
 def icons_for_board(board):
@@ -474,9 +545,18 @@ def element_subpaths(tag: str, attrs: dict[str, str]) -> list[tuple[list[tuple[f
     raise ValueError(f"unsupported SVG element <{tag}>")
 
 
-def parse_svg(text: str) -> tuple[float, list[tuple[str, dict[str, str]]]]:
-    """取出 stroke-width 和全部可绘制元素。"""
-    root = _attributes(text[:text.index(">") + 1])
+def parse_svg(text: str) -> tuple[float, float, str, list[tuple[str, dict[str, str]]]]:
+    """取出 viewBox 边长、默认 fill、stroke-width 和全部可绘制元素。"""
+    root_end = text.index(">")
+    while root_end > 0 and text[root_end] != ">":
+        root_end += 1
+    m_root = re.search(r"<svg\b[^>]*>", text, re.S)
+    if not m_root:
+        raise ValueError("missing <svg> root")
+    root = _attributes(m_root.group(0))
+    vb = root.get("viewBox", "0 0 24 24").replace(",", " ").split()
+    viewbox = float(vb[2]) if len(vb) >= 4 else VIEWBOX
+    root_fill = root.get("fill", "none")
     stroke_width = float(root.get("stroke-width", "2"))
     elements = [
         (match.group(1), _attributes(match.group(0)))
@@ -486,43 +566,139 @@ def parse_svg(text: str) -> tuple[float, list[tuple[str, dict[str, str]]]]:
     ]
     if not elements:
         raise ValueError("no drawable elements")
-    return stroke_width, elements
+    return viewbox, stroke_width, root_fill, elements
+
+
+def _rasterize_filled_subpaths(
+    subpaths: list[tuple[list[tuple[float, float]], bool]],
+    scale: float,
+    side: int,
+    fill_rule: str = "nonzero",
+) -> Image.Image:
+    """Scanline winding-rule polygon rasterizer supporting compound contours/holes."""
+    img = Image.new("L", (side, side), 0)
+    px = img.load()
+    edges_by_scan: list[list[tuple[float, int]]] = [[] for _ in range(side)]
+
+    for points, _closed in subpaths:
+        if len(points) < 3:
+            continue
+        poly = [(p[0] * scale, p[1] * scale) for p in points]
+        if poly[0] != poly[-1]:
+            poly.append(poly[0])
+        for i in range(len(poly) - 1):
+            x0, y0 = poly[i]
+            x1, y1 = poly[i + 1]
+            if y0 == y1:
+                continue
+            if y0 < y1:
+                ymin, ymax, direction = y0, y1, 1
+            else:
+                ymin, ymax, direction = y1, y0, -1
+            row_start = max(0, int(math.floor(ymin - 0.5)))
+            row_end = min(side - 1, int(math.ceil(ymax - 0.5)))
+            inv_dy = 1.0 / (y1 - y0)
+            for row in range(row_start, row_end + 1):
+                sy = row + 0.5
+                if ymin <= sy < ymax:
+                    ix = x0 + (sy - y0) * (x1 - x0) * inv_dy
+                    edges_by_scan[row].append((ix, direction))
+
+    for row in range(side):
+        crossings = edges_by_scan[row]
+        if not crossings:
+            continue
+        crossings.sort(key=lambda item: item[0])
+        if fill_rule == "evenodd":
+            for i in range(0, len(crossings) - 1, 2):
+                x_a = crossings[i][0]
+                x_b = crossings[i + 1][0]
+                c0 = max(0, int(math.ceil(x_a - 0.5)))
+                c1 = min(side - 1, int(math.floor(x_b - 0.5)))
+                for col in range(c0, c1 + 1):
+                    px[col, row] = 255
+        else:
+            winding = 0
+            span_start = None
+            for ix, direction in crossings:
+                prev = winding
+                winding += direction
+                if prev == 0 and winding != 0:
+                    span_start = ix
+                elif prev != 0 and winding == 0 and span_start is not None:
+                    c0 = max(0, int(math.ceil(span_start - 0.5)))
+                    c1 = min(side - 1, int(math.floor(ix - 0.5)))
+                    for col in range(c0, c1 + 1):
+                        px[col, row] = 255
+                    span_start = None
+    return img
 
 
 # ---------------------------------------------------------------- 光栅化 / Rasterizing
 
 def render_icon(name: str) -> Image.Image:
-    """把一个 Lucide 图标描边光栅化成 MASK_SIZE 见方的 8 位 alpha 图。"""
+    """光栅化 Lucide/Tabler 描边图标、Phosphor Fill/Duotone 填充图标及 Pixelarticons 1-bit 图标。"""
     text = icon_source(name).read_text(encoding="utf-8")
-    stroke_width, elements = parse_svg(text)
+    viewbox, stroke_width, root_fill, elements = parse_svg(text)
 
-    side = MASK_SIZE * SUPERSAMPLE
-    scale = side / VIEWBOX
-    width = max(1, int(round(stroke_width * scale)))
+    if name.startswith("px-"):
+        # Pixelarticons: exact 24x24 integer binary grid, zero AA, Nearest-Neighbor x3 -> 72x72
+        grid_side = int(round(viewbox)) or 24
+        canvas = Image.new("L", (grid_side, grid_side), 0)
+        for tag, attrs in elements:
+            subpaths = element_subpaths(tag, attrs)
+            if not subpaths:
+                continue
+            rule = attrs.get("fill-rule", "nonzero")
+            layer = _rasterize_filled_subpaths(subpaths, 1.0, grid_side, rule)
+            canvas = ImageChops.lighter(canvas, layer)
+        return canvas.resize((MASK_SIZE, MASK_SIZE), Image.Resampling.NEAREST)
+
+    ss = 4 if viewbox >= 128.0 else SUPERSAMPLE
+    side = MASK_SIZE * ss
+    scale = side / viewbox
     canvas = Image.new("L", (side, side), 0)
     draw = ImageDraw.Draw(canvas)
-    radius = width / 2.0
 
     for tag, attrs in elements:
-        for points, closed in element_subpaths(tag, attrs):
-            if not points:
-                continue
-            device = [(px * scale, py * scale) for px, py in points]
-            if len(device) == 1 or (
-                len(device) == 2
-                and math.dist(device[0], device[1]) < radius
-            ):
-                # 「M12 20h.01」这类退化子路径是圆头点。/ A degenerate subpath is a round dot.
-                cx, cy = device[0]
-                draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=255)
-                continue
-            path = device + [device[0]] if closed else device
-            draw.line(path, fill=255, width=width, joint="curve")
-            if not closed:
-                # 平头改圆头，和 Lucide 的 stroke-linecap="round" 一致。
-                # Round caps, matching Lucide's stroke-linecap="round".
-                for cx, cy in (device[0], device[-1]):
+        elem_fill = attrs.get("fill", root_fill)
+        elem_stroke = attrs.get("stroke", "none" if elem_fill != "none" else "currentColor")
+        if elem_fill == "none" and elem_stroke == "none":
+            continue
+        subpaths = element_subpaths(tag, attrs)
+        if not subpaths:
+            continue
+
+        if elem_fill != "none":
+            opacity = float(attrs.get("opacity", attrs.get("fill-opacity", "1.0")))
+            # Boost subtle 0.2 Phosphor duotone secondary tone to 0.36 (~5/15 nibble) for crisp E-Ink contrast
+            eff_alpha = 0.36 if opacity <= 0.25 else opacity
+            rule = attrs.get("fill-rule", "nonzero")
+            layer = _rasterize_filled_subpaths(subpaths, scale, side, rule)
+            if eff_alpha < 0.999:
+                layer = layer.point(lambda v, a=eff_alpha: int(round(v * a)))
+            canvas = ImageChops.lighter(canvas, layer)
+
+        if elem_stroke != "none":
+            sw = float(attrs.get("stroke-width", stroke_width))
+            width = max(1, int(round(sw * scale)))
+            radius = width / 2.0
+            for points, closed in subpaths:
+                if not points:
+                    continue
+                device = [(px * scale, py * scale) for px, py in points]
+                if len(device) == 1 or (
+                    len(device) == 2
+                    and math.dist(device[0], device[1]) < radius
+                ):
+                    cx, cy = device[0]
                     draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=255)
+                    continue
+                path = device + [device[0]] if closed else device
+                draw.line(path, fill=255, width=width, joint="curve")
+                if not closed:
+                    for cx, cy in (device[0], device[-1]):
+                        draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=255)
 
     return canvas.resize((MASK_SIZE, MASK_SIZE), Image.Resampling.LANCZOS)
 
@@ -560,11 +736,15 @@ def emit_header(masks: dict[str, list[int]]) -> None:
         "typedef enum {",
     ]
     for name in masks:
-        origin = "animateicons" if name.startswith(("pager-", "animate-")) else "lucide"
+        origin = icon_origin(name)
         lines.append(f"    UI_ICON_{name.replace('-', '_').upper()},  // {origin}/{name}")
     lines += [
         "    UI_ICON_COUNT,",
         "} ui_icon_t;",
+        "",
+        "static inline bool ui_icon_is_pixelart(ui_icon_t icon) {",
+        "    return icon >= UI_ICON_PX_POWER && icon < UI_ICON_COUNT;",
+        "}",
         "",
         "static const uint8_t ui_icon_masks[UI_ICON_COUNT][UI_ICON_MASK_BYTES] = {",
     ]
@@ -611,6 +791,8 @@ def main() -> None:
     parser.add_argument('--board', choices=('pico', 'metalio47', 'all'), default=DEFAULT_BOARD)
     args = parser.parse_args()
     for board in (('pico', 'metalio47') if args.board == 'all' else (args.board,)):
+        if args.board == 'all' and not (ROOT / 'boards' / board).exists():
+            continue
         ICONS = icons_for_board(board)
         HEADER = ROOT / 'boards' / board / 'src/main/assets/ui_icons.h'
         PREVIEW = ROOT / f'docs/local/ui-icons-{board}-preview.png'

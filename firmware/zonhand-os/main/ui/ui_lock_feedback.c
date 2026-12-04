@@ -17,12 +17,11 @@ EpdRect ui_lock_feedback_draw(uint8_t *fb) {
     if (!fb || width < BADGE_SIZE || height < BADGE_SIZE) return (EpdRect){0};
     EpdRect area = {(width - BADGE_SIZE) / 2, (height - BADGE_SIZE) / 2, BADGE_SIZE, BADGE_SIZE};
     int cx = area.x + BADGE_RADIUS, cy = area.y + BADGE_RADIUS;
-    // 白盘先盖住旧画面，再画圆环和锁；徽标以外的像素不动。
-    // The white disc covers the old frame before the ring and lock; nothing outside the badge is touched.
-    epd_fill_circle(cx, cy, BADGE_RADIUS, UI_GRAY_WHITE, fb);
-    for (int r = BADGE_RADIUS - 3; r <= BADGE_RADIUS; ++r)
-        epd_draw_circle(cx, cy, r, UI_GRAY_BLACK, fb);
-    ui_draw_icon(fb, cx, cy, BADGE_ICON_PX, UI_ICON_LOCK, UI_GRAY_BLACK);
+    // Crisp squared double-frame lock badge with 1-bit Nearest-Neighbor Pixelarticons lock
+    ui_fill_rect_fast(area, UI_GRAY_WHITE, fb);
+    ui_draw_control_frame(fb, area, 0, UI_GRAY_BLACK);
+    ui_draw_round_rect(fb, ui_inset_rect(area, 5), 0, 0x40);
+    ui_draw_icon(fb, cx, cy, BADGE_ICON_PX, UI_ICON_PX_LOCK, UI_GRAY_BLACK);
     return area;
 }
 

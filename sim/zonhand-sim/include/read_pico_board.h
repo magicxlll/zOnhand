@@ -7,8 +7,8 @@
 extern "C" {
 #endif
 
-#define READ_PICO_PRODUCT_NAME "dpReader"
-#define READ_PICO_DEVICE_NAME "dpReader"
+#define READ_PICO_PRODUCT_NAME "zOnhand"
+#define READ_PICO_DEVICE_NAME "zOnhand"
 
 void read_pico_i2c_census_take(void);
 bool read_pico_epd_release_drive(void);

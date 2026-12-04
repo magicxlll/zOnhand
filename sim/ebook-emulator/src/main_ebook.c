@@ -67,7 +67,9 @@ int main(int argc, char** argv) {
     book_reader_init();
     book_reader_input_init();
 
-    if (ebook && ebook[0] != '\0') {
+    if (getenv("EBOOK_SCREEN") && strcmp(getenv("EBOOK_SCREEN"), "settings") == 0) {
+        book_reader_show_settings();
+    } else if (ebook && ebook[0] != '\0') {
         if (!book_reader_open_ebook_path(ebook)) {
             fprintf(stderr, "open ebook failed: %s\n", book_reader_last_error());
             book_reader_show_home();

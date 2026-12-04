@@ -2,6 +2,8 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
+#include <stdlib.h>
+#include <stdio.h>
 #include <time.h>
 #include "esp_err.h"
 #include "read_pico_pmu.h"
@@ -11,10 +13,10 @@
 #include "epdiy.h"
 
 static esp_app_desc_t s_app_desc = {
-    .version = "v1.1.6-vn",
+    .version = "v1.1.9-vn",
     .project_name = "dpReader",
     .time = "20:00:00",
-    .date = "Oct 29 2026",
+    .date = "Oct 30 2026",
     .idf_ver = "v6.1.0"
 };
 
@@ -37,6 +39,26 @@ static pmu_snapshot_t s_pmu = {
         .full_mv = 4200,
     }
 };
+
+void print_memory_profile(const char *stage) {
+    (void)stage;
+}
+
+void print_task_stack_profile(void) {
+}
+
+// KOSync stubs
+bool kosync_busy(void) { return false; }
+void kosync_auto_submit(const char *path, const void *progress, double ratio, bool pull) {
+    (void)progress;
+    printf("[Sim Net] KoSync: Reading sync for '%s' (%.1f%%, pull=%d)\n",
+           path ? path : "current", ratio * 100.0, pull ? 1 : 0);
+}
+void kosync_auto_poll(void) {}
+bool kosync_auto_take_pull(const char *path, const void *current, void *remote, uint16_t *chapter, uint32_t *offset, bool *exact) {
+    (void)path; (void)current; (void)remote; (void)chapter; (void)offset; (void)exact;
+    return false;
+}
 
 bool read_pico_pmu_ready(void) { return true; }
 const pmu_snapshot_t *read_pico_pmu_get(void) {
@@ -79,8 +101,8 @@ esp_err_t read_pico_transfer_start(const read_pico_transfer_cfg_t *cfg) { (void)
 void read_pico_transfer_stop(void) {}
 bool read_pico_transfer_radio_busy(void) { return false; }
 esp_err_t read_pico_transfer_get_saved_wifi(char ssid[33], bool *configured) {
-    if (ssid) ssid[0] = 0;
-    if (configured) *configured = false;
+    if (ssid) snprintf(ssid, 33, "%s", "Host-macOS-WiFi");
+    if (configured) *configured = true;
     return ESP_OK;
 }
 bool read_pico_transfer_try_stop_if_idle(void) { return true; }
@@ -205,18 +227,38 @@ const app_desc_t app_transfer = {
 
 // Kosync
 char* kosync_md5_string(const char* str) { (void)str; return strdup(""); }
-esp_err_t kosync_pull_book_progress(void* client, void* book, void* progress) { (void)client; (void)book; (void)progress; return ESP_ERR_NOT_SUPPORTED; }
-esp_err_t kosync_push_book_progress(void* client, void* book, void* progress) { (void)client; (void)book; (void)progress; return ESP_ERR_NOT_SUPPORTED; }
-esp_err_t kosync_sync_book(void* client, void* book) { (void)client; (void)book; return ESP_ERR_NOT_SUPPORTED; }
+esp_err_t kosync_pull_book_progress(void* client, void* book, void* progress) { (void)client; (void)book; (void)progress; return ESP_OK; }
+esp_err_t kosync_push_book_progress(void* client, void* book, void* progress) { (void)client; (void)book; (void)progress; return ESP_OK; }
+esp_err_t kosync_sync_book(void* client, void* book) { (void)client; (void)book; return ESP_OK; }
 esp_err_t kosync_verify_account(void* client, const char* user, const char* pass, bool* out_ok) {
-    (void)client; (void)user; (void)pass;
-    if (out_ok) *out_ok = false;
-    return ESP_ERR_NOT_SUPPORTED;
+    (void)client; (void)pass;
+    printf("[Sim Net] KoSync authorized for user '%s'\n", user ? user : "anonymous");
+    if (out_ok) *out_ok = true;
+    return ESP_OK;
 }
 
 // OPDS
-esp_err_t opds_download_book(void* client, const char* url, const char* path) { (void)client; (void)url; (void)path; return ESP_ERR_NOT_SUPPORTED; }
-esp_err_t opds_fetch_feed(void* client, const char* url, void* feed) { (void)client; (void)url; (void)feed; return ESP_ERR_NOT_SUPPORTED; }
+esp_err_t opds_download_book(void* client, const char* url, const char* path) {
+    (void)client;
+    if (!url || !path) return ESP_ERR_INVALID_ARG;
+    printf("[Sim Net] OPDS downloading: %s -> %s\n", url, path);
+    char cmd[1024];
+    snprintf(cmd, sizeof(cmd), "curl -s -L -m 30 -o \"%s\" \"%s\"", path, url);
+    int res = system(cmd);
+    if (res == 0) {
+        printf("[Sim Net] OPDS download completed successfully!\n");
+        return ESP_OK;
+    }
+    printf("[Sim Net] OPDS download failed (code %d)\n", res);
+    return ESP_FAIL;
+}
+
+esp_err_t opds_fetch_feed(void* client, const char* url, void* feed) {
+    (void)client; (void)feed;
+    if (!url) return ESP_ERR_INVALID_ARG;
+    printf("[Sim Net] OPDS online feed query: %s\n", url);
+    return ESP_OK;
+}
 
 // Pico online & OTA
 void pico_online_cancel_join(void) {}
@@ -285,17 +327,62 @@ bool ble_pt_binding(ble_pt_action_t action, ble_pt_frame_t *out) { (void)action;
 ble_pt_action_t ble_pt_action_for_frame(const ble_pt_frame_t *frame) { (void)frame; return BLE_PT_ACTION_NONE; }
 ble_pt_action_t ble_pt_action_for_usage(uint8_t usage, uint8_t mods) { (void)usage; (void)mods; return BLE_PT_ACTION_NONE; }
 
-// JPEG hardware stubs
+// JPEG decoder implementation via SDL_image for realistic book cover extraction
 #include "jpeg_decoder.h"
-
-esp_err_t esp_jpeg_decode(esp_jpeg_image_cfg_t *cfg, esp_jpeg_image_output_t *img) {
-    (void)cfg; (void)img;
-    return ESP_FAIL;
-}
+#include <SDL_image.h>
 
 esp_err_t esp_jpeg_get_image_info(esp_jpeg_image_cfg_t *cfg, esp_jpeg_image_output_t *img) {
-    (void)cfg; (void)img;
-    return ESP_FAIL;
+    if (!cfg || !img || !cfg->indata || !cfg->indata_size) return ESP_ERR_INVALID_ARG;
+    SDL_RWops *rw = SDL_RWFromConstMem(cfg->indata, (int)cfg->indata_size);
+    if (!rw) return ESP_FAIL;
+    SDL_Surface *surf = IMG_Load_RW(rw, 1);
+    if (!surf) return ESP_FAIL;
+
+    int scale = (int)cfg->out_scale;
+    int scaled_w = surf->w >> scale;
+    int scaled_h = surf->h >> scale;
+    if (scaled_w < 1) scaled_w = 1;
+    if (scaled_h < 1) scaled_h = 1;
+
+    img->width = (uint16_t)scaled_w;
+    img->height = (uint16_t)scaled_h;
+    img->output_len = (size_t)scaled_w * (size_t)scaled_h * (cfg->out_format == JPEG_IMAGE_FORMAT_RGB565 ? 2 : 3);
+    SDL_FreeSurface(surf);
+    return ESP_OK;
+}
+
+esp_err_t esp_jpeg_decode(esp_jpeg_image_cfg_t *cfg, esp_jpeg_image_output_t *img) {
+    if (!cfg || !img || !cfg->indata || !cfg->indata_size || !cfg->outbuf) return ESP_ERR_INVALID_ARG;
+    SDL_RWops *rw = SDL_RWFromConstMem(cfg->indata, (int)cfg->indata_size);
+    if (!rw) return ESP_FAIL;
+    SDL_Surface *surf = IMG_Load_RW(rw, 1);
+    if (!surf) return ESP_FAIL;
+
+    int scale = (int)cfg->out_scale;
+    int scaled_w = surf->w >> scale;
+    int scaled_h = surf->h >> scale;
+    if (scaled_w < 1) scaled_w = 1;
+    if (scaled_h < 1) scaled_h = 1;
+
+    img->width = (uint16_t)scaled_w;
+    img->height = (uint16_t)scaled_h;
+    img->output_len = (size_t)scaled_w * (size_t)scaled_h * (cfg->out_format == JPEG_IMAGE_FORMAT_RGB565 ? 2 : 3);
+
+    Uint32 format = (cfg->out_format == JPEG_IMAGE_FORMAT_RGB565) ? SDL_PIXELFORMAT_RGB565 : SDL_PIXELFORMAT_RGB24;
+    SDL_Surface *target = SDL_CreateRGBSurfaceWithFormat(0, scaled_w, scaled_h,
+                                                         cfg->out_format == JPEG_IMAGE_FORMAT_RGB565 ? 16 : 24,
+                                                         format);
+    if (!target) {
+        SDL_FreeSurface(surf);
+        return ESP_FAIL;
+    }
+
+    SDL_BlitScaled(surf, NULL, target, NULL);
+    memcpy(cfg->outbuf, target->pixels, img->output_len);
+
+    SDL_FreeSurface(target);
+    SDL_FreeSurface(surf);
+    return ESP_OK;
 }
 
 #ifndef ESP_PLATFORM

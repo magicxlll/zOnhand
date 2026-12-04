@@ -114,6 +114,7 @@ void ui_draw_icon(
 ) {
     if (framebuffer == NULL || size < 1 || icon < 0 || icon >= UI_ICON_COUNT) return;
     const uint8_t *mask = ui_icon_masks[icon];
+    const bool pixelart = ui_icon_is_pixelart(icon);
     // Q16 定点：一个目标像素跨过多少源像素。掩模 72 像素，显示通常更小，所以是降采样。
     // Q16 fixed point: source pixels spanned by one target pixel. The 72 px mask is
     // normally drawn smaller, so this is a downscale.
@@ -129,6 +130,15 @@ void ui_draw_icon(
             const int32_t sx = (int32_t)x * step + half;
             const int x0 = sx >> 16;
             const int fx = sx & 0xffff;
+            if (pixelart) {
+                /* Pixelarticons: strict Nearest-Neighbor 1-bit sampling, zero anti-aliasing */
+                const int nx = (sx + 0x8000) >> 16;
+                const int ny = (sy + 0x8000) >> 16;
+                if (icon_nibble(mask, nx, ny) >= 8) {
+                    epd_draw_pixel(left + x, top + y, ui_contrast_gray(gray), framebuffer);
+                }
+                continue;
+            }
             // 双线性插值取覆盖率，再按覆盖率把 ink 混到当前像素上。
             // Bilinear coverage, then composite the ink by that coverage.
             const int a00 = icon_nibble(mask, x0, y0);
@@ -402,12 +412,13 @@ void ui_text_fixed_ink_vc(uint8_t *fb, int x, int center_y, int px, const char *
     if (!fb || !text || !*text || px <= 0) return;
     int above = 0, below = 0;
     uint8_t ink = ui_contrast_gray(gray) >> 4;
+    uint8_t bg = (ink >= 8) ? UI_INK_BLACK : UI_INK_WHITE;
     if ((!s_system_ttf || ttf_font_is_builtin()) && ui_font_has_text(text)) {
         ui_font_measure_line_px(px, text, &above, &below);
-        ui_font_draw_text_px(fb, x, center_y + (above-below)/2, px, text, align, ink, UI_INK_WHITE, false);
+        ui_font_draw_text_px(fb, x, center_y + (above-below)/2, px, text, align, ink, bg, false);
     } else {
         ttf_measure_line_px(px, text, &above, &below);
-        ttf_draw_text_px(fb, x, center_y + (above-below)/2, px, text, align, ink, UI_INK_WHITE);
+        ttf_draw_text_px(fb, x, center_y + (above-below)/2, px, text, align, ink, bg);
     }
 }
 

@@ -1,4 +1,4 @@
-# Built-in font charset for dpReader (Metalio E-ink 4 Plus / metalio47).
+# Built-in font charset for zOnhand (Metalio E-ink 4 Plus / metalio47).
 # Lines starting with # are comments.
 # 1) ASCII 0x20-0x7E and Latin/Vietnamese Unicode blocks are injected by tools/gen_builtin_font.py
 # 2) Core Vietnamese characters (explicitly listed for clarity and verification)
@@ -16,7 +16,7 @@
 ƯỪỨỬỮỰưừứửữự
 ỲÝỶỸỴỳýỷỹỵ
 # 3) Technical & UI terms
-dpReader
+zOnhand
 Metalio
 Built-in
 Built in

@@ -792,7 +792,7 @@ static void draw_status(uint8_t* fb) {
     EpdRect area = status_rect();
     ui_clear_rect_fast(fb, area);
     ui_fill_round_rect(fb, area, 24, UI_GRAY_WHITE);
-    ui_draw_round_rect(fb, area, 24, 0x98);
+    ui_draw_round_rect(fb, area, 24, 0x40);
     const char* state = "Mạng đã dừng";
     if (s_start_pending || s_status.state == READ_PICO_TRANSFER_STARTING) state = "Đang chuẩn bị truyền sách…";
     else if (s_status.state == READ_PICO_TRANSFER_READY) state = "Chờ tải lên";
@@ -819,11 +819,11 @@ static void draw_status(uint8_t* fb) {
     snprintf(line, sizeof(line), "%.1f / %.1f MB", s_status.cur_bytes / 1048576.0, s_status.cur_total / 1048576.0);
     ui_text(fb, area.x + area.width - 28, area.y + 108, 19, line, EPD_DRAW_ALIGN_RIGHT, false);
     EpdRect track = {area.x + 28, area.y + 150, area.width - 56, 10};
-    ui_fill_round_rect(fb, track, 5, 0xc8);
+    ui_draw_round_rect(fb, track, 2, 0x40);
     if (s_status.cur_total) {
         uint64_t width = (uint64_t)s_status.cur_bytes * track.width / s_status.cur_total;
         track.width = width > (uint64_t)track.width ? track.width : (int)width;
-        ui_fill_round_rect(fb, track, 5, UI_GRAY_BLACK);
+        ui_fill_rect_fast(track, UI_GRAY_BLACK, fb);
     }
     char capacity[112];
     if (s_media_lost) snprintf(capacity, sizeof(capacity), "Thẻ nhớ đã tháo, bộ nhớ ngừng hoạt động");
@@ -851,7 +851,7 @@ static void render_content(app_ctx_t* ctx, uint8_t* fb) {
         ui_text(fb, 42, 181, 20, "Trạng thái kết nối", EPD_DRAW_ALIGN_LEFT, false);
         EpdRect status = {36, 211, 612, 190};
         ui_fill_round_rect(fb, status, 24, UI_GRAY_WHITE);
-        ui_draw_round_rect(fb, status, 24, 0x90);
+        ui_draw_round_rect(fb, status, 24, 0x40);
         const char *state = s_usb_start_pending ? "Đang chuẩn bị thẻ nhớ" :
             !active ? "Đầu đọc USB chưa bật" :
             s_usb_host_connected ? "Máy tính đã kết nối" : "Đang chờ kết nối máy tính";
@@ -887,7 +887,7 @@ static void render_content(app_ctx_t* ctx, uint8_t* fb) {
     transfer_header(fb, s_mode == READ_PICO_TRANSFER_MODE_AP ? "Điểm phát sóng" : "Truyền qua WiFi", NULL);
     EpdRect connection = {36, 168, 612, 132};
     ui_fill_round_rect(fb, connection, 24, UI_GRAY_WHITE);
-    ui_draw_round_rect(fb, connection, 24, 0x98);
+    ui_draw_round_rect(fb, connection, 24, 0x40);
     char name[64];
     snprintf(name, sizeof(name), "%s", s_mode == READ_PICO_TRANSFER_MODE_AP ? s_status.ssid : s_status.wifi_ssid);
     if (!name[0]) snprintf(name, sizeof(name), "%s", s_mode == READ_PICO_TRANSFER_MODE_AP ? READ_PICO_TRANSFER_SSID : "WiFi đã lưu");
@@ -905,7 +905,7 @@ static void render_content(app_ctx_t* ctx, uint8_t* fb) {
     if (s_status.network_ready && s_qr_ready)
         ui_wifi_qr_draw(fb, (EpdRect){222, 330, 240, 240});
     else {
-        ui_draw_round_rect(fb, (EpdRect){222, 330, 240, 240}, 8, 0xa0);
+        ui_draw_round_rect(fb, (EpdRect){222, 330, 240, 240}, 8, 0x40);
         ui_text_vc(fb, 342, 450, 22, s_start_pending ? "Đang tạo mã QR…" : "Đang chờ địa chỉ mạng…", EPD_DRAW_ALIGN_CENTER, false);
     }
     if (s_mode == READ_PICO_TRANSFER_MODE_AP) {
@@ -915,9 +915,9 @@ static void render_content(app_ctx_t* ctx, uint8_t* fb) {
         for (int i = 0; i < 2; ++i) {
             EpdRect tab = control_rect(i);
             ui_fill_round_rect(fb, tab, 18, (s_qr_url == (i == 1)) ? 0x42 : UI_GRAY_WHITE);
-            ui_draw_round_rect(fb, tab, 18, 0x92);
+            ui_draw_round_rect(fb, tab, 18, 0x40);
             ui_text_box(fb,(EpdRect){tab.x+12,tab.y+8,tab.width-24,tab.height-16},21,
-                       i ? "Web truyền sách" : "WiFi dpReader31",EPD_DRAW_ALIGN_CENTER,s_qr_url==(i==1));
+                       i ? "Web truyền sách" : "WiFi zOnhand",EPD_DRAW_ALIGN_CENTER,s_qr_url==(i==1));
         }
     } else {
         ui_text_vc(fb, 342, 602, url_px,

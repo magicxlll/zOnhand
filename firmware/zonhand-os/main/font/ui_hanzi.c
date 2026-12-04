@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
- * Bộ chữ Hán nén ui_hanzi đã được lược bỏ trong dpReader vì toàn bộ ký tự Tiếng Việt
+ * Bộ chữ Hán nén ui_hanzi đã được lược bỏ trong zOnhand vì toàn bộ ký tự Tiếng Việt
  * đã được nhúng trực tiếp vào vector font builtin.ttf.
  */
 #include "ui_hanzi.h"

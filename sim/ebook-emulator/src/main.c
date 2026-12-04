@@ -25,7 +25,9 @@
 #include <stdbool.h>
 
 #include "lvgl/lvgl.h"
+#if __has_include("lvgl/demos/lv_demos.h")
 #include "lvgl/demos/lv_demos.h"
+#endif
 
 #include "src/lib/driver_backends.h"
 #include "src/lib/simulator_util.h"

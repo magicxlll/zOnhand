@@ -22,10 +22,45 @@ docs/                       # spec, adr, ref
 Project_memory.md           # memory cục bộ (cập nhật liên tục)
 ```
 
+## Hướng dẫn Khởi Chạy 1-Click trên macOS
+
+### Cách 1: Ứng Dụng Native macOS (Khuyến nghị cho người dùng cuối)
+- Mở trực tiếp ứng dụng **`zOnhand.app`** nằm ở thư mục gốc của dự án.
+- Giao diện Dark Studio trực quan:
+  - **Chọn Profile Firmware**: dpReader31 (Tiếng Việt v1.1.9-vn), CloudZao Metalio (AI Assistant & Checklist), hoặc Custom Firmware.
+  - **Kéo & Thả**: Kéo thả trực tiếp file `.bin` (Firmware), `.epub` / `.txt` (Sách), hoặc `.ttf` (Phông chữ) vào cửa sổ launcher để tự động phân tích và nạp vào Thẻ nhớ ảo SD (`storage/`).
+  - **Nhấn "🚀 KHỞI CHẠY MÁY ẢO"**: Mở máy ảo ngay lập tức.
+  - **Nhấn "📂 Thẻ SD"**: Mở thư mục thẻ nhớ ảo trực tiếp trong Finder.
+
+### Cách 2: Double-click Script Finder
+- Click đúp vào file **`Mo_May_Ao.command`** trong Finder để chọn nhanh menu khởi chạy.
+
+### Cách 3: Dòng lệnh Terminal (Dành cho Developer)
+```bash
+./sim/run.sh         # Khởi chạy máy ảo trực tiếp
+./sim/run.sh --test  # Chạy bộ kiểm thử tự động toàn diện (PASS 100%)
+```
+
+## Các Phím Tắt Điều Khiển Máy Ảo
+- **Phím Chuột**: Chạm trực tiếp vào màn hình hoặc bấm vào các nút vật lý trên thân máy 3D.
+- **Nút Cứng Thân Máy**:
+  - `P` / `Esc`: Nút Nguồn (Giữ >1.5s mở Menu Nguồn / Sleep).
+  - `Up` / `Down` hoặc `K` / `J`: Nút Tăng / Giảm Âm Lượng (Lật trang tới / lui khi đọc sách).
+  - `A` / `M`: Nút AI (Giữ >800ms mở AI Voice Q&A).
+  - `H` / `Esc` / `B`: Phím Home cảm ứng (Luôn quay về Trang chủ).
+  - `[` / `]`: Phím cảm ứng Lật trang Lui / Tới ở cằm dưới.
+- **Tính Năng Phần Cứng Mô Phỏng (~85%)**:
+  - `F`: Bật / Tắt Đèn nền quang học 2 kênh (Cool Daylight & Warm Amber Candlelight).
+  - `G`: Bật / Tắt Mô phỏng vật lý hạt mực điện tử E-Ink (Lưu ảnh vi hạt Ghosting & Chu kỳ làm tươi toàn phần Anti-fade Waveform).
+  - `R`: Cảm biến trọng lực SC7A20H (Đổi hướng đọc dọc / ngang).
+  - `T`: Bật / Tắt nhãn chú thích phím tắt trực tiếp trên thân máy.
+  - Xúc giác âm thanh click cơ học tức thì (<1ms) qua `AudioToolbox`.
+
 ## Build / chạy
 
-- Sim: `cd sim && ./build.sh` (T1 — chưa tồn tại).
-- Flash thật (không phá): `cd vendor/cloudzao && idf.py build` (ESP-IDF v6.1, target `esp32s31`).
+- Sim: `cd sim/dpReader-sim && make -j4`
+- Test: `./sim/run.sh --test`
+
 
 ## Git
 

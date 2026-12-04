@@ -1,6 +1,6 @@
-# Design — zOnhand OS v2.4 (Clean Broadsheet · Owner Greeting · Centered Covers · 3D Perspective Recent Shelf)
+# Design — zOnhand OS v2.5 (Hallmark De-Fork · 4-Family E-Ink Icons · 2-Corner `"L"` Brackets · Control Deck)
 
-/* Hallmark · route: custom (bespoke) · structure: Asymmetric Clean Broadsheet + Personal Owner Greeting + Giant Unadorned Hero 62% + Pure Heraldic Crest & Telemetry 38% + True 3D Perspective Trapezoid Shelf · idea: "Strip redundant rules, progress bars, and cover ornaments so typography, photography, personalized owner greeting, and 3D perspective book covers command an airy 16-gray E-Ink front page" */
+/* Hallmark · route: custom (bespoke) · structure: Asymmetric Clean Broadsheet + 2-Corner "L" Action Brackets + 4-Family E-Ink Icon Classification + zOnhand Control Deck (3 Quick Tiles + 2x3 Bento + Live Telemetry) · idea: "Replace capsule pills and generic fork rows with an unmistakable architectural press system: 4 dedicated icon families tuned to E-Ink PPI and monochrome thresholds, corner-L action brackets, and ergonomic Control Deck navigation" */
 /* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 */
 /* Hallmark · nav: bespoke-architectural-ink-rail (5 equal press columns + double top rule + 5px active top bar + 0xE0 fill) · contrast: pass (40-41, 16-gray >= 4.5:1) · honest: pass (46) · tokens: pass (48) · icons: pass (30, 0 emoji) · headers: roman-only (38a) · tags: vertical-stack-only (54) */
 
@@ -16,7 +16,7 @@ Hệ thống thiết kế độc bản (**single source of truth**) cho `zOnhand
    - **Trái (`x=36..438`):**
      - Ảnh bìa **Hero khổng lồ `344×478px`** (`x=63, y=248`) sạch gọn không góc ngoặc (`⌜ ⌝ ⌞ ⌟`), không bóng đổ nặng, không khung kép trang trí (chỉ áp khung sưu tập khi người dùng chủ động trang bị SR/SSR từ Tàng Thư).
      - Tên sách căn **chính giữa trực tiếp dưới bìa Hero** (`x=235, EPD_DRAW_ALIGN_CENTER`), kèm phụ đề tiến độ nhỏ căn giữa (`% · Chương X` hoặc `Chưa mở · 0%`), **loại bỏ** thanh tiến độ đen.
-     - 3 nút hành động ngang hàng (`y=788`): **`[Tóm tắt]`** (`HOME_RECAP` chống spoil), **`[Đọc tiếp]`**, **`[TTS]`**.
+     - 3 nút hành động ngang hàng (`y=788`) **bỏ viền con nhộng**, vẽ bằng **`ui_press_draw_bracket_btn()` (2 góc `"L"` đối chéo trái-trên `┌` & phải-dưới `┘` + icon Phosphor)**: **`Tóm tắt`** (`UI_ICON_PH_SPARKLE_DUOTONE`), **`Đọc tiếp`/`Khám phá`** (`UI_ICON_PH_BOOK_OPEN_TEXT_FILL` / `UI_ICON_PH_COMPASS_FILL`), **`TTS`** (`UI_ICON_PH_HEADPHONES_DUOTONE`).
    - **Phải (`x=460..648`):**
      - **Huy Hiệu Độc Giả chạm được (`x=554, y=288`):** Mở **Thư Phòng Tàng Thư (`HOME_SALON`)**, kèm Danh hiệu + `Bậc · Giọt Mực`; **loại bỏ** thanh XP đen dưới Giọt Mực.
      - Chuỗi Ngày Liên Tiếp + Mục Tiêu Ngày (10 nấc) + Lưới 2×2 (`TỐC ĐỘ`, `ĐỀU ĐẶN`, `SỐ TRANG`, `TỔNG GIỜ`).
@@ -43,10 +43,22 @@ Hệ thống thiết kế độc bản (**single source of truth**) cho `zOnhand
 | `--color-charcoal` | `UI_PRESS_CHARCOAL` (`0x20`) | `2` | `oklch(0.20 0 0)` (`#202020`) | Nhấn CTA chính, tab đang chọn, bìa tối |
 | `--color-ink` | `UI_PRESS_INK` (`0x00`) | `0` | `oklch(0.00 0 0)` (`#000000`) | Chữ chính, masthead, đường kẻ đôi chính, mốc active |
 
+## Quy Chuẩn Kho Icon 4 Nhóm E-Ink (`tools/gen_ui_icons.py`, 87 masks)
+- **Lucide (`lucide/`):** Thanh trạng thái (`ui_nav_status` — Pin/sạc `zap`, Wi-Fi, Bluetooth, Giờ) ở ~297 PPI.
+- **Phosphor (`phosphor/`, `Fill` & `Duotone` 2 tông xám `0.36`):** Thanh điều hướng dưới cùng (`ui_nav.c` — 5 tab: **`Bàn Đọc`**, **`Tủ Sách`**, **`Khám Phá`**, **`Kho Tệp`**, **`Hệ Thống`**, active dùng `Fill` + khung 2 góc `"L"`, inactive dùng `Duotone`), nút Hero, Phòng Nghe TTS (`PH_HEADPHONES_DUOTONE`), Tủ Sách & Đánh dấu (`PH_BOOKS_DUOTONE`, `PH_BOOKMARK_SIMPLE_*`).
+- **Tabler (`tabler/`):** Menu cài đặt chi tiết (`app_device_settings.c`), bảng công cụ đọc sách (`app_book.c`), Quick Menu (`ui_quick_menu.c`), Trợ Lý Đọc AI (`TB_SPARKLES`), Kho Tệp & Khám Phá.
+- **Pixelarticons (`pixelarticons/`, Nearest-Neighbor 1-bit không AA, `ui_icon_is_pixelart()`):** Hộp thoại nguồn (`ui_power_dialog.c`), huy hiệu khóa (`ui_lock_feedback.c`), thông báo tiết kiệm pin / cảnh báo (`PX_POWER`, `PX_RELOAD`, `PX_CLOSE`, `PX_LOCK`, `PX_MOON`, `PX_BATTERY_CHARGING`, `PX_ALERT`, `PX_CHECK`).
+
+## zOnhand Control Deck (`app_device_settings.c` — `Hệ Thống Control`)
+- **Band 1 — Khởi Động Nhanh (`y=168..272`):** 3 ô ngoặc góc `"L"` (`Sách Nói TTS`, `Trợ Lý AI`, `Đèn Nền & Rung`) truy cập trực tiếp không qua menu lồng.
+- **Band 2 — Lưới Bento 2×3 (`y=290..850`):** `01 Giấy & Ánh Sáng`, `02 Pin & Bảo Mật`, `03 Mạng & Đồng Bộ`, `04 Diện Mạo & Kệ`, `05 Phím & Cử Chỉ` (mở thẳng trang gán phím `SETTINGS_CONTROLS`), `06 Bảo Trì & ROM`.
+- **Band 3 — Telemetry & Bảo Trì (`y=868..1064`):** Hộp thông số sống + 2 nút ngoặc góc `"L"` (`Tẩy bóng mờ`, `Cập nhật OS`). Tất cả viền trong màn monochrome giữ ngưỡng `<= 0x60` (`display_monochrome_content()` cắt tại `0x80`).
+
 ## Architectural Radii & Rules
 - `UI_PRESS_RADIUS_SM = 6px` (cover, badges, calendar focus, epigraph block)
-- `UI_PRESS_RADIUS_MD = 8px` (press CTA buttons, icon stamps, search field, source tiles, tool strip)
-- `UI_PRESS_RADIUS_LG = 10px` (folio cards, profile & settings cards)
+- `UI_PRESS_RADIUS_MD = 8px` (press buttons, icon stamps, search field, source tiles, tool strip)
+- `UI_PRESS_RADIUS_LG = 10px` (folio cards, profile & Control Deck bento modules)
+- `ui_press_draw_two_corners`: 2 ngoặc `"L"` chéo (`┌` trái-trên, `┘` phải-dưới) cho CTA & tab đang chọn.
 - `double-rule`: `2px` `0x00` + `3px` gap + `1px` `0x60`
 
 ## Anti-Slop & Integrity Checklist

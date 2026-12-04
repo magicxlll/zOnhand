@@ -317,8 +317,8 @@ esp_err_t app_settings_backup_save(void);
 esp_err_t app_settings_backup_restore(void);
 
 /* ---- Cấu hình đồng bộ KOSync (KOReader Sync) & Thư viện OPDS (Calibre-Web) ---- */
-#define DPREADER_DEFAULT_KOSYNC_URL "https://sync.vreader.cloud"
-#define DPREADER_DEFAULT_OPDS_URL   "https://sach.vreader.cloud:8443/opds"
+#define ZONHAND_DEFAULT_KOSYNC_URL "https://sync.vreader.cloud"
+#define ZONHAND_DEFAULT_OPDS_URL   "https://sach.vreader.cloud:8443/opds"
 
 const char *app_settings_kosync_url(void);
 bool app_settings_set_kosync_url(const char *url);
@@ -348,3 +348,12 @@ void app_settings_set_zen_contrast(int8_t level);
 /// Automatic day/evening/night warm-cool frontlight schedule toggle.
 bool app_settings_auto_frontlight(void);
 void app_settings_set_auto_frontlight(bool on);
+
+/// Dual UI Theme selector: Mực Giấy (borderless broadsheet) vs Phím Nổi (tactile keycap workbench).
+typedef enum {
+    APP_UI_THEME_INK_FOLIO    = 0, /* Mực Giấy — tối giản không viền */
+    APP_UI_THEME_TACTILE_DECK = 1, /* Phím Nổi — khối phím cơ học xúc giác */
+} app_ui_theme_t;
+
+app_ui_theme_t app_settings_ui_theme(void);
+void app_settings_set_ui_theme(app_ui_theme_t theme);

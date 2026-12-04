@@ -156,32 +156,62 @@ static char s_avatar_path[288];
 static unsigned s_scanned_book_count;
 static EpdRect s_pressed;
 static bool s_press_pending;
-static EpdRect week_strip_rect(void) { return (EpdRect){238, 70, 410, 74}; }
-static EpdRect epigraph_card_rect(void) { return (EpdRect){238, 150, 410, 74}; }
-static EpdRect hero_cover_rect(void) { return (EpdRect){63, 248, 344, 478}; }
-static EpdRect continue_card_rect(void) { return (EpdRect){36, 246, 402, 594}; }
-static EpdRect continue_card_hit_rect(void) { return (EpdRect){36, 246, 402, 594}; }
-static EpdRect hero_summary_btn_rect(void) { return (EpdRect){36, 788, 132, 48}; }
-static EpdRect continue_read_btn_rect(void) { return (EpdRect){176, 788, 142, 48}; }
-static EpdRect continue_listen_pill_rect(void) { return (EpdRect){326, 788, 108, 48}; }
-static EpdRect telemetry_rank_hit_rect(void) { return (EpdRect){456, 246, 192, 140}; }
-static EpdRect telemetry_goal_hit_rect(void) { return (EpdRect){456, 392, 192, 338}; }
-static EpdRect salon_entry_hit_rect(void) { return (EpdRect){456, 738, 192, 102}; }
-static EpdRect bottom_shelf_rect(void) { return (EpdRect){36, 852, 612, 232}; }
-static EpdRect pick_all_link_rect(void) { return (EpdRect){510, 854, 140, 34}; }
-static EpdRect pick_cover_hit_rect(void) { return (EpdRect){52, 888, 170, 186}; }
+static EpdRect week_strip_rect(void) {
+    return ui_theme_is_tactile() ? (EpdRect){36, 636, 612, 90} : (EpdRect){238, 70, 410, 74};
+}
+static EpdRect epigraph_card_rect(void) {
+    return ui_theme_is_tactile() ? (EpdRect){224, 382, 406, 48} : (EpdRect){238, 150, 410, 74};
+}
+static EpdRect hero_cover_rect(void) {
+    return ui_theme_is_tactile() ? (EpdRect){54, 218, 152, 212} : (EpdRect){63, 248, 344, 478};
+}
+static EpdRect continue_card_hit_rect(void) {
+    return ui_theme_is_tactile() ? (EpdRect){36, 164, 612, 272} : (EpdRect){36, 246, 402, 594};
+}
+static EpdRect hero_summary_btn_rect(void) {
+    return ui_theme_is_tactile() ? (EpdRect){54, 444, 164, 50} : (EpdRect){36, 788, 132, 48};
+}
+static EpdRect continue_read_btn_rect(void) {
+    return ui_theme_is_tactile() ? (EpdRect){230, 444, 240, 50} : (EpdRect){176, 788, 142, 48};
+}
+static EpdRect continue_listen_pill_rect(void) {
+    return ui_theme_is_tactile() ? (EpdRect){482, 444, 148, 50} : (EpdRect){326, 788, 108, 48};
+}
+static EpdRect telemetry_rank_hit_rect(void) {
+    return ui_theme_is_tactile() ? (EpdRect){444, 78, 204, 58} : (EpdRect){456, 246, 192, 140};
+}
+static EpdRect telemetry_goal_hit_rect(void) {
+    return ui_theme_is_tactile() ? (EpdRect){36, 528, 408, 92} : (EpdRect){456, 392, 192, 338};
+}
+static EpdRect salon_entry_hit_rect(void) {
+    return ui_theme_is_tactile() ? (EpdRect){444, 528, 204, 92} : (EpdRect){456, 738, 192, 102};
+}
+static EpdRect bottom_shelf_rect(void) {
+    return ui_theme_is_tactile() ? (EpdRect){36, 736, 612, 344} : (EpdRect){36, 852, 612, 232};
+}
+static EpdRect pick_all_link_rect(void) {
+    return ui_theme_is_tactile() ? (EpdRect){510, 740, 140, 32} : (EpdRect){510, 854, 140, 34};
+}
+static EpdRect pick_cover_hit_rect(void) {
+    return ui_theme_is_tactile() ? (EpdRect){36, 776, 186, 296} : (EpdRect){52, 888, 170, 186};
+}
 static EpdRect deck_card_rect(int idx) {
     static const int xs[3] = {268, 384, 500};
     if (idx < 0) idx = 0;
     if (idx > 2) idx = 2;
+    if (ui_theme_is_tactile()) {
+        return (EpdRect){236, 776 + idx * 102, 412, 92};
+    }
     return (EpdRect){xs[idx], 888, 132, 184};
 }
 static EpdRect salon_tabs_rect(void) { return (EpdRect){36, 154, 612, 46}; }
 static EpdRect recap_refresh_btn_rect(void) { return (EpdRect){592, 82, 56, 56}; }
 static EpdRect recap_read_cta_rect(void) { return (EpdRect){126, 1002, 432, 62}; }
-static bool continue_card_pressed(void) { return s_press_pending && s_pressed.width == 344; }
+static bool continue_card_pressed(void) {
+    return s_press_pending && (s_pressed.width == 344 || s_pressed.width == 152);
+}
 static EpdRect control_feedback_area(EpdRect control) {
-    return control.width == 344 ? hero_cover_rect() : control;
+    return (control.width == 344 || control.width == 152) ? hero_cover_rect() : control;
 }
 static bool s_reading_days_valid;
 static bool s_home_force_full_once;
@@ -691,7 +721,7 @@ static void draw_home_cover_crop(uint8_t *fb, const home_book_t *item, EpdRect b
         ui_draw_round_rect(fb, box, r, UI_PRESS_BORDER);
     } else if (item && item->path[0]) {
         ui_press_draw_book_cover(fb, box, item->title, item->author,
-                                 ui_muse_hash_str(item->title) + (dark_fallback ? 1u : 0u));
+                                 ui_press_hash_str(item->title) + (dark_fallback ? 1u : 0u));
     } else {
         ui_press_draw_book_cover(fb, box, "zOnhand", "E-Ink Reader", 42u);
     }
@@ -869,7 +899,7 @@ static void draw_stars_row(uint8_t *fb, int cx, int cy, int stars, uint8_t ink, 
                 ui_fill_rect_fast((EpdRect){ sx - span, cy + dy, span * 2 + 1, 1 }, ink, fb);
             }
         } else {
-            ui_muse_draw_ring_clipped(fb, sx, cy, 4, 1, 0, muted);
+            ui_press_draw_ring_clipped(fb, sx, cy, 4, 1, 0, muted);
         }
     }
 }
@@ -1268,13 +1298,13 @@ static void home_owner_name(char *out, size_t cap) {
         size_t n = strlen(out);
         while (n > 0 && (out[n - 1] == ' ' || out[n - 1] == '\t')) out[--n] = '\0';
     }
-    if (!out[0] || !strcmp(out, "dpReader") || !strcmp(out, "Pico") ||
+    if (!out[0] || !strcmp(out, "Pico") ||
         !strcmp(out, "kiikoread") || !strcmp(out, "Metalio S31")) {
         snprintf(out, cap, "bạn");
     }
 }
 
-static void render_root(uint8_t *fb) {
+static void render_root_folio(uint8_t *fb) {
 #ifdef KIIKO_LOCAL_LATENCY
     int64_t probe_home = esp_timer_get_time();
 #define HOME_STAGE(name) do { int64_t probe_now=esp_timer_get_time();ESP_LOGI("latency","HOME stage=%s us=%lld",name,(long long)(probe_now-probe_home));probe_home=probe_now; } while(0)
@@ -1404,16 +1434,16 @@ static void render_root(uint8_t *fb) {
         fit(p_lbl, 13, 360);
         ui_text_fixed_ink_vc(fb, hero_cx, 770, 13, p_lbl, EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
 
-        ui_press_draw_btn(fb, hero_summary_btn_rect(), "Tóm tắt", UI_ICON_TEXT_ALIGN_START, false);
-        ui_press_draw_btn(fb, continue_read_btn_rect(), "Đọc tiếp", UI_ICON_BOOK_OPEN, true);
-        ui_press_draw_btn(fb, continue_listen_pill_rect(), "TTS", UI_ICON_RADIO_TOWER, false);
+        ui_press_draw_action_btn(fb, hero_summary_btn_rect(), "Tóm tắt", UI_ICON_PH_SPARKLE_DUOTONE, false);
+        ui_press_draw_action_btn(fb, continue_read_btn_rect(), "Đọc tiếp", UI_ICON_PH_BOOK_OPEN_TEXT_FILL, true);
+        ui_press_draw_action_btn(fb, continue_listen_pill_rect(), "TTS", UI_ICON_PH_HEADPHONES_DUOTONE, false);
     } else {
         ui_text_fixed_vc(fb, hero_cx, 746, 21, "Chào mừng tới zOnhand", EPD_DRAW_ALIGN_CENTER, false);
         ui_text_fixed_ink_vc(fb, hero_cx, 770, 13, "Chép sách vào /sdcard/books hoặc tải online",
                              EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
-        ui_press_draw_btn(fb, hero_summary_btn_rect(), "Tóm tắt", UI_ICON_TEXT_ALIGN_START, false);
-        ui_press_draw_btn(fb, continue_read_btn_rect(), "Z-Truyện", UI_ICON_BOOK_OPEN, true);
-        ui_press_draw_btn(fb, continue_listen_pill_rect(), "TTS", UI_ICON_RADIO_TOWER, false);
+        ui_press_draw_action_btn(fb, hero_summary_btn_rect(), "Tóm tắt", UI_ICON_PH_SPARKLE_DUOTONE, false);
+        ui_press_draw_action_btn(fb, continue_read_btn_rect(), "Khám phá", UI_ICON_PH_COMPASS_FILL, true);
+        ui_press_draw_action_btn(fb, continue_listen_pill_rect(), "TTS", UI_ICON_PH_HEADPHONES_DUOTONE, false);
     }
 
     /* Right Column: Unboxed Vertical Hairline Divider + Clickable Ex-Libris Crest & Reading Ledger */
@@ -1552,6 +1582,295 @@ static void render_root(uint8_t *fb) {
     HOME_STAGE("nav");
 #undef HOME_STAGE
 }
+
+static void render_root_tactile(uint8_t *fb) {
+    ui_nav_status(fb);
+    ui_fill_rect_fast((EpdRect){0, 62, UI_LOCK_WIDTH, 1034}, UI_TACTILE_CANVAS, fb);
+    ui_fill_rect_fast((EpdRect){0, 62, UI_LOCK_WIDTH, 2}, UI_TACTILE_BORDER, fb);
+
+    zaward_state_t ast;
+    zreading_awards_get_state(&ast);
+
+    /* Band 1: Tactile Command Header + Floating Ex-Libris Keycap Pill */
+    static const char *const wd_full[] = {"Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"};
+    char date_kicker[72];
+    if (s_reading_days_valid) {
+        snprintf(date_kicker, sizeof(date_kicker), "NHẬT KÝ ĐỌC · %s, %d/%d",
+                 wd_full[s_date.tm_wday], s_date.tm_mday, s_date.tm_mon + 1);
+    } else {
+        snprintf(date_kicker, sizeof(date_kicker), "NHẬT KÝ ĐỌC · zOnhand OS");
+    }
+    fit(date_kicker, 13, 392);
+    ui_text_fixed_ink_vc(fb, 36, 84, 13, date_kicker, EPD_DRAW_ALIGN_LEFT, UI_TACTILE_MUTED);
+
+    const char *tod = "buổi sáng";
+    if (s_reading_days_valid) {
+        if (s_date.tm_hour >= 18 || s_date.tm_hour < 5) tod = "buổi tối";
+        else if (s_date.tm_hour >= 14) tod = "buổi chiều";
+        else if (s_date.tm_hour >= 11) tod = "buổi trưa";
+    }
+    char owner[64], greet_line[96];
+    home_owner_name(owner, sizeof(owner));
+    size_t olen = strlen(owner);
+    bool has_punct = olen > 0 && (owner[olen - 1] == '.' || owner[olen - 1] == '!');
+    snprintf(greet_line, sizeof(greet_line), has_punct ? "Chào %s, %s" : "Chào %s, %s.", tod, owner);
+    int gpx = 28;
+    while (gpx > 18 && ui_text_fixed_width_px(gpx, greet_line) > 392) --gpx;
+    fit(greet_line, gpx, 392);
+    ui_text_fixed_vc(fb, 36, 118, gpx, greet_line, EPD_DRAW_ALIGN_LEFT, false);
+    ui_text_fixed_vc(fb, 37, 118, gpx, greet_line, EPD_DRAW_ALIGN_LEFT, false);
+
+    EpdRect pill = telemetry_rank_hit_rect();
+    ui_tactile_draw_shadow_box(fb, pill, UI_TACTILE_RADIUS_MD, UI_TACTILE_PAPER, 2, 2, false);
+    ui_press_draw_home_crest(fb, pill.x + 28, pill.y + pill.height / 2, 18,
+                             ast.equipped_seal, ast.ink_points >= ZAWARD_PULL_COST);
+    char rank_lbl[40];
+    snprintf(rank_lbl, sizeof(rank_lbl), "%s", zreading_awards_rank_title(ast.total_xp));
+    fit(rank_lbl, 14, pill.width - 56);
+    ui_text_fixed_vc(fb, pill.x + 54, pill.y + 19, 14, rank_lbl, EPD_DRAW_ALIGN_LEFT, false);
+    char lv_lbl[40];
+    snprintf(lv_lbl, sizeof(lv_lbl), "B%lu · %lu GM",
+             (unsigned long)zreading_awards_level(ast.total_xp),
+             (unsigned long)ast.ink_points);
+    fit(lv_lbl, 12, pill.width - 56);
+    ui_text_fixed_ink_vc(fb, pill.x + 54, pill.y + 39, 12, lv_lbl, EPD_DRAW_ALIGN_LEFT, UI_TACTILE_MUTED);
+
+    /* Band 2: Tactile Workbench Hero Card */
+    home_book_t *b = NULL, *rec = NULL, *deck[3] = {0};
+    pick_home_books(&b, &rec, deck);
+
+    EpdRect wb = {36, 164, 612, 344};
+    ui_tactile_draw_shadow_box(fb, wb, UI_TACTILE_RADIUS_LG, UI_TACTILE_PAPER, 3, 3, false);
+    ui_tactile_draw_diagonal_stripes(fb, (EpdRect){38, 166, 608, 38}, 8, UI_TACTILE_HATCH);
+    ui_fill_rect_fast((EpdRect){36, 204, 612, 2}, UI_TACTILE_BORDER, fb);
+    ui_tactile_draw_kbd_chip(fb, (EpdRect){52, 173, 124, 24},
+                             (b && b->path[0]) ? "ĐANG ĐỌC" : "KHỞI ĐỘNG", false);
+
+    unsigned pct = (b && b->path[0] && b->has_progress) ? b->progress.pct : 0u;
+    if (pct > 100u) pct = 100u;
+    char ch_badge[36];
+    if (b && b->path[0] && b->has_progress) {
+        snprintf(ch_badge, sizeof(ch_badge), "%u%% · CH.%u", pct, (unsigned)b->progress.chapter + 1u);
+    } else if (b && b->path[0]) {
+        snprintf(ch_badge, sizeof(ch_badge), "0%% · SẴN SÀNG");
+    } else {
+        snprintf(ch_badge, sizeof(ch_badge), "TRỐNG KỆ");
+    }
+    ui_tactile_draw_kbd_chip(fb, (EpdRect){484, 173, 148, 24}, ch_badge, true);
+
+    EpdRect cov_box = hero_cover_rect();
+    if (continue_card_pressed()) cov_box.y -= 3;
+    ui_fill_rect_fast((EpdRect){cov_box.x + 3, cov_box.y + 3, cov_box.width, cov_box.height},
+                      UI_TACTILE_SHADOW, fb);
+    draw_home_cover_crop(fb, b, cov_box, true);
+    ui_draw_round_rect(fb, cov_box, UI_TACTILE_RADIUS_SM, UI_TACTILE_BORDER);
+
+    if (b && b->path[0]) {
+        char htitle[144];
+        snprintf(htitle, sizeof(htitle), "%s", b->title);
+        ui_press_sanitize_cover_title(htitle, sizeof(htitle));
+        draw_wrapped_lines_press(fb, 224, 236, 28, 2, 22, 404, htitle, UI_TACTILE_INK, true);
+
+        char author[96];
+        snprintf(author, sizeof(author), "%s", b->author[0] ? b->author : "Thư viện nội bộ");
+        fit(author, 14, 404);
+        ui_text_fixed_ink_vc(fb, 224, 294, 14, author, EPD_DRAW_ALIGN_LEFT, UI_TACTILE_MUTED);
+
+        char pline[48];
+        if (b->has_progress) {
+            snprintf(pline, sizeof(pline), "Tiến độ chương %u", (unsigned)b->progress.chapter + 1u);
+        } else {
+            snprintf(pline, sizeof(pline), "Sách mới chưa mở");
+        }
+        ui_text_fixed_ink_vc(fb, 224, 326, 13, pline, EPD_DRAW_ALIGN_LEFT, 0x30);
+        snprintf(pline, sizeof(pline), "%u%%", pct);
+        ui_text_fixed_vc(fb, 632, 349, 16, pline, EPD_DRAW_ALIGN_RIGHT, false);
+        ui_tactile_draw_progress_gauge(fb, (EpdRect){224, 342, 336, 14}, pct);
+    } else {
+        ui_text_fixed_vc(fb, 224, 240, 22, "Chào mừng tới zOnhand", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_fixed_ink_vc(fb, 224, 274, 14, "Chép sách vào /sdcard/books hoặc tải online",
+                             EPD_DRAW_ALIGN_LEFT, UI_TACTILE_MUTED);
+        ui_tactile_draw_progress_gauge(fb, (EpdRect){224, 342, 404, 14}, 0u);
+    }
+
+    /* Compact Epigraph Strip inside Workbench */
+    ui_fill_rect_fast((EpdRect){224, 376, 404, 1}, UI_TACTILE_MUTED, fb);
+    EpdRect ebox = epigraph_card_rect();
+    char quote_txt[160] = {0}, quote_auth[80] = {0};
+    bool is_ai = false, is_loading = false;
+    zquote_daily_get(quote_txt, sizeof(quote_txt), quote_auth, sizeof(quote_auth), &is_ai, &is_loading);
+    fit(quote_txt, 13, ebox.width - 12);
+    ui_text_fixed_ink_vc(fb, ebox.x, ebox.y + 16, 13, quote_txt, EPD_DRAW_ALIGN_LEFT, UI_TACTILE_INK);
+    char attr[80];
+    snprintf(attr, sizeof(attr), "— %.30s · Chạm đổi câu", quote_auth[0] ? quote_auth : "Tuyển tập");
+    fit(attr, 11, ebox.width - 12);
+    ui_text_fixed_ink_vc(fb, ebox.x, ebox.y + 36, 11, attr, EPD_DRAW_ALIGN_LEFT, UI_TACTILE_MUTED);
+
+    bool p_sum = s_press_pending && s_pressed.y == 444 && s_pressed.x < 200;
+    bool p_read = s_press_pending && s_pressed.y == 444 && s_pressed.x >= 200 && s_pressed.x < 400;
+    bool p_tts = s_press_pending && s_pressed.y == 444 && s_pressed.x >= 400;
+    ui_tactile_draw_keycap_btn(fb, hero_summary_btn_rect(), "Tóm tắt", UI_ICON_PH_SPARKLE_DUOTONE, false, p_sum);
+    ui_tactile_draw_keycap_btn(fb, continue_read_btn_rect(),
+                               (b && b->path[0]) ? "Đọc tiếp" : "Khám phá",
+                               (b && b->path[0]) ? UI_ICON_PH_BOOK_OPEN_TEXT_FILL : UI_ICON_PH_COMPASS_FILL,
+                               true, p_read);
+    ui_tactile_draw_keycap_btn(fb, continue_listen_pill_rect(), "TTS", UI_ICON_PH_HEADPHONES_DUOTONE, false, p_tts);
+
+    /* Band 3: 3-Column Ruled Mechanical Stat Strip */
+    uint32_t recent30[30] = {0};
+    bool has_recent30 = book_ticket_recent_days(recent30);
+    unsigned streak = compute_streak_days(recent30, has_recent30 && s_reading_days_valid);
+    unsigned active_30 = 0;
+    if (has_recent30 && s_reading_days_valid) {
+        for (int i = 0; i < 30; ++i) if (recent30[i] > 0) ++active_30;
+    }
+    unsigned best_s = ast.best_streak > streak ? ast.best_streak : streak;
+    unsigned goal_m = app_settings_home_goal_minutes();
+    unsigned today_m = today_seconds() / 60u;
+    unsigned goal_pct = goal_m ? (today_m * 100u / goal_m) : 0u;
+    if (goal_pct > 100u) goal_pct = 100u;
+    book_ticket_totals_t totals = {0};
+    (void)book_ticket_get_totals(&totals);
+
+    ui_tactile_draw_shadow_box(fb, (EpdRect){36, 528, 612, 92}, UI_TACTILE_RADIUS_MD,
+                               UI_TACTILE_PAPER, 2, 2, false);
+    ui_fill_rect_fast((EpdRect){240, 538, 2, 72}, UI_TACTILE_BORDER, fb);
+    ui_fill_rect_fast((EpdRect){444, 538, 2, 72}, UI_TACTILE_BORDER, fb);
+
+    char stat_buf[48];
+    ui_text_fixed_ink_vc(fb, 138, 546, 11, "CHUỖI ĐỌC", EPD_DRAW_ALIGN_CENTER, UI_TACTILE_MUTED);
+    snprintf(stat_buf, sizeof(stat_buf), "%02u ngày", streak);
+    ui_text_fixed_vc(fb, 138, 574, 21, stat_buf, EPD_DRAW_ALIGN_CENTER, false);
+    snprintf(stat_buf, sizeof(stat_buf), "Kỷ lục: %02u ngày", best_s);
+    ui_text_fixed_ink_vc(fb, 138, 600, 11, stat_buf, EPD_DRAW_ALIGN_CENTER, UI_TACTILE_MUTED);
+
+    ui_text_fixed_ink_vc(fb, 342, 546, 11, "MỤC TIÊU NGÀY", EPD_DRAW_ALIGN_CENTER, UI_TACTILE_MUTED);
+    snprintf(stat_buf, sizeof(stat_buf), "%u / %u ph", today_m, goal_m);
+    ui_text_fixed_vc(fb, 342, 572, 20, stat_buf, EPD_DRAW_ALIGN_CENTER, false);
+    ui_tactile_draw_progress_gauge(fb, (EpdRect){262, 594, 160, 10}, goal_pct);
+
+    ui_text_fixed_ink_vc(fb, 546, 546, 11, "TỔNG ĐỌC", EPD_DRAW_ALIGN_CENTER, UI_TACTILE_MUTED);
+    if (totals.total_seconds >= 3600u) {
+        unsigned tenths = (unsigned)((totals.total_seconds * 10ULL) / 3600ULL);
+        snprintf(stat_buf, sizeof(stat_buf), "%u.%u giờ", tenths / 10u, tenths % 10u);
+    } else {
+        snprintf(stat_buf, sizeof(stat_buf), "%lu phút", (unsigned long)(totals.total_seconds / 60ULL));
+    }
+    ui_text_fixed_vc(fb, 546, 574, 20, stat_buf, EPD_DRAW_ALIGN_CENTER, false);
+    snprintf(stat_buf, sizeof(stat_buf), "%lu/24 dấu ấn · %u%%",
+             (unsigned long)zreading_awards_total_medals_unlocked(&ast),
+             (unsigned)(active_30 * 100u / 30u));
+    ui_text_fixed_ink_vc(fb, 546, 600, 11, stat_buf, EPD_DRAW_ALIGN_CENTER, UI_TACTILE_MUTED);
+
+    /* Band 4: 7-Day Mechanical Punch Calendar */
+    static const char *const wd_short[] = {"T2", "T3", "T4", "T5", "T6", "T7", "CN"};
+    int today_col = s_reading_days_valid ? ((s_date.tm_wday + 6) % 7) : 0;
+    time_t now_sec = time(NULL);
+    if (now_sec < 1704067200) {
+        const pmu_snapshot_t *pmu = read_pico_pmu_get();
+        if (pmu && pmu->time_synced && pmu->unix_sec >= 1704067200) now_sec = pmu->unix_sec;
+    }
+    for (int col = 0; col < 7; ++col) {
+        EpdRect tile = {38 + col * 88, 638, 80, 84};
+        int cx = tile.x + tile.width / 2;
+        bool is_today = (s_reading_days_valid && col == today_col);
+        char dnum[8] = "--";
+        bool active_day = false;
+        if (s_reading_days_valid && now_sec >= 1704067200) {
+            int delta = col - today_col;
+            time_t dt = now_sec + 7 * 3600 + (time_t)delta * 86400;
+            struct tm dtm;
+            if (gmtime_r(&dt, &dtm)) snprintf(dnum, sizeof(dnum), "%d", dtm.tm_mday);
+            int ridx = 29 + delta;
+            if (delta <= 0 && ridx >= 0 && ridx < 30 && recent30[ridx] > 0) active_day = true;
+        }
+        uint8_t tfill = is_today ? UI_TACTILE_INK : (col > today_col ? UI_TACTILE_BADGE : UI_TACTILE_PAPER);
+        ui_tactile_draw_shadow_box(fb, tile, UI_TACTILE_RADIUS_SM, tfill, 2, 2, false);
+        ui_text_fixed_ink_vc(fb, cx, tile.y + 18, 12, wd_short[col], EPD_DRAW_ALIGN_CENTER,
+                             is_today ? UI_TACTILE_PAPER : UI_TACTILE_MUTED);
+        ui_text_fixed_ink_vc(fb, cx, tile.y + 44, 20, dnum, EPD_DRAW_ALIGN_CENTER,
+                             is_today ? UI_TACTILE_PAPER : (col > today_col ? UI_TACTILE_MUTED : UI_TACTILE_INK));
+        if (active_day) {
+            ui_fill_rect_fast((EpdRect){cx - 10, tile.y + 66, 20, 6},
+                              is_today ? UI_TACTILE_PAPER : UI_TACTILE_INK, fb);
+        } else {
+            ui_fill_rect_fast((EpdRect){cx - 8, tile.y + 68, 16, 2},
+                              is_today ? UI_TACTILE_PAPER : UI_TACTILE_MUTED, fb);
+        }
+    }
+
+    /* Band 5: Section Header + Modular Bento Index */
+    ui_tactile_draw_section_header(fb, 36, 752, 612, "KỆ SÁCH · GỢI Ý", "Tất cả sách ›");
+
+    EpdRect pick_box = pick_cover_hit_rect();
+    ui_tactile_draw_shadow_box(fb, pick_box, UI_TACTILE_RADIUS_MD, UI_TACTILE_PAPER, 2, 2, false);
+    ui_tactile_draw_kbd_chip(fb, (EpdRect){pick_box.x + 12, pick_box.y + 10, 68, 22}, "GỢI Ý", true);
+    EpdRect pick_cov = {pick_box.x + 20, pick_box.y + 40, 146, 194};
+    if (rec && rec->path[0]) {
+        draw_home_cover_crop(fb, rec, pick_cov, false);
+    } else {
+        ui_press_draw_book_cover(fb, pick_cov, "Z-Truyện", "Online", 77u);
+    }
+    ui_draw_round_rect(fb, pick_cov, 4, UI_TACTILE_BORDER);
+    char ptitle[64], pmeta[48];
+    snprintf(ptitle, sizeof(ptitle), "%s", (rec && rec->path[0]) ? rec->title : "Z-Truyện Online");
+    ui_press_sanitize_cover_title(ptitle, sizeof(ptitle));
+    fit(ptitle, 14, pick_box.width - 20);
+    ui_text_fixed_vc(fb, pick_box.x + pick_box.width / 2, pick_box.y + 252, 14, ptitle,
+                     EPD_DRAW_ALIGN_CENTER, false);
+    snprintf(pmeta, sizeof(pmeta), "%s", (rec && rec->path[0] && rec->author[0]) ? rec->author : "Kho đọc trực tuyến");
+    fit(pmeta, 11, pick_box.width - 20);
+    ui_text_fixed_ink_vc(fb, pick_box.x + pick_box.width / 2, pick_box.y + 274, 11, pmeta,
+                         EPD_DRAW_ALIGN_CENTER, UI_TACTILE_MUTED);
+
+    for (int idx = 0; idx < 3; ++idx) {
+        EpdRect row = deck_card_rect(idx);
+        home_book_t *db = deck[idx];
+        ui_tactile_draw_shadow_box(fb, row, UI_TACTILE_RADIUS_MD, UI_TACTILE_PAPER, 2, 2, false);
+
+        EpdRect thumb = {row.x + 12, row.y + 10, 52, 72};
+        draw_home_cover_crop(fb, db, thumb, (idx % 2) != 0);
+        ui_draw_round_rect(fb, thumb, 3, UI_TACTILE_BORDER);
+
+        char ntag[8];
+        snprintf(ntag, sizeof(ntag), "%02d", idx + 1);
+        ui_tactile_draw_kbd_chip(fb, (EpdRect){row.x + 76, row.y + 12, 34, 22}, ntag, true);
+
+        char dtitle[96], dsub[64];
+        if (db && db->path[0]) {
+            snprintf(dtitle, sizeof(dtitle), "%s", db->title);
+            ui_press_sanitize_cover_title(dtitle, sizeof(dtitle));
+            fit(dtitle, 16, row.width - 130);
+            ui_text_fixed_vc(fb, row.x + 118, row.y + 23, 16, dtitle, EPD_DRAW_ALIGN_LEFT, false);
+
+            snprintf(dsub, sizeof(dsub), "%s", db->author[0] ? db->author : "Thư viện");
+            fit(dsub, 12, row.width - 90);
+            ui_text_fixed_ink_vc(fb, row.x + 76, row.y + 49, 12, dsub, EPD_DRAW_ALIGN_LEFT, UI_TACTILE_MUTED);
+
+            unsigned dpct = db->has_progress ? db->progress.pct : 0u;
+            if (dpct > 100u) dpct = 100u;
+            ui_tactile_draw_progress_gauge(fb, (EpdRect){row.x + 76, row.y + 67, 266, 10}, dpct);
+            snprintf(dsub, sizeof(dsub), "%u%%", dpct);
+            ui_text_fixed_ink_vc(fb, row.x + row.width - 14, row.y + 72, 12, dsub,
+                                 EPD_DRAW_ALIGN_RIGHT, UI_TACTILE_INK);
+        } else {
+            ui_text_fixed_vc(fb, row.x + 118, row.y + 23, 16, "Mở thư viện sách", EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_fixed_ink_vc(fb, row.x + 76, row.y + 49, 12, "Chạm để duyệt sách trên máy",
+                                 EPD_DRAW_ALIGN_LEFT, UI_TACTILE_MUTED);
+            ui_tactile_draw_progress_gauge(fb, (EpdRect){row.x + 76, row.y + 67, 316, 10}, 0u);
+        }
+    }
+
+    ui_nav_draw(fb, 0);
+}
+
+static void render_root(uint8_t *fb) {
+    if (ui_theme_is_tactile()) {
+        render_root_tactile(fb);
+    } else {
+        render_root_folio(fb);
+    }
+}
 static void render_goal(uint8_t *fb) {
     header(fb,"Lịch đọc trong tháng");char value[64];
     snprintf(value,sizeof(value),s_reading_days_valid?"Thg %2$d/%1$d":"Chưa đặt ngày giờ",s_date.tm_year+1900,s_date.tm_mon+1);
@@ -1631,7 +1950,16 @@ static void render(app_ctx_t *ctx,uint8_t *fb) {
     if(s_view==HOME_GOAL){s_widget_trail.valid=s_time_trail.valid=false;}
     s_widget_phase=s_time_phase=clock_phase_now(&s_date);
     if(s_view==HOME_ROOT)render_root(fb);else if(s_view==HOME_SALON)render_salon(fb);else if(s_view==HOME_RECAP)render_recap(fb);else if(s_view==HOME_GOAL)render_goal(fb);else if(s_view==HOME_TIME)render_time(fb);else render_components(fb);
-    if(s_press_pending && !continue_card_pressed())ui_draw_selected_round_rect(fb,s_pressed,s_pressed.width==60?30:s_pressed.width==64?32:s_pressed.width==86?43:s_pressed.height==76?38:10);
+    if(s_press_pending && !continue_card_pressed()) {
+        if (s_view == HOME_ROOT && !ui_theme_is_tactile() && s_pressed.y == 788) {
+            ui_fill_rect_fast((EpdRect){s_pressed.x + 8, s_pressed.y + s_pressed.height - 4, s_pressed.width - 16, 3},
+                              UI_PRESS_INK, fb);
+        } else if (s_view == HOME_ROOT && ui_theme_is_tactile() && s_pressed.y == 444) {
+            /* Pressed state already rendered directly by render_root_tactile keycap_btn */
+        } else {
+            ui_draw_selected_round_rect(fb,s_pressed,s_pressed.width==60?30:s_pressed.width==64?32:s_pressed.width==86?43:s_pressed.height==76?38:10);
+        }
+    }
     if(s_view!=HOME_ROOT && s_view!=HOME_SALON && s_view!=HOME_RECAP)ui_nav_draw(fb,0);
 }
 static enum EpdDrawError present_clock_area(app_ctx_t *ctx,EpdRect area) {
@@ -1811,7 +2139,9 @@ static app_redraw_t on_tick(app_ctx_t *ctx) {
         if(b && b->path[0] && !b->cover) {
             int slot = (b == &s_current) ? 0 : (int)(b - s_recent) + 1;
             if(slot >= 0 && slot < 7 && load_cover(b, slot)) {
-                s_area = (idx == 0) ? (EpdRect){46, 236, 376, 504} : bottom_shelf_rect();
+                s_area = (idx == 0)
+                             ? (ui_theme_is_tactile() ? (EpdRect){46, 210, 168, 228} : (EpdRect){46, 236, 376, 504})
+                             : bottom_shelf_rect();
                 return APP_REDRAW_AREA;
             }
             if(s_cover_waiting) --s_cover_next;
@@ -1883,7 +2213,7 @@ static EpdRect control(int x,int y) {
         if(hit(continue_listen_pill_rect(),x,y))return continue_listen_pill_rect();
         if(hit(continue_read_btn_rect(),x,y))return continue_read_btn_rect();
         if(featured()->path[0] && hit(hero_cover_rect(),x,y))return hero_cover_rect();
-        if(hit(telemetry_rank_hit_rect(),x,y))return (EpdRect){514,250,80,80};
+        if(hit(telemetry_rank_hit_rect(),x,y))return ui_theme_is_tactile() ? telemetry_rank_hit_rect() : (EpdRect){514,250,80,80};
     }else if(hit((EpdRect){36,78,60,60},x,y))return(EpdRect){0}; // 共享圆圈反馈负责题头返回，避免再叠错位框。/ Shared circle feedback owns header backs; do not add a shifted frame.
     if(s_view==HOME_RECAP) {
         if(hit(recap_read_cta_rect(),x,y))return recap_read_cta_rect();

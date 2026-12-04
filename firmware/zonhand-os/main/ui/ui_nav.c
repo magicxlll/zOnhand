@@ -163,7 +163,7 @@ static void fit_status_title(char *text, int width) {
 }
 
 static const int k_rail_apps[5] = { 0, 1, 5, 2, 3 };
-static const char *const k_rail_labels[5] = { "Trang chủ", "Thư viện", "Z-Truyện", "Tệp", "Cài đặt" };
+static const char *const k_rail_labels[5] = { "Bàn Đọc", "Tủ Sách", "Khám Phá", "Kho Tệp", "Hệ Thống" };
 static int s_power_signature=-1000;
 static int power_signature(void) {
     const pmu_snapshot_t *pmu=read_pico_pmu_get();
@@ -201,25 +201,61 @@ static int nav_slot_center_x(int slot) {
 }
 
 static void icon(uint8_t *fb, int slot, int cx, int cy, bool active) {
-    static const ui_icon_t tabs[5] = {
-        UI_ICON_HOUSE, UI_ICON_LIBRARY_BIG, UI_ICON_BOOK_OPEN,
-        UI_ICON_FOLDER_OPEN, UI_ICON_SLIDERS_HORIZONTAL,
+    static const ui_icon_t tabs_duotone[5] = {
+        UI_ICON_PH_HOUSE_DUOTONE,
+        UI_ICON_PH_BOOKS_DUOTONE,
+        UI_ICON_PH_COMPASS_DUOTONE,
+        UI_ICON_PH_FOLDER_OPEN_DUOTONE,
+        UI_ICON_PH_FADERS_HORIZONTAL_DUOTONE,
+    };
+    static const ui_icon_t tabs_fill[5] = {
+        UI_ICON_PH_HOUSE_FILL,
+        UI_ICON_PH_BOOKS_FILL,
+        UI_ICON_PH_COMPASS_FILL,
+        UI_ICON_PH_FOLDER_OPEN_FILL,
+        UI_ICON_PH_FADERS_HORIZONTAL_FILL,
     };
     if (slot < 0 || slot >= 5) return;
-    ui_click_feedback_register(fb, (EpdRect){cx - 28, cy - 26, 56, 56}, UI_CLICK_NAV, tabs[slot]);
-    ui_draw_icon(fb, cx, cy, 34, tabs[slot], active ? UI_PRESS_INK : UI_PRESS_MUTED);
+    ui_icon_t chosen = active ? tabs_fill[slot] : tabs_duotone[slot];
+    ui_click_feedback_register(fb, (EpdRect){cx - 28, cy - 26, 56, 56}, UI_CLICK_NAV, chosen);
+    uint8_t icon_gray = (active && ui_theme_is_tactile()) ? UI_TACTILE_PAPER : (active ? UI_PRESS_INK : UI_PRESS_CHARCOAL);
+    ui_draw_icon(fb, cx, cy, 34, chosen, icon_gray);
 }
 
 void ui_nav_draw(uint8_t *fb, int active) {
-    /* Bespoke Architectural Ink Rail: Clean paper field + double top rule + 5 equal columns */
-    ui_fill_rect_fast((EpdRect){0, UI_NAV_REFRESH_END, UI_LOCK_WIDTH, UI_LOCK_HEIGHT - UI_NAV_REFRESH_END}, UI_PRESS_PAPER, fb);
-    if (app_settings_main_refresh_mode() != APP_MAIN_REFRESH_NORMAL) {
+    const bool tactile = ui_theme_is_tactile();
+    uint8_t bg = tactile ? UI_TACTILE_CANVAS : UI_PRESS_PAPER;
+    ui_fill_rect_fast((EpdRect){0, UI_NAV_REFRESH_END, UI_LOCK_WIDTH, UI_LOCK_HEIGHT - UI_NAV_REFRESH_END}, bg, fb);
+    if (!tactile && app_settings_main_refresh_mode() != APP_MAIN_REFRESH_NORMAL) {
         ui_fill_rect_fast((EpdRect){0, UI_NAV_MARKER_TOP, UI_LOCK_WIDTH, UI_NAV_MARKER_BOTTOM - UI_NAV_MARKER_TOP}, UI_GRAY_WHITE, fb);
     }
 
+    int active_slot = nav_slot_for_app(active);
+    if (tactile) {
+        /* Phím Nổi Dock: 2px deck rule + 5 tactile mechanical keycap tiles */
+        ui_fill_rect_fast((EpdRect){0, 1096, UI_LOCK_WIDTH, 2}, UI_TACTILE_BORDER, fb);
+        for (int slot = 0; slot < 5; ++slot) {
+            int center = nav_slot_center_x(slot);
+            bool is_active = (slot == active_slot);
+            EpdRect tile = {center - 58, 1106, 116, 98};
+            ui_tactile_draw_shadow_box(fb, tile, UI_TACTILE_RADIUS_MD,
+                                       is_active ? UI_TACTILE_INK : UI_TACTILE_PAPER,
+                                       is_active ? 1 : 2, is_active ? 1 : 2, false);
+            icon(fb, slot, center, 1138, is_active);
+            uint8_t lbl_gray = is_active ? UI_TACTILE_PAPER : UI_TACTILE_MUTED;
+            ui_text_fixed_ink_vc(fb, center, 1178, 16, k_rail_labels[slot],
+                                 EPD_DRAW_ALIGN_CENTER, lbl_gray);
+            if (is_active) {
+                ui_text_fixed_ink_vc(fb, center + 1, 1178, 16, k_rail_labels[slot],
+                                     EPD_DRAW_ALIGN_CENTER, lbl_gray);
+            }
+        }
+        return;
+    }
+
+    /* Mực Giấy Rail: Clean paper field + double top rule + borderless Phosphor Fill/Duotone virtual hitboxes */
     ui_press_draw_double_rule(fb, 24, 1096, 636);
 
-    int active_slot = nav_slot_for_app(active);
     for (int d = 0; d < 4; ++d) {
         ui_fill_rect_fast((EpdRect){144 + d * 132, 1122, 1, 66}, UI_PRESS_TRACK, fb);
     }
@@ -228,13 +264,15 @@ void ui_nav_draw(uint8_t *fb, int active) {
         int center = nav_slot_center_x(slot);
         bool is_active = (slot == active_slot);
         if (is_active) {
-            ui_fill_round_rect(fb, (EpdRect){center - 56, 1107, 112, 96}, UI_PRESS_RADIUS_MD, UI_PRESS_SURFACE);
-            ui_fill_round_rect(fb, (EpdRect){center - 56, 1107, 112, 96}, UI_PRESS_RADIUS_MD, 0xE0);
-            ui_fill_rect_fast((EpdRect){center - 42, 1095, 84, 5}, UI_PRESS_INK, fb);
+            ui_fill_rect_fast((EpdRect){center - 42, 1095, 84, 4}, UI_PRESS_INK, fb);
         }
         icon(fb, slot, center, 1140, is_active);
         ui_text_fixed_ink_vc(fb, center, 1180, 16, k_rail_labels[slot],
                              EPD_DRAW_ALIGN_CENTER, is_active ? UI_PRESS_INK : UI_PRESS_MUTED);
+        if (is_active) {
+            ui_text_fixed_ink_vc(fb, center + 1, 1180, 16, k_rail_labels[slot],
+                                 EPD_DRAW_ALIGN_CENTER, UI_PRESS_INK);
+        }
     }
 }
 

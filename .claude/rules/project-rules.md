@@ -9,6 +9,12 @@
 3. **Cùng commit = cùng hành vi:** bất kỳ build sim nào phải giữ `idf.py build` (bản flash thật) pass. Đừng phá pipeline gốc vì sim.
 4. **User chưa có máy thật** — baseline hành vi = docs + code CloudZao + bằng chứng RickyOS (đã chạy tốt máy thật). Đừng "trả lời" bằng việc đoán máy thật hành xử thế nào.
 5. **Không commit token/secret.** Token gh nằm trong `.git/.git-credentials-local` (ngoài working tree, đã chmod 600). `gh` CLI không authenticate được (token thiếu scope `read:org`) — dùng `git` HTTPS trực tiếp.
+6. **Luật Kho Icon E-Ink 4 Nhóm (Bắt buộc cho mọi UI/UX firmware):**
+   - **Lucide Icons** (`tools/icons/lucide/`): Thanh trạng thái (Status bar: Pin/sạc, Wi-Fi, Bluetooth, Giờ).
+   - **Phosphor Icons** (`tools/icons/phosphor/`, bản `Fill` & `Duotone`): Thanh điều hướng dưới cùng (Bottom Nav), Thư viện, Đang đọc, Thành tích.
+   - **Tabler Icons** (`tools/icons/tabler/`): Menu cài đặt chi tiết & Bảng dàn trang (Font, Lề trang, Đèn nền, Làm mới, Kết nối).
+   - **Pixelarticons** (`tools/icons/pixelarticons/`, Nearest-Neighbor 1-bit không AA): Thông báo nhỏ (Popup/Dialog/Lock) & Chế độ tiết kiệm pin / Nguồn.
+   Mọi thay đổi icon phải vendor SVG gốc và chạy `python3 firmware/zonhand-os/tools/gen_ui_icons.py --board all` + `ui_icon_generator_host_test.py`.
 
 ## 2. Workflow bắt buộc
 

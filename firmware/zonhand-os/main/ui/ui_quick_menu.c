@@ -16,7 +16,7 @@
 enum { KEY_SIDE=2*UI_QUICK_RADIUS, KEY_BYTES=KEY_SIDE*KEY_SIDE/2, TOP_BYTES=UI_LOCK_WIDTH*UI_QUICK_HEIGHT/2 };
 static uint8_t *s_underlay,*s_key_pixels,*s_frame;
 static int s_rotation;
-static const ui_icon_t icons[]={UI_ICON_WIFI,UI_ICON_BLUETOOTH,UI_ICON_ROTATE_CW,UI_ICON_REFRESH_CW,UI_ICON_LIGHTBULB};
+static const ui_icon_t icons[]={UI_ICON_TB_WIFI,UI_ICON_TB_BLUETOOTH,UI_ICON_ROTATE_CW,UI_ICON_TB_REFRESH,UI_ICON_TB_SUN_HIGH};
 static EpdRect key_rect(unsigned i) { return (EpdRect){UI_QUICK_CENTER_X(i)-UI_QUICK_RADIUS,UI_QUICK_CENTER_Y(i)-UI_QUICK_RADIUS,KEY_SIDE,KEY_SIDE}; }
 EpdRect ui_quick_button_rect(unsigned i) { return key_rect(i); }
 void ui_quick_menu_end(void) { heap_caps_free(s_underlay);heap_caps_free(s_key_pixels);s_underlay=s_key_pixels=s_frame=NULL; }
@@ -29,7 +29,7 @@ static EpdRect glass_rect(void) { return (EpdRect){18,88,648,168}; }
 enum { KEY_SIDE=2*UI_QUICK_RADIUS, KEY_BYTES=KEY_SIDE*KEY_SIDE/2, TOP_BYTES=UI_LOCK_WIDTH*UI_QUICK_HEIGHT/2 };
 static uint8_t *s_underlay, *s_key_pixels, *s_key_frame;
 static int s_key_rotation;
-static const ui_icon_t s_icons[]={UI_ICON_WIFI,UI_ICON_BLUETOOTH,UI_ICON_REFRESH_CW,UI_ICON_LOCK};
+static const ui_icon_t s_icons[]={UI_ICON_TB_WIFI,UI_ICON_TB_BLUETOOTH,UI_ICON_TB_REFRESH,UI_ICON_PX_LOCK};
 static EpdRect key_rect(int button) {
     return (EpdRect){center_x(button)-UI_QUICK_RADIUS,UI_QUICK_CIRCLE_Y-UI_QUICK_RADIUS,KEY_SIDE,KEY_SIDE};
 #endif
@@ -167,7 +167,7 @@ static uint8_t *save_underlay(const uint8_t *fb) {
     // The icon well stays white; gray/white changes use existing FOLLOW diff, not binary-only native DU.
     epd_fill_circle(x0+UI_QUICK_SLIDER_WIDTH/2,UI_QUICK_SLIDER_Y1-54,32,UI_GRAY_WHITE,fb);
     ui_draw_icon(fb,x0+UI_QUICK_SLIDER_WIDTH/2,UI_QUICK_SLIDER_Y1-54,44,
-        warmth?UI_ICON_CONTRAST:UI_ICON_SUN,UI_GRAY_BLACK);
+        warmth?UI_ICON_TB_TEMPERATURE:UI_ICON_TB_SUN_HIGH,UI_GRAY_BLACK);
 #else
     return saved;
 #endif
@@ -206,8 +206,8 @@ void ui_quick_menu_draw(uint8_t *fb,bool wifi,bool bluetooth,bool soften_text) {
     if(s_underlay)save_tile(fb,(EpdRect){0,0,UI_LOCK_WIDTH,UI_QUICK_HEIGHT},s_underlay);
     (void)soften_text;
     EpdRect panel={18,88,UI_LOCK_WIDTH-36,280};
-    ui_fill_round_rect(fb,panel,32,UI_GRAY_WHITE);
-    ui_draw_control_frame(fb,panel,32,0x50);
+    ui_fill_round_rect(fb,panel,12,UI_GRAY_WHITE);
+    ui_draw_control_frame(fb,panel,12,0x40);
     for(unsigned i=0;i<UI_QUICK_BUTTON_COUNT;++i){solid_key(fb,i);}
     // Allocate key snapshots after every glass workspace has been released.
 #else
@@ -215,8 +215,8 @@ void ui_quick_menu_draw(uint8_t *fb,bool wifi,bool bluetooth,bool soften_text) {
     EpdRect panel=glass_rect();
     uint8_t *underlay=s_underlay=save_underlay(fb);
     s_key_frame=fb;s_key_rotation=epd_get_rotation();
-    ui_fill_round_rect(fb,panel,32,UI_GRAY_WHITE);
-    ui_draw_control_frame(fb,panel,32,0x50);
+    ui_fill_round_rect(fb,panel,12,UI_GRAY_WHITE);
+    ui_draw_control_frame(fb,panel,12,0x40);
     for(int i=0;i<4;++i){
         int cx=center_x(i);
         draw_solid_key(fb,i);

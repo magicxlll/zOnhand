@@ -297,7 +297,7 @@ esp_err_t pico_ota_inspect(const char *path, pico_ota_info_t *info) {
     char proj[33] = {0}, ver[33] = {0};
     memcpy(ver, hdr + 48, 32);
     memcpy(proj, hdr + 80, 32);
-    if (strcmp(proj, "Kiikoread_Metalio_S31") != 0 && strcmp(proj, "dpReader") != 0 &&
+    if (strcmp(proj, "Kiikoread_Metalio_S31") != 0 &&
         strcmp(proj, "zOnhand") != 0 && strcmp(proj, "zOnhand_Metalio_S31") != 0) {
         snprintf(info->message, sizeof(info->message), "Gói cập nhật không thuộc dòng Metalio 4.7");
         return ESP_ERR_INVALID_RESPONSE;
