@@ -158,6 +158,28 @@ void ui_press_draw_diamond_mark(uint8_t *fb, int cx, int cy, int r, uint8_t gray
 /// Bespoke zOnhand architectural/woodblock book cover (4 clean variants, spine groove, zero dot badges).
 void ui_press_draw_book_cover(uint8_t *fb, EpdRect box, const char *title, const char *meta, uint32_t seed);
 
+/* ---- Magazine Masthead, Collector Seals, Medals & Blind-Bag Primitives (v2.2) ---- */
+
+/// Crisp physical cover drop shadow (down + right offset in soft 16-gray ink).
+void ui_press_draw_cover_shadow(uint8_t *fb, EpdRect box, int offset);
+
+/// Bespoke 12-relic vector Ex-Libris seal/frame emblem (dashed '?' if locked).
+void ui_press_draw_ex_libris_seal(uint8_t *fb, int cx, int cy, int r, uint8_t seal_id, bool locked, bool inverted);
+
+/// Bespoke tiered medal badge with ribbon tails and Đồng/Bạc/Vàng/Bạch Kim engraving.
+void ui_press_draw_medal_badge(uint8_t *fb, int cx, int cy, int r, uint8_t medal_id, uint8_t tier);
+
+/// Magazine broadsheet masthead: issue kicker bar, giant faux-bold headline, ear notes & equipped seal.
+void ui_press_draw_magazine_masthead(uint8_t *fb, const char *kicker_left, const char *kicker_right,
+                                     const char *headline, const char *ear_top, const char *ear_bot,
+                                     uint8_t equipped_seal_id);
+
+/// Equippable Hero Cover collector frame (0=corner ticks, 1=SR brass double frame, 2=SSR museum mat + seal).
+void ui_press_draw_hero_collector_frame(uint8_t *fb, EpdRect cov_box, uint8_t frame_style, uint8_t equipped_seal_id);
+
+/// Artisanal paper Blind Bag ("Túi Mù Nhân Phẩm") in sealed or tearing state.
+void ui_press_draw_blind_bag(uint8_t *fb, EpdRect bag_box, bool tearing);
+
 #ifdef __cplusplus
 }
 #endif

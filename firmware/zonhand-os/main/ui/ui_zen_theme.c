@@ -1074,3 +1074,326 @@ void ui_press_draw_book_cover(uint8_t *fb, EpdRect box, const char *title, const
                              dark_cover ? fg_accent : UI_PRESS_MUTED);
     ui_draw_round_rect(fb, box, UI_PRESS_RADIUS_SM, UI_PRESS_BORDER);
 }
+
+/* =========================================================================
+ * Magazine Masthead, Collector Seals, Medals & Blind-Bag Primitives (v2.2)
+ * ========================================================================= */
+
+void ui_press_draw_cover_shadow(uint8_t *fb, EpdRect box, int offset) {
+    if (!fb || offset <= 0 || box.width <= 0 || box.height <= 0) return;
+    ui_fill_rect_fast((EpdRect){ box.x + box.width, box.y + offset, offset, box.height }, 0xC0u, fb);
+    ui_fill_rect_fast((EpdRect){ box.x + offset, box.y + box.height, box.width, offset }, 0xC0u, fb);
+}
+
+static void press_draw_dashed_circle(uint8_t *fb, int cx, int cy, int r, uint8_t gray) {
+    if (!fb || r < 4) return;
+    int steps = r * 5;
+    if (steps < 24) steps = 24;
+    for (int i = 0; i < steps; ++i) {
+        if ((i / 3) % 2 != 0) continue;
+        float a = (6.2831853f * (float)i) / (float)steps;
+        int px = cx + (int)lroundf(cosf(a) * (float)r);
+        int py = cy + (int)lroundf(sinf(a) * (float)r);
+        muse_put_px(fb, px, py, 0, UI_LOCK_HEIGHT, gray);
+    }
+}
+
+void ui_press_draw_ex_libris_seal(uint8_t *fb, int cx, int cy, int r, uint8_t seal_id, bool locked, bool inverted) {
+    if (!fb || r < 10) return;
+    if (locked) {
+        press_draw_dashed_circle(fb, cx, cy, r, UI_PRESS_MUTED);
+        press_draw_dashed_circle(fb, cx, cy, r - 3, UI_PRESS_RULE_LIGHT);
+        int qpx = r >= 22 ? 20 : 14;
+        ui_text_fixed_ink_vc(fb, cx, cy, qpx, "?", EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
+        return;
+    }
+
+    uint8_t ink = inverted ? UI_PRESS_PAPER : UI_PRESS_INK;
+    uint8_t mid = inverted ? UI_PRESS_RULE_LIGHT : UI_PRESS_BORDER;
+    uint8_t bg  = inverted ? UI_PRESS_INK : UI_PRESS_PAPER;
+
+    ui_muse_fill_circle_clipped(fb, cx, cy, r, 0, bg);
+    ui_muse_draw_ring_clipped(fb, cx, cy, r, 2, 0, ink);
+    ui_muse_draw_ring_clipped(fb, cx, cy, r - 4, 1, 0, mid);
+
+    int s = (r * 58) / 100;
+    if (s < 5) s = 5;
+
+    switch (seal_id % 12u) {
+        case 0: /* Mầm Giấy Non: arched sprout stem + twin leaves */
+            muse_draw_thick_line(fb, cx, cy + s, cx, cy - s / 4, 2, 0, UI_LOCK_HEIGHT, ink);
+            muse_draw_thick_line(fb, cx, cy, cx - (s * 4) / 5, cy - (s * 2) / 3, 3, 0, UI_LOCK_HEIGHT, ink);
+            muse_draw_thick_line(fb, cx, cy - s / 4, cx + (s * 4) / 5, cy - (s * 3) / 4, 3, 0, UI_LOCK_HEIGHT, ink);
+            break;
+        case 1: /* Chiếc Bút Mực: angled fountain nib diamond + ink slit */
+            muse_draw_thick_line(fb, cx, cy - s, cx - s / 2, cy + s / 3, 2, 0, UI_LOCK_HEIGHT, ink);
+            muse_draw_thick_line(fb, cx, cy - s, cx + s / 2, cy + s / 3, 2, 0, UI_LOCK_HEIGHT, ink);
+            muse_draw_thick_line(fb, cx - s / 2, cy + s / 3, cx - s / 3, cy + s, 2, 0, UI_LOCK_HEIGHT, ink);
+            muse_draw_thick_line(fb, cx + s / 2, cy + s / 3, cx + s / 3, cy + s, 2, 0, UI_LOCK_HEIGHT, ink);
+            ui_fill_rect_fast((EpdRect){ cx - s / 3, cy + s - 1, (s * 2) / 3 + 1, 2 }, ink, fb);
+            muse_draw_thick_line(fb, cx, cy - s / 2, cx, cy + s / 3, 1, 0, UI_LOCK_HEIGHT, mid);
+            break;
+        case 2: /* Tách Trà Ấm: classic cup + saucer + rising steam lines */
+            ui_fill_rect_fast((EpdRect){ cx - s / 2, cy, s, (s * 3) / 5 }, ink, fb);
+            ui_fill_rect_fast((EpdRect){ cx - (s * 3) / 4, cy + (s * 2) / 3, (s * 3) / 2, 2 }, ink, fb);
+            ui_muse_draw_ring_clipped(fb, cx + s / 2 + 2, cy + s / 4, s / 4, 2, 0, ink);
+            muse_draw_thick_line(fb, cx - s / 4, cy - s / 5, cx - s / 6, cy - (s * 3) / 4, 1, 0, UI_LOCK_HEIGHT, mid);
+            muse_draw_thick_line(fb, cx + s / 5, cy - s / 5, cx + s / 4, cy - (s * 3) / 4, 1, 0, UI_LOCK_HEIGHT, mid);
+            break;
+        case 3: /* Kính Lúp Cổ: crisp lens circle + 45deg brass handle */
+            ui_muse_draw_ring_clipped(fb, cx - s / 5, cy - s / 5, (s * 3) / 5, 2, 0, ink);
+            muse_draw_thick_line(fb, cx + s / 5, cy + s / 5, cx + (s * 4) / 5, cy + (s * 4) / 5, 3, 0, UI_LOCK_HEIGHT, ink);
+            break;
+        case 4: /* Cú Đêm Cổ Điển: perched owl silhouette + wide eyes + beak */
+            ui_muse_fill_circle_clipped(fb, cx, cy + s / 4, (s * 3) / 5, 0, ink);
+            ui_muse_fill_circle_clipped(fb, cx, cy - s / 4, s / 2, 0, ink);
+            ui_muse_fill_circle_clipped(fb, cx - s / 4, cy - s / 4, s / 5, 0, bg);
+            ui_muse_fill_circle_clipped(fb, cx + s / 4, cy - s / 4, s / 5, 0, bg);
+            muse_draw_thick_line(fb, cx - s / 2, cy - (s * 2) / 3, cx - s / 5, cy - s / 3, 2, 0, UI_LOCK_HEIGHT, ink);
+            muse_draw_thick_line(fb, cx + s / 2, cy - (s * 2) / 3, cx + s / 5, cy - s / 3, 2, 0, UI_LOCK_HEIGHT, ink);
+            break;
+        case 5: /* Hạc Giấy Thiền: origami geometric crane wings & crest */
+            muse_draw_thick_line(fb, cx - s, cy + s / 4, cx, cy - (s * 3) / 4, 2, 0, UI_LOCK_HEIGHT, ink);
+            muse_draw_thick_line(fb, cx, cy - (s * 3) / 4, cx + s, cy + s / 4, 2, 0, UI_LOCK_HEIGHT, ink);
+            muse_draw_thick_line(fb, cx - s, cy + s / 4, cx + (s * 2) / 3, cy + s / 3, 2, 0, UI_LOCK_HEIGHT, ink);
+            muse_draw_thick_line(fb, cx - s / 3, cy + s / 3, cx + s / 3, cy + (s * 3) / 4, 2, 0, UI_LOCK_HEIGHT, ink);
+            muse_draw_thick_line(fb, cx + s / 3, cy + (s * 3) / 4, cx + s, cy - s / 2, 2, 0, UI_LOCK_HEIGHT, ink);
+            break;
+        case 6: /* La Bàn Gió Bắc: 8-point compass rose star */
+            muse_draw_thick_line(fb, cx, cy - s, cx, cy + s, 2, 0, UI_LOCK_HEIGHT, ink);
+            muse_draw_thick_line(fb, cx - s, cy, cx + s, cy, 2, 0, UI_LOCK_HEIGHT, ink);
+            muse_draw_thick_line(fb, cx - (s * 2) / 3, cy - (s * 2) / 3, cx + (s * 2) / 3, cy + (s * 2) / 3, 1, 0, UI_LOCK_HEIGHT, mid);
+            muse_draw_thick_line(fb, cx - (s * 2) / 3, cy + (s * 2) / 3, cx + (s * 2) / 3, cy - (s * 2) / 3, 1, 0, UI_LOCK_HEIGHT, mid);
+            ui_muse_fill_circle_clipped(fb, cx, cy, s / 4, 0, ink);
+            break;
+        case 7: /* Hải Đăng Sương: lighthouse tower + sweeping twin light beams */
+            ui_fill_rect_fast((EpdRect){ cx - s / 5, cy - s / 2, (s * 2) / 5 + 1, (s * 5) / 4 }, ink, fb);
+            ui_fill_rect_fast((EpdRect){ cx - s / 3, cy + (s * 3) / 5, (s * 2) / 3 + 1, s / 4 }, ink, fb);
+            muse_draw_thick_line(fb, cx - s / 6, cy - s / 2, cx - s, cy - (s * 4) / 5, 2, 0, UI_LOCK_HEIGHT, ink);
+            muse_draw_thick_line(fb, cx - s / 6, cy - s / 2, cx - s, cy - s / 5, 1, 0, UI_LOCK_HEIGHT, mid);
+            muse_draw_thick_line(fb, cx + s / 6, cy - s / 2, cx + s, cy - (s * 4) / 5, 2, 0, UI_LOCK_HEIGHT, ink);
+            muse_draw_thick_line(fb, cx + s / 6, cy - s / 2, cx + s, cy - s / 5, 1, 0, UI_LOCK_HEIGHT, mid);
+            break;
+        case 8: /* Bướm Đêm Tàng Thư: symmetric twin upper & lower wings */
+            ui_fill_rect_fast((EpdRect){ cx - 1, cy - (s * 3) / 5, 3, (s * 6) / 5 }, ink, fb);
+            ui_muse_fill_circle_clipped(fb, cx - s / 2, cy - s / 4, s / 2, 0, ink);
+            ui_muse_fill_circle_clipped(fb, cx + s / 2, cy - s / 4, s / 2, 0, ink);
+            ui_muse_fill_circle_clipped(fb, cx - s / 3, cy + (s * 2) / 5, s / 3, 0, mid);
+            ui_muse_fill_circle_clipped(fb, cx + s / 3, cy + (s * 2) / 5, s / 3, 0, mid);
+            ui_muse_fill_circle_clipped(fb, cx - s / 2, cy - s / 4, s / 6, 0, bg);
+            ui_muse_fill_circle_clipped(fb, cx + s / 2, cy - s / 4, s / 6, 0, bg);
+            break;
+        case 9: /* Nhật Thực Kim Ấn (SSR): black eclipse disc + corona ring + 16 radial rays */
+            for (int k = 0; k < 16; ++k) {
+                float a = (6.2831853f * (float)k) / 16.0f;
+                int x0 = cx + (int)lroundf(cosf(a) * (float)(s / 2));
+                int y0 = cy + (int)lroundf(sinf(a) * (float)(s / 2));
+                int x1 = cx + (int)lroundf(cosf(a) * (float)s);
+                int y1 = cy + (int)lroundf(sinf(a) * (float)s);
+                muse_draw_thick_line(fb, x0, y0, x1, y1, (k % 2 == 0) ? 2 : 1, 0, UI_LOCK_HEIGHT, ink);
+            }
+            ui_muse_fill_circle_clipped(fb, cx, cy, (s * 3) / 5, 0, bg);
+            ui_muse_fill_circle_clipped(fb, cx, cy, s / 2, 0, ink);
+            ui_muse_fill_circle_clipped(fb, cx - s / 5, cy - s / 6, s / 3, 0, bg);
+            break;
+        case 10: /* Khung Khắc Đồng (SR Frame) */
+            ui_draw_round_rect(fb, (EpdRect){ cx - s, cy - s, s * 2, s * 2 }, 2, ink);
+            ui_draw_round_rect(fb, (EpdRect){ cx - s + 4, cy - s + 4, s * 2 - 8, s * 2 - 8 }, 1, mid);
+            ui_press_draw_diamond_mark(fb, cx, cy, s / 3, ink);
+            break;
+        default: /* Khung Bảo Tàng (SSR Frame) */
+            ui_draw_round_rect(fb, (EpdRect){ cx - s, cy - s, s * 2, s * 2 }, 3, ink);
+            ui_draw_round_rect(fb, (EpdRect){ cx - s + 2, cy - s + 2, s * 2 - 4, s * 2 - 4 }, 2, ink);
+            ui_fill_rect_fast((EpdRect){ cx - s + 6, cy - s + 6, s * 2 - 12, s * 2 - 12 }, inverted ? UI_PRESS_CHARCOAL : UI_PRESS_WASH, fb);
+            ui_muse_fill_circle_clipped(fb, cx, cy, s / 3, 0, ink);
+            break;
+    }
+}
+
+void ui_press_draw_medal_badge(uint8_t *fb, int cx, int cy, int r, uint8_t medal_id, uint8_t tier) {
+    if (!fb || r < 14) return;
+    static const char *const romans[5] = { "0", "I", "II", "III", "IV" };
+    if (tier == 0u) {
+        press_draw_dashed_circle(fb, cx, cy, r, UI_PRESS_MUTED);
+        press_draw_dashed_circle(fb, cx, cy, r - 4, UI_PRESS_RULE_LIGHT);
+        ui_text_fixed_ink_vc(fb, cx, cy, r >= 24 ? 18 : 14, "—", EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
+        (void)medal_id;
+        return;
+    }
+
+    /* Two short ceremonial ribbon tails beneath medallion */
+    int rib_y = cy + r - 3;
+    ui_fill_rect_fast((EpdRect){ cx - 9, rib_y, 7, 13 }, UI_PRESS_BORDER, fb);
+    ui_fill_rect_fast((EpdRect){ cx + 2, rib_y, 7, 13 }, UI_PRESS_BORDER, fb);
+
+    if (tier >= 4u) {
+        /* Bạch Kim: solid dark obsidian seal with white ring & gleaming core */
+        ui_muse_fill_circle_clipped(fb, cx, cy, r, 0, UI_PRESS_INK);
+        ui_muse_draw_ring_clipped(fb, cx, cy, r - 4, 2, 0, UI_PRESS_PAPER);
+        ui_text_fixed_vc(fb, cx, cy, r >= 24 ? 20 : 15, romans[4], EPD_DRAW_ALIGN_CENTER, true);
+    } else if (tier == 3u) {
+        /* Vàng: radial sunburst ticks + double ink border */
+        for (int k = 0; k < 12; ++k) {
+            float a = (6.2831853f * (float)k) / 12.0f;
+            int x0 = cx + (int)lroundf(cosf(a) * (float)(r - 1));
+            int y0 = cy + (int)lroundf(sinf(a) * (float)(r - 1));
+            int x1 = cx + (int)lroundf(cosf(a) * (float)(r + 4));
+            int y1 = cy + (int)lroundf(sinf(a) * (float)(r + 4));
+            muse_draw_thick_line(fb, x0, y0, x1, y1, 2, 0, UI_LOCK_HEIGHT, UI_PRESS_INK);
+        }
+        ui_muse_fill_circle_clipped(fb, cx, cy, r, 0, UI_PRESS_WASH);
+        ui_muse_draw_ring_clipped(fb, cx, cy, r, 2, 0, UI_PRESS_INK);
+        ui_muse_draw_ring_clipped(fb, cx, cy, r - 5, 1, 0, UI_PRESS_CHARCOAL);
+        ui_text_fixed_ink_vc(fb, cx, cy, r >= 24 ? 20 : 15, romans[3], EPD_DRAW_ALIGN_CENTER, UI_PRESS_INK);
+    } else if (tier == 2u) {
+        /* Bạc: crisp double ring border */
+        ui_muse_fill_circle_clipped(fb, cx, cy, r, 0, UI_PRESS_PAPER);
+        ui_muse_draw_ring_clipped(fb, cx, cy, r, 2, 0, UI_PRESS_INK);
+        ui_muse_draw_ring_clipped(fb, cx, cy, r - 4, 1, 0, UI_PRESS_BORDER);
+        ui_text_fixed_ink_vc(fb, cx, cy, r >= 24 ? 20 : 15, romans[2], EPD_DRAW_ALIGN_CENTER, UI_PRESS_INK);
+    } else {
+        /* Đồng: classic single press ring */
+        ui_muse_fill_circle_clipped(fb, cx, cy, r, 0, UI_PRESS_PAPER);
+        ui_muse_draw_ring_clipped(fb, cx, cy, r, 2, 0, UI_PRESS_CHARCOAL);
+        ui_text_fixed_ink_vc(fb, cx, cy, r >= 24 ? 20 : 15, romans[1], EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
+    }
+    (void)medal_id;
+}
+
+void ui_press_draw_magazine_masthead(uint8_t *fb, const char *kicker_left, const char *kicker_right,
+                                     const char *headline, const char *ear_top, const char *ear_bot,
+                                     uint8_t equipped_seal_id) {
+    if (!fb) return;
+
+    /* 1. Issue metadata ticker row + hairline rule */
+    if (kicker_left && kicker_left[0]) {
+        ui_text_fixed_ink_vc(fb, 36, 76, 13, kicker_left, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+    }
+    if (kicker_right && kicker_right[0]) {
+        ui_text_fixed_ink_vc(fb, 648, 76, 13, kicker_right, EPD_DRAW_ALIGN_RIGHT, UI_PRESS_CHARCOAL);
+    }
+    ui_fill_rect_fast((EpdRect){ 36, 89, 612, 1 }, UI_PRESS_BORDER, fb);
+
+    /* 2. Left magazine ear block */
+    if (ear_top && ear_top[0]) {
+        ui_text_fixed_ink_vc(fb, 36, 108, 12, ear_top, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+    }
+    ui_fill_rect_fast((EpdRect){ 36, 118, 62, 1 }, UI_PRESS_RULE_LIGHT, fb);
+    if (ear_bot && ear_bot[0]) {
+        ui_text_fixed_ink_vc(fb, 36, 129, 12, ear_bot, EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
+    }
+
+    /* 3. Center broadsheet headline (faux bold double strike for high-impact magazine masthead) */
+    if (headline && headline[0]) {
+        int hpx = 46;
+        while (hpx > 30 && ui_text_fixed_width_px(hpx, headline) > 420) --hpx;
+        ui_text_fixed_vc(fb, 342, 117, hpx, headline, EPD_DRAW_ALIGN_CENTER, false);
+        ui_text_fixed_vc(fb, 343, 117, hpx, headline, EPD_DRAW_ALIGN_CENTER, false);
+    }
+
+    /* 4. Right magazine ear: equipped Ex-Libris seal or bespoke "Z" colophon stamp */
+    if (equipped_seal_id < 10u) {
+        ui_press_draw_ex_libris_seal(fb, 624, 118, 21, equipped_seal_id, false, false);
+    } else {
+        EpdRect badge = { 602, 96, 46, 44 };
+        ui_fill_round_rect(fb, badge, 4, UI_PRESS_INK);
+        ui_draw_round_rect(fb, (EpdRect){ badge.x + 3, badge.y + 3, badge.width - 6, badge.height - 6 },
+                           2, UI_PRESS_PAPER);
+        ui_text_fixed_vc(fb, badge.x + badge.width / 2, badge.y + badge.height / 2,
+                         22, "Z", EPD_DRAW_ALIGN_CENTER, true);
+    }
+
+    ui_press_draw_double_rule(fb, 36, 146, 612);
+}
+
+void ui_press_draw_hero_collector_frame(uint8_t *fb, EpdRect cov_box, uint8_t frame_style, uint8_t equipped_seal_id) {
+    if (!fb || cov_box.width <= 0 || cov_box.height <= 0) return;
+
+    ui_press_draw_cover_shadow(fb, cov_box, 4);
+    if (frame_style == 1u) {
+        /* SR Khung Khắc Đồng: concentric double hairline frame + 4 midpoint diamonds */
+        ui_draw_round_rect(fb, (EpdRect){ cov_box.x - 5, cov_box.y - 5, cov_box.width + 10, cov_box.height + 10 },
+                           6, UI_PRESS_INK);
+        ui_draw_round_rect(fb, (EpdRect){ cov_box.x - 9, cov_box.y - 9, cov_box.width + 18, cov_box.height + 18 },
+                           8, UI_PRESS_BORDER);
+        ui_press_draw_diamond_mark(fb, cov_box.x + cov_box.width / 2, cov_box.y - 7, 4, UI_PRESS_INK);
+        ui_press_draw_diamond_mark(fb, cov_box.x + cov_box.width / 2, cov_box.y + cov_box.height + 7, 4, UI_PRESS_INK);
+    } else if (frame_style >= 2u) {
+        /* SSR Khung Bảo Tàng: double museum mat + obsidian corner L-brackets + optional mini Ex-Libris seal */
+        ui_draw_round_rect(fb, (EpdRect){ cov_box.x - 7, cov_box.y - 7, cov_box.width + 14, cov_box.height + 14 },
+                           4, UI_PRESS_INK);
+        ui_draw_round_rect(fb, (EpdRect){ cov_box.x - 8, cov_box.y - 8, cov_box.width + 16, cov_box.height + 16 },
+                           4, UI_PRESS_INK);
+        ui_draw_round_rect(fb, (EpdRect){ cov_box.x - 12, cov_box.y - 12, cov_box.width + 24, cov_box.height + 24 },
+                           2, UI_PRESS_BORDER);
+        ui_press_draw_corner_ticks(fb, (EpdRect){ cov_box.x - 10, cov_box.y - 10, cov_box.width + 20, cov_box.height + 20 },
+                                   16, UI_PRESS_INK);
+        if (equipped_seal_id < 10u) {
+            ui_press_draw_ex_libris_seal(fb, cov_box.x + cov_box.width - 6,
+                                         cov_box.y + cov_box.height - 6, 15, equipped_seal_id, false, false);
+        }
+    } else {
+        ui_press_draw_corner_ticks(fb, cov_box, 12, UI_PRESS_BORDER);
+    }
+}
+
+void ui_press_draw_blind_bag(uint8_t *fb, EpdRect bag_box, bool tearing) {
+    if (!fb || bag_box.width < 120 || bag_box.height < 160) return;
+
+    int tear_y = bag_box.y + 48;
+    /* Offset heavy ink shadow */
+    ui_fill_round_rect(fb, (EpdRect){ bag_box.x + 6, bag_box.y + 6, bag_box.width, bag_box.height },
+                       UI_PRESS_RADIUS_MD, UI_PRESS_RULE_LIGHT);
+
+    /* Main archival paper packet body */
+    EpdRect body = { bag_box.x, tear_y, bag_box.width, bag_box.height - 48 };
+    ui_fill_round_rect(fb, body, UI_PRESS_RADIUS_SM, UI_PRESS_WASH);
+    ui_draw_round_rect(fb, body, UI_PRESS_RADIUS_SM, UI_PRESS_INK);
+    ui_draw_round_rect(fb, (EpdRect){ body.x + 1, body.y + 1, body.width - 2, body.height - 2 },
+                       UI_PRESS_RADIUS_SM, UI_PRESS_INK);
+
+    /* Subtle paper pleat vertical hairlines */
+    ui_fill_rect_fast((EpdRect){ body.x + 18, body.y + 16, 1, body.height - 32 }, UI_PRESS_RULE_LIGHT, fb);
+    ui_fill_rect_fast((EpdRect){ body.x + body.width - 19, body.y + 16, 1, body.height - 32 }, UI_PRESS_RULE_LIGHT, fb);
+
+    /* Top flap (sealed vs lifted + sunburst rays when tearing) */
+    int flap_y = tearing ? (bag_box.y - 12) : bag_box.y;
+    EpdRect flap = { bag_box.x + (tearing ? 6 : 0), flap_y, bag_box.width - (tearing ? 12 : 0), 48 };
+    ui_fill_round_rect(fb, flap, UI_PRESS_RADIUS_SM, tearing ? UI_PRESS_CHARCOAL : UI_PRESS_PAPER);
+    ui_draw_round_rect(fb, flap, UI_PRESS_RADIUS_SM, UI_PRESS_INK);
+    for (int x = flap.x + 8; x < flap.x + flap.width - 12; x += 14) {
+        muse_draw_thick_line(fb, x, tear_y, x + 7, tear_y - 7, 2, 0, UI_LOCK_HEIGHT, UI_PRESS_INK);
+        muse_draw_thick_line(fb, x + 7, tear_y - 7, x + 14, tear_y, 2, 0, UI_LOCK_HEIGHT, UI_PRESS_INK);
+    }
+
+    if (tearing) {
+        /* Dramatic woodblock sunburst rays erupting from torn seal */
+        int rcx = body.x + body.width / 2;
+        int rcy = tear_y;
+        for (int k = 0; k < 7; ++k) {
+            int dx = -120 + k * 40;
+            muse_draw_thick_line(fb, rcx, rcy, rcx + dx, rcy - 44, 2, 0, UI_LOCK_HEIGHT, UI_PRESS_INK);
+        }
+    } else {
+        ui_text_fixed_ink_vc(fb, flap.x + flap.width / 2, flap.y + 22, 14,
+                             "KÉO ĐỂ XÉ NIÊM PHONG", EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
+    }
+
+    /* Inner collector label typography */
+    int mid_x = body.x + body.width / 2;
+    ui_text_fixed_ink_vc(fb, mid_x, body.y + 34, 15, "ẤN PHẨM BÍ MẬT", EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
+    ui_text_fixed_vc(fb, mid_x, body.y + 62, 24, "TÚI MÙ NHÂN PHẨM", EPD_DRAW_ALIGN_CENTER, false);
+    ui_press_draw_double_rule(fb, body.x + 28, body.y + 84, body.width - 56);
+
+    /* Central dark wax seal emblem */
+    int scx = mid_x;
+    int scy = body.y + body.height / 2 + 12;
+    ui_muse_fill_circle_clipped(fb, scx, scy, 44, 0, UI_PRESS_INK);
+    ui_muse_draw_ring_clipped(fb, scx, scy, 38, 1, 0, UI_PRESS_PAPER);
+    ui_text_fixed_vc(fb, scx, scy, tearing ? 22 : 40, tearing ? "..." : "?", EPD_DRAW_ALIGN_CENTER, true);
+
+    ui_text_fixed_ink_vc(fb, mid_x, body.y + body.height - 52, 15,
+                         tearing ? "ĐANG MỞ NIÊM PHONG..." : "EX-LIBRIS · KHUNG HERO · ĐỘ HIẾM SSR",
+                         EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
+    ui_press_draw_diamond_mark(fb, mid_x, body.y + body.height - 24, 5, UI_PRESS_BORDER);
+}

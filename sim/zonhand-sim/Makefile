@@ -125,6 +125,7 @@ VENDOR_SRCS := $(VENDOR_ROOT)/app/app_registry.c \
                $(VENDOR_ROOT)/book/book_progress.c \
                $(VENDOR_ROOT)/book/book_title.c \
                $(VENDOR_ROOT)/book/book_ticket.c \
+               $(VENDOR_ROOT)/book/zreading_awards.c \
                $(VENDOR_ROOT)/book/book_excerpt.c \
                $(VENDOR_ROOT)/book/book_source.c \
                $(VENDOR_ROOT)/book/book_index_cache.c \

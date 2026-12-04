@@ -8,5 +8,15 @@
     "enrichment": "none",
     "nav": "bespoke-architectural-ink-rail",
     "brief": "zOnhand OS v2.1 bespoke E-Ink UI/UX fusing Z-Truyen 70/30 hero & Editorial Press"
+  },
+  {
+    "date": "2026-12-04",
+    "macrostructure": "Magazine Broadsheet + Giant Hero + Unboxed Pro Telemetry + Overlapping Deck + Collector Salon",
+    "theme": "custom",
+    "theme_axes": "light / broadsheet-magazine-serif-sans / obsidian-monochrome",
+    "vibe": "collector literary magazine giant cover blind-bag gacha exhibition deck",
+    "enrichment": "ex-libris seals, hero collector frames, 4-tier medals, blind bag tearing",
+    "nav": "bespoke-architectural-ink-rail",
+    "brief": "zOnhand OS v2.2 Magazine Home, 6x4 medals, and Blind-Bag Nhân Phẩm Gacha"
   }
 ]

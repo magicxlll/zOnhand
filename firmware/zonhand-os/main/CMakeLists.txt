@@ -114,6 +114,7 @@ kiiko_board_sources(kiiko_selected_sources "${CMAKE_CURRENT_LIST_DIR}" "app_main
         "book/book_history_backup.c"
         "book/book_title.c"
         "book/book_ticket.c"
+        "book/zreading_awards.c"
         "book/book_excerpt.c"
         "book/book_lock_collage.c"
         "book/book_lock_bookmark.c"

@@ -89,8 +89,10 @@ echo "==> [3/5] Building zonhand_sim..."
 make -C "$SIM_DIR" -j"$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
 
 echo "==> [4/5] Running zonhand_sim --test..."
+rm -rf "$QA_DIR/nvs" && mkdir -p "$QA_DIR/nvs"
 (
     cd "$SIM_DIR"
+    ZONHAND_NVS_DIR="$QA_DIR/nvs" \
     ZONHAND_SIM_AUDIO_OUT="$QA_DIR/tts_capture.wav" \
     ZONHAND_SIM_NO_SDL_AUDIO=1 \
     ./zonhand_sim --test
@@ -112,6 +114,9 @@ expected_bmps = [
     "07_library.bmp",
     "08_files.bmp",
     "09_settings_root.bmp",
+    "10_blind_bag.bmp",
+    "11_gacha_reveal.bmp",
+    "12_achievements.bmp",
 ]
 for name in expected_bmps:
     p = qa / name

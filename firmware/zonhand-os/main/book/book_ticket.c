@@ -24,9 +24,11 @@
 #include "esp_heap_caps.h"
 #include "nvs.h"
 #include "read_pico_pmu.h"
+#include "settings.h"
 #include "ttf_font.h"
 #include "ui_kit.h"
 #include "ui_zen_theme.h"
+#include "zreading_awards.h"
 
 #define TICKET_MAGIC UINT32_C(0x52505431)
 typedef struct {
@@ -115,7 +117,46 @@ esp_err_t book_ticket_record(uint32_t seconds, uint32_t turns) {
     }
     if (err == ESP_OK) err = nvs_commit(h);
     nvs_close(h);
+    if (err == ESP_OK) {
+        int local_hour = -1;
+        time_t now = time(NULL);
+        if (now < 1704067200) {
+            const pmu_snapshot_t *pmu = read_pico_pmu_get();
+            if (pmu && pmu->time_synced && pmu->unix_sec >= 1704067200) now = pmu->unix_sec;
+        }
+        if (now >= 1704067200) {
+            time_t loc = now + 7 * 3600;
+            struct tm ltm = {0};
+            if (gmtime_r(&loc, &ltm)) local_hour = ltm.tm_hour;
+        }
+        uint32_t r30[30] = {0};
+        uint32_t streak = 0;
+        if (book_ticket_recent_days(r30)) {
+            int idx = r30[29] > 0 ? 29 : (r30[28] > 0 ? 28 : -1);
+            while (idx >= 0 && r30[idx] > 0) {
+                ++streak;
+                --idx;
+            }
+        }
+        zreading_awards_record_reading(seconds, turns, (uint32_t)stats.today_seconds,
+                                       app_settings_home_goal_minutes(), streak, local_hour);
+    }
     return err;
+}
+bool book_ticket_get_totals(book_ticket_totals_t *out) {
+    if (!out) return false;
+    memset(out, 0, sizeof(*out));
+    ticket_stats_t stats;
+    stats_load(&stats);
+    uint32_t day = local_day();
+    out->total_seconds = stats.total_seconds;
+    out->total_turns = stats.total_turns;
+    out->today_valid = (day != 0 && stats.day == day);
+    if (out->today_valid) {
+        out->today_seconds = stats.today_seconds;
+        out->today_turns = stats.today_turns;
+    }
+    return true;
 }
 bool book_ticket_recent_days(uint32_t seconds[30]) {
     if (!seconds) return false;
@@ -366,7 +407,15 @@ bool book_ticket_draw(uint8_t *fb, bool reader_background) {
     ticket_shadow_draw(fb);
     ticket_paper_draw(fb);
     ui_text(fb, 82, 98, 28, "zOnhand  /  Ấn Bản Đọc Sách", EPD_DRAW_ALIGN_LEFT, false);
-    ui_press_draw_diamond_mark(fb, 562, 114, 6, UI_PRESS_CHARCOAL);
+    {
+        zaward_state_t ast;
+        zreading_awards_get_state(&ast);
+        if (ast.equipped_seal < 10u) {
+            ui_press_draw_ex_libris_seal(fb, 562, 114, 22, ast.equipped_seal, false, false);
+        } else {
+            ui_press_draw_diamond_mark(fb, 562, 114, 6, UI_PRESS_CHARCOAL);
+        }
+    }
     ui_press_draw_double_rule(fb, 82, 154, 520);
     int lines=ticket_heading(fb,202,112,50,title);
     if (author[0]) ticket_heading(fb,lines>1?326:274,44,28,author);
