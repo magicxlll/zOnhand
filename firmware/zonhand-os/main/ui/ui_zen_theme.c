@@ -1376,13 +1376,13 @@ void ui_press_draw_blind_bag(uint8_t *fb, EpdRect bag_box, bool tearing) {
         }
     } else {
         ui_text_fixed_ink_vc(fb, flap.x + flap.width / 2, flap.y + 22, 14,
-                             "KÉO ĐỂ XÉ NIÊM PHONG", EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
+                             "BÓC NIÊM PHONG SÁP", EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
     }
 
     /* Inner collector label typography */
     int mid_x = body.x + body.width / 2;
-    ui_text_fixed_ink_vc(fb, mid_x, body.y + 34, 15, "ẤN PHẨM BÍ MẬT", EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
-    ui_text_fixed_vc(fb, mid_x, body.y + 62, 24, "TÚI MÙ NHÂN PHẨM", EPD_DRAW_ALIGN_CENTER, false);
+    ui_text_fixed_ink_vc(fb, mid_x, body.y + 34, 15, "ẤN PHẨM NIÊM PHONG", EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
+    ui_text_fixed_vc(fb, mid_x, body.y + 62, 24, "PHONG BÌ TÀNG THƯ", EPD_DRAW_ALIGN_CENTER, false);
     ui_press_draw_double_rule(fb, body.x + 28, body.y + 84, body.width - 56);
 
     /* Central dark wax seal emblem */
@@ -1393,7 +1393,67 @@ void ui_press_draw_blind_bag(uint8_t *fb, EpdRect bag_box, bool tearing) {
     ui_text_fixed_vc(fb, scx, scy, tearing ? 22 : 40, tearing ? "..." : "?", EPD_DRAW_ALIGN_CENTER, true);
 
     ui_text_fixed_ink_vc(fb, mid_x, body.y + body.height - 52, 15,
-                         tearing ? "ĐANG MỞ NIÊM PHONG..." : "EX-LIBRIS · KHUNG HERO · ĐỘ HIẾM SSR",
+                         tearing ? "ĐANG KHAI ẤN PHONG BÌ..." : "EX-LIBRIS · KHUNG BÌA · ĐỘC BẢN",
                          EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
     ui_press_draw_diamond_mark(fb, mid_x, body.y + body.height - 24, 5, UI_PRESS_BORDER);
+}
+
+void ui_press_draw_home_crest(uint8_t *fb, int cx, int cy, int r, uint8_t equipped_seal_id, bool ready_to_open) {
+    if (!fb || r < 14) return;
+    if (equipped_seal_id < 10u) {
+        ui_press_draw_ex_libris_seal(fb, cx, cy, r, equipped_seal_id, false, false);
+    } else {
+        /* Bespoke Heraldic Open-Book + Crown Star Collector Crest */
+        ui_muse_fill_circle_clipped(fb, cx, cy, r, 0, UI_PRESS_PAPER);
+        ui_muse_draw_ring_clipped(fb, cx, cy, r, 2, 0, UI_PRESS_INK);
+        ui_muse_draw_ring_clipped(fb, cx, cy, r - 5, 1, 0, UI_PRESS_BORDER);
+
+        int bw = (r * 62) / 100;
+        int bh = (r * 46) / 100;
+        /* Open book spread silhouette */
+        muse_draw_thick_line(fb, cx - bw, cy - bh / 3, cx, cy - bh / 8, 2, 0, UI_LOCK_HEIGHT, UI_PRESS_INK);
+        muse_draw_thick_line(fb, cx + bw, cy - bh / 3, cx, cy - bh / 8, 2, 0, UI_LOCK_HEIGHT, UI_PRESS_INK);
+        muse_draw_thick_line(fb, cx - bw, cy + bh / 2, cx, cy + (bh * 3) / 4, 2, 0, UI_LOCK_HEIGHT, UI_PRESS_INK);
+        muse_draw_thick_line(fb, cx + bw, cy + bh / 2, cx, cy + (bh * 3) / 4, 2, 0, UI_LOCK_HEIGHT, UI_PRESS_INK);
+        muse_draw_thick_line(fb, cx - bw, cy - bh / 3, cx - bw, cy + bh / 2, 2, 0, UI_LOCK_HEIGHT, UI_PRESS_INK);
+        muse_draw_thick_line(fb, cx + bw, cy - bh / 3, cx + bw, cy + bh / 2, 2, 0, UI_LOCK_HEIGHT, UI_PRESS_INK);
+        muse_draw_thick_line(fb, cx, cy - bh / 8, cx, cy + (bh * 3) / 4, 2, 0, UI_LOCK_HEIGHT, UI_PRESS_INK);
+        /* Tiny quill dot floating above open book */
+        for (int dy = -4; dy <= 4; ++dy) {
+            int span = 4 - (dy < 0 ? -dy : dy);
+            ui_fill_rect_fast((EpdRect){ cx - span, cy - (r * 48) / 100 + dy, span * 2 + 1, 1 }, UI_PRESS_INK, fb);
+        }
+    }
+
+    if (ready_to_open) {
+        int bx = cx + r - 5;
+        int by = cy - r + 5;
+        ui_muse_fill_circle_clipped(fb, bx, by, 12, 0, UI_PRESS_PAPER);
+        ui_muse_fill_circle_clipped(fb, bx, by, 10, 0, UI_PRESS_INK);
+        ui_text_fixed_vc(fb, bx, by, 12, "!", EPD_DRAW_ALIGN_CENTER, true);
+    }
+}
+
+void ui_press_draw_bookshelf_edge(uint8_t *fb, EpdRect book_rect, int page_edge_w,
+                                  uint8_t border_gray, uint8_t shadow_gray) {
+    if (!fb || book_rect.width <= 0 || book_rect.height <= 0 || page_edge_w <= 0) return;
+
+    int ex = book_rect.x + book_rect.width;
+    int ey = book_rect.y + 3;
+    int eh = book_rect.height - 6;
+    if (eh <= 10) return;
+
+    /* Standing page-block volume thickness on the right */
+    ui_fill_rect_fast((EpdRect){ ex, ey, page_edge_w, eh }, UI_PRESS_WASH, fb);
+    for (int lx = 1; lx < page_edge_w - 1; lx += 2) {
+        ui_fill_rect_fast((EpdRect){ ex + lx, ey + 2, 1, eh - 4 }, UI_PRESS_RULE_LIGHT, fb);
+    }
+    /* Crisp bevel lines enclosing page block */
+    ui_fill_rect_fast((EpdRect){ ex, ey, page_edge_w, 1 }, border_gray, fb);
+    ui_fill_rect_fast((EpdRect){ ex, ey + eh - 1, page_edge_w, 1 }, border_gray, fb);
+    ui_fill_rect_fast((EpdRect){ ex + page_edge_w - 1, ey, 1, eh }, border_gray, fb);
+
+    /* Subtle cast shadow between this spine/edge and shelf to its right */
+    ui_fill_rect_fast((EpdRect){ ex + page_edge_w, ey + 3, 4, eh - 3 }, shadow_gray, fb);
+    ui_draw_round_rect(fb, book_rect, 6, border_gray);
 }

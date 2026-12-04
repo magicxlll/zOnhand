@@ -117,6 +117,7 @@ expected_bmps = [
     "10_blind_bag.bmp",
     "11_gacha_reveal.bmp",
     "12_achievements.bmp",
+    "13_recap.bmp",
 ]
 for name in expected_bmps:
     p = qa / name

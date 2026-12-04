@@ -1,31 +1,31 @@
-# Design — zOnhand OS v2.2 (Magazine Broadsheet · Collector Blind-Bag Edition)
+# Design — zOnhand OS v2.3 (Broadsheet Wireframe · AI Chapter Recap · Bookshelf Exhibition)
 
-/* Hallmark · route: custom (bespoke) · structure: Magazine Broadsheet + Giant Hero Showcase + Unboxed Pro Telemetry + Overlapping Deck + Collector Salon · idea: "Living literary broadsheet with magazine masthead, giant hero cover with bottom controls, unboxed reading standards telemetry, blind-bag gacha, and overlapping card deck" */
+/* Hallmark · route: custom (bespoke) · structure: Asymmetric Magazine Header + Giant Hero 62% + Pure Heraldic Crest & Telemetry 38% + Equal-Height Perspective Bookshelf · idea: "Broadsheet literary workspace with two-line display greeting, right weekly calendar + quote, giant hero cover with AI chapter-so-far recap, clickable bibliophile crest, and equal-height receding bookshelf" */
 /* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 */
 /* Hallmark · nav: bespoke-architectural-ink-rail (5 equal press columns + double top rule + 5px active top bar + 0xE0 fill) · contrast: pass (40-41, 16-gray >= 4.5:1) · honest: pass (46) · tokens: pass (48) · icons: pass (30, 0 emoji) · headers: roman-only (38a) · tags: vertical-stack-only (54) */
 
-Hệ thống thiết kế độc bản (**single source of truth**) cho `zOnhand OS` trên máy đọc sách **Metalio E-Ink 4 Plus (`684×1216`, 4bpp 16 tông xám `0x00..0xF0`)**. Nâng cấp từ v2.1 thành **Ấn Bản Tạp Chí Sưu Tập Đương Đại** với bố cục Home 5 dải tối ưu và hệ thống giữ chân độc giả (`zreading_awards.{h,c}`): huy chương 4 hạng, cấp độ/danh hiệu, Điểm Mực và **Túi Mù Nhân Phẩm** (Gacha N/R/SR/SSR).
+Hệ thống thiết kế độc bản (**single source of truth**) cho `zOnhand OS` trên máy đọc sách **Metalio E-Ink 4 Plus (`684×1216`, 4bpp 16 tông xám `0x00..0xF0`)**. Hoàn thiện theo bố cục tạp chí bất đối xứng, cơ chế **Tóm tắt chương đến vị trí đọc hiện tại** (`zrecap_chapter.{h,c}`), kệ sách chiều sâu đều chiều cao, và ngôn ngữ thuần dân đọc sách (**Thư Phòng Tàng Thư** — *Khai Ấn · Dấu Ấn · Tàng Thư · Giọt Mực*).
 
-## Magazine Home Layout (`app_dashboard.c`, `y = 66..1094`)
-1. **Magazine Broadsheet Masthead (`y = 66..148`):**
-   - Thanh kicker báo chí trên cùng (`SỐ XXX · Thứ · Ngày · Tháng` bên trái, `LV.X · XXX ĐIỂM MỰC` bên phải).
-   - Tiêu đề chào theo buổi cỡ tạp chí chính giữa (`46px` faux-bold đôi: *Chào buổi sáng / trưa / chiều / tối*) đặt giữa hai tai báo (`TẠP CHÍ ĐỌC · X/24 HUY HIỆU` trái, Ấn Ký Ex-Libris hoặc con dấu `Z` bên phải) và kẻ đôi `y=146`. Bỏ hoàn toàn nút nhấn `"Đổi câu"`.
-2. **Lịch Đọc Tuần Ngay Dưới Tiêu Đề (`y = 154..226`):** Dải 7 ngày `T2..CN` cân đối với ngày hôm nay đóng khung + thanh đáy `3px`, chạm để mở mục tiêu & lịch tháng.
-3. **Câu Trích Dẫn Chạm Để Đổi (`y = 232..302`):** Dải Wash `0xF0` có thanh nhấn mực trái `3px`, dấu `“`, nội dung 1–2 dòng và phụ đề `"— Tác giả · Chạm để đổi câu"`. Chạm trực tiếp vào dải trích dẫn để xoay vòng danh ngôn AI/Văn học.
-4. **Sân Khấu Hero 62% & Thống Kê Chuyên Nghiệp + Túi Mù 38% (`y = 318..850`):**
-   - **Trái (`x=36..396`):** Ảnh bìa **Hero khổng lồ `292×396px`** kèm bóng đổ và khung sưu tập tùy biến theo đồ gacha (`Khung Góc`, `SR Khung Khắc Đồng`, `SSR Khung Bảo Tàng + Ấn Ký`). Tựa sách (`22px`), thanh tiến độ và cặp nút `[Đọc tiếp]` / `[Nghe TTS]` đặt gọn phía dưới bìa.
-   - **Phải (`x=420..648`):** Cột thống kê không đóng hộp gồm:
-     - **Danh Hiệu & Cấp Độ Độc Giả (`Lv.1..99`)** + thanh XP + Ấn ký Ex-Libris `52×52`.
-     - **Chuỗi Ngày Liên Tiếp**, `Kỷ lục`, mục tiêu ngày với **thanh 10 nấc thói quen**.
-     - **Lưới 2×2 Chuẩn Đọc Chuyên Nghiệp:** `Tốc độ đọc (tr/h)`, `Đều đặn 30 ngày (%)`, `Tổng trang lật`, `Tổng giờ đọc` từ `book_ticket_get_totals()`.
-     - **Thành Tích Kế Tiếp** (`X/24`) + Thẻ hành động **`TÚI MÙ NHÂN PHẨM`** mở vào không gian Gacha & Huy chương `HOME_SALON`.
-5. **Hàng Sách Đáy (`y = 858..1084`) — Bỏ dải 3 nút phụ:**
-   - **1/3 Trái (`x=36..234`):** `GỢI Ý HÔM NAY` với ảnh bìa đứng sắc nét kèm nhãn `GỢI Ý`.
-   - **2/3 Phải (`x=256..648`):** `ĐỌC GẦN ĐÂY` xếp **3 bìa sách gần nhất kiểu lá bài gối lên nhau** (`0, 1, 2`) với viền cắt trắng `3px` + bóng đổ, **không tiêu đề chữ**, cùng link `Tất cả sách ›`.
+## Broadsheet Magazine Home (`app_dashboard.c`, `y = 66..1094`)
+1. **Asymmetric Magazine Header (`y = 66..234`):**
+   - **Trái (`x=36..218`):** Ngày tháng (`13px`) + Lời chào 2 dòng cỡ lớn kiểu tạp chí (*"Chào / buổi sáng | trưa | chiều | tối"*, faux-bold đôi `38px`) + Số ấn bản (`SỐ XXX · TẠP CHÍ ĐỌC`).
+   - **Phải Trên (`x=238..648, y=70..142`):** Lịch đọc 7 ngày gọn (`T2..CN`) có ô đóng khung ngày hôm nay + gạch hoạt động.
+   - **Phải Dưới (`x=238..648, y=152..224`):** Dải danh ngôn chạm-để-đổi (`— Tác giả · Chạm đổi câu`), **không có nút nhấn đổi câu**.
+   - **Kẻ Đôi Báo In toàn bề rộng (`y=232`)**.
+2. **Sân Khấu Hero 62% & Thư Phòng Telemetry 38% (`y = 246..842`):**
+   - **Trái:** Ảnh bìa **Hero khổng lồ `344×476px`** center-crop đầy khung + khung sưu tập + tựa sách + thanh tiến độ + **3 nút hành động ngang hàng (`y=788`)**: **`[Tóm tắt]`** (mở `HOME_RECAP` dùng AI tóm tắt từ đầu chương đến `byte_off` hiện tại rồi nhấn `[Đọc tiếp từ vị trí này]`), **`[Đọc tiếp]`**, và **`[TTS]`**.
+   - **Phải (Không nút hộp ở đáy):**
+     - **Huy Hiệu Độc Giả chạm được (`x=554, y=290`):** Hiển thị Ấn Ký Ex-Libris hoặc Huy hiệu Sách Mở + Bậc + **Giọt Mực** + thanh kinh nghiệm; chạm vào huy hiệu sẽ mở **Thư Phòng Tàng Thư (`HOME_SALON`)**.
+     - **Chuỗi Ngày Liên Tiếp + Mục Tiêu Ngày (10 nấc)** + dòng khích lệ.
+     - **Lưới 2×2 Chuẩn Đọc Chuyên Nghiệp:** `TỐC ĐỘ (tr/h)`, `ĐỀU ĐẶN (%)`, `SỐ TRANG`, `TỔNG GIỜ`.
+     - **`DẤU ẤN KẾ TIẾP` (`X/24`)**.
+3. **Kệ Sách Chiều Sâu Đều Chiều Cao (`y = 852..1084`):**
+   - **1/3 Trái:** `GỢI Ý HÔM NAY` (`134×176px`) + gáy trang sách 3D.
+   - **2/3 Phải:** `ĐỌC GẦN ĐÂY` — **3 quyển gần nhất (không trùng bản sao macOS NFC/NFD)** đứng cạnh nhau cùng **chiều cao chuẩn `176px`**, bề rộng & mép trang 3D thu nhỏ dần (`132 / 114 / 96 px` · mép `6 / 5 / 4 px`) tạo hiệu ứng chiều sâu kệ sách trên mặt kệ chung `y=1066`.
 
-## Hệ Thống Thành Tích & Túi Mù Nhân Phẩm (`zreading_awards.{h,c}`, `HOME_SALON`)
-- **6 Nhánh Huy Chương × 4 Cấp (24 huy hiệu):** *Ngọn Lửa Bền Bỉ* (chuỗi), *Hải Lý Trang Sách* (trang lật), *Đồng Hồ Trầm Tĩnh* (giờ đọc), *Kho Tàng Sưu Tập* (số sách), *Kẻ Đọc Giờ Vàng* (đêm/sáng sớm), *Bàn Tay Nhân Phẩm* (số lượt xé túi). Thăng hạng thưởng `+40 / +80 / +150 / +300 Điểm Mực`.
-- **12 Vật Phẩm Sưu Tập (`N 55% · R 28% · SR 13% · SSR 4%` · Pity `SR=5`, `SSR=10`):** 10 Ấn ký Ex-Libris & 2 Khung Bìa Hero (`Khung Khắc Đồng`, `Khung Bảo Tàng`) trang bị trực tiếp lên Masthead, Hero Cover và Màn hình khóa (`book_ticket.c`). Trùng nâng sao `1..5` + hoàn `+35 Điểm Mực`.
+## Thư Phòng Tàng Thư & Tóm Tắt Chương (`zreading_awards`, `zrecap_chapter`)
+- **Ngôn ngữ thuần đọc sách:** Loại bỏ toàn bộ thuật ngữ "túi mù / nhân phẩm"; dùng **Giọt Mực**, **Phong Bì Tàng Thư** (**Phổ Bản 55% · Tuyển Bản 28% · Trân Bản 13% · Độc Bản 4%**, mốc đảm bảo `Trân 5` / `Độc 10`), 6 nhánh **Dấu Ấn × 4 cấp**, 12 ấn phẩm Ex-Libris & Khung bìa.
+- **Tóm tắt chương không spoil (`[Tóm tắt]` -> `HOME_RECAP`):** Chỉ đọc văn bản thực từ byte `0` tới `byte_off` của chương đang mở, hiển thị ngay tóm lược tại chỗ và tự động gọi AI BYOK (Gemini/Groq) khi có mạng.
 
 ## Theme Tokens (`UI_PRESS_*` · 16-Tone E-Ink Grayscale)
 

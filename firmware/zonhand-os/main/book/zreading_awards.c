@@ -56,7 +56,7 @@ static const char *const s_medal_names[ZAWARD_MEDAL_COUNT] = {
     "Đồng Hồ Trầm Tĩnh",
     "Kho Tàng Sưu Tập",
     "Kẻ Đọc Giờ Vàng",
-    "Bàn Tay Nhân Phẩm",
+    "Kẻ Sưu Tầm Ấn Bản",
 };
 
 static const uint32_t s_tier_rewards[4] = { 40u, 80u, 150u, 300u };
@@ -361,10 +361,10 @@ zaward_relic_kind_t zreading_awards_relic_kind(uint8_t relic_id) {
 
 const char *zreading_awards_rarity_label(zaward_rarity_t rarity) {
     switch (rarity) {
-        case ZAWARD_SSR: return "SSR · Cực Hiếm";
-        case ZAWARD_SR:  return "SR · Tinh Tuyển";
-        case ZAWARD_R:   return "R · Hiếm";
-        default:         return "N · Thường";
+        case ZAWARD_SSR: return "Độc Bản";
+        case ZAWARD_SR:  return "Trân Bản";
+        case ZAWARD_R:   return "Tuyển Bản";
+        default:         return "Phổ Bản";
     }
 }
 

@@ -44,6 +44,7 @@
 #include "boot_state.h"
 #include "app_registry.h"
 #include "zquote_daily.h"
+#include "zrecap_chapter.h"
 #include "zreading_awards.h"
 #include "ui_zen_theme.h"
 #include "book_cover.h"
@@ -86,6 +87,7 @@ typedef struct {
     uint8_t *cover;
     bool cover_fast;
     uint16_t cover_width,cover_height;
+    off_t file_size;
     time_t modified;
     book_progress_t progress;
     bool has_progress;
@@ -120,7 +122,8 @@ static int64_t s_clock_minute=-2;
 static uint32_t s_reading_days[31];
 static struct tm s_date;
 typedef enum { BAG_SEALED = 0, BAG_TEARING = 1, BAG_REVEALED = 2 } bag_stage_t;
-static enum { HOME_ROOT,HOME_COMPONENT,HOME_GOAL,HOME_TIME,HOME_SALON } s_view;
+static enum { HOME_ROOT,HOME_COMPONENT,HOME_GOAL,HOME_TIME,HOME_SALON,HOME_RECAP } s_view;
+static int s_recap_page, s_recap_pages;
 static int s_salon_tab;
 static bag_stage_t s_bag_stage;
 static int64_t s_bag_tear_until_ms;
@@ -153,33 +156,33 @@ static char s_avatar_path[288];
 static unsigned s_scanned_book_count;
 static EpdRect s_pressed;
 static bool s_press_pending;
-static EpdRect masthead_seal_hit_rect(void) { return (EpdRect){448, 66, 200, 82}; }
-static EpdRect week_strip_rect(void) { return (EpdRect){36, 152, 612, 74}; }
-static EpdRect epigraph_card_rect(void) { return (EpdRect){36, 232, 612, 70}; }
-static EpdRect hero_cover_rect(void) { return (EpdRect){48, 322, 292, 396}; }
-static EpdRect continue_card_rect(void) { return (EpdRect){32, 318, 368, 526}; }
-static EpdRect continue_card_hit_rect(void) { return (EpdRect){32, 318, 368, 526}; }
-static EpdRect continue_read_btn_rect(void) { return (EpdRect){36, 792, 186, 48}; }
-static EpdRect continue_listen_pill_rect(void) { return (EpdRect){232, 792, 160, 48}; }
-static EpdRect telemetry_rank_hit_rect(void) { return (EpdRect){416, 318, 232, 90}; }
-static EpdRect telemetry_goal_hit_rect(void) { return (EpdRect){416, 410, 232, 240}; }
-static EpdRect blind_bag_voucher_rect(void) { return (EpdRect){420, 730, 228, 114}; }
-static EpdRect salon_entry_hit_rect(void) { return (EpdRect){416, 652, 232, 194}; }
-static EpdRect bottom_shelf_rect(void) { return (EpdRect){36, 858, 612, 226}; }
-static EpdRect pick_all_link_rect(void) { return (EpdRect){510, 860, 140, 34}; }
-static EpdRect pick_cover_hit_rect(void) { return (EpdRect){36, 890, 206, 194}; }
+static EpdRect week_strip_rect(void) { return (EpdRect){238, 70, 410, 74}; }
+static EpdRect epigraph_card_rect(void) { return (EpdRect){238, 152, 410, 72}; }
+static EpdRect hero_cover_rect(void) { return (EpdRect){62, 250, 344, 476}; }
+static EpdRect continue_card_rect(void) { return (EpdRect){36, 246, 402, 594}; }
+static EpdRect continue_card_hit_rect(void) { return (EpdRect){36, 246, 402, 594}; }
+static EpdRect hero_summary_btn_rect(void) { return (EpdRect){36, 788, 132, 48}; }
+static EpdRect continue_read_btn_rect(void) { return (EpdRect){176, 788, 142, 48}; }
+static EpdRect continue_listen_pill_rect(void) { return (EpdRect){326, 788, 108, 48}; }
+static EpdRect telemetry_rank_hit_rect(void) { return (EpdRect){456, 246, 192, 152}; }
+static EpdRect telemetry_goal_hit_rect(void) { return (EpdRect){456, 404, 192, 326}; }
+static EpdRect salon_entry_hit_rect(void) { return (EpdRect){456, 738, 192, 102}; }
+static EpdRect bottom_shelf_rect(void) { return (EpdRect){36, 852, 612, 232}; }
+static EpdRect pick_all_link_rect(void) { return (EpdRect){510, 854, 140, 34}; }
+static EpdRect pick_cover_hit_rect(void) { return (EpdRect){36, 886, 196, 188}; }
 static EpdRect deck_card_rect(int idx) {
-    static const int xs[3] = {278, 380, 482};
-    static const int ys[3] = {894, 901, 908};
-    static const int hs[3] = {176, 170, 164};
+    static const int xs[3] = {258, 406, 534};
+    static const int ws[3] = {132, 114, 96};
     if (idx < 0) idx = 0;
     if (idx > 2) idx = 2;
-    return (EpdRect){xs[idx], ys[idx], 132, hs[idx]};
+    return (EpdRect){xs[idx], 890, ws[idx], 176};
 }
 static EpdRect salon_tabs_rect(void) { return (EpdRect){36, 154, 612, 46}; }
-static bool continue_card_pressed(void) { return s_press_pending && s_pressed.width == 292; }
+static EpdRect recap_refresh_btn_rect(void) { return (EpdRect){592, 82, 56, 56}; }
+static EpdRect recap_read_cta_rect(void) { return (EpdRect){126, 1002, 432, 62}; }
+static bool continue_card_pressed(void) { return s_press_pending && s_pressed.width == 344; }
 static EpdRect control_feedback_area(EpdRect control) {
-    return control.width == 292 ? hero_cover_rect() : control;
+    return control.width == 344 ? hero_cover_rect() : control;
 }
 static bool s_reading_days_valid;
 static bool s_home_force_full_once;
@@ -224,12 +227,19 @@ static void title_for(home_book_t *item) {
         copy_title(item->title, sizeof(item->title), "Chưa đặt tên");
 }
 
+static bool same_book_file(const home_book_t *a, const char *path, const struct stat *st) {
+    if (!a || !a->path[0]) return false;
+    if (!strcmp(path, a->path)) return true;
+    if (st && st->st_size > 0 && a->file_size == st->st_size && a->modified == st->st_mtime) return true;
+    return false;
+}
+
 static void consider_book(const char *path, const struct stat *st) {
-    if (s_current.path[0] && !strcmp(path, s_current.path)) return;
+    if (same_book_file(&s_current, path, st)) return;
     book_progress_t progress = {0};
     bool has_progress = st->st_size >= 0 && (uint64_t)st->st_size <= UINT32_MAX &&
                         book_progress_load(path, (uint32_t)st->st_size, &progress);
-    for (int i=0;i<6;++i) if (!strcmp(path,s_recent[i].path)) return;
+    for (int i=0;i<6;++i) if (same_book_file(&s_recent[i], path, st)) return;
     uint64_t score = has_progress ? (UINT64_C(1) << 32) + progress.last_open_s : (uint64_t)st->st_mtime;
     int slot = -1;
     for (int i = 0; i < 6; ++i) {
@@ -241,6 +251,7 @@ static void consider_book(const char *path, const struct stat *st) {
     for (int i = 5; i > slot; --i) s_recent[i] = s_recent[i - 1];
     memset(&s_recent[slot], 0, sizeof(s_recent[slot]));
     snprintf(s_recent[slot].path, sizeof(s_recent[slot].path), "%s", path);
+    s_recent[slot].file_size = st->st_size;
     s_recent[slot].modified = st->st_mtime;
     s_recent[slot].has_progress = has_progress;
     if (has_progress) s_recent[slot].progress = progress;
@@ -279,6 +290,8 @@ static void scan_books(void) {
         struct stat st;
         if (!stat(last, &st) && S_ISREG(st.st_mode) && st.st_size >= 0 && (uint64_t)st.st_size <= UINT32_MAX) {
             snprintf(s_current.path, sizeof(s_current.path), "%s", last);
+            s_current.file_size = st.st_size;
+            s_current.modified = st.st_mtime;
             s_current.has_progress = book_progress_load(last, (uint32_t)st.st_size, &s_current.progress);
             title_for(&s_current);
         }
@@ -653,38 +666,36 @@ static unsigned compute_streak_days(const uint32_t recent30[30], bool valid) {
     return streak;
 }
 
-static void draw_home_cover_box(uint8_t *fb, const home_book_t *item, EpdRect box, bool with_dots) {
-    int r = box.width >= 140 ? 14 : 10;
+static void draw_home_cover_crop(uint8_t *fb, const home_book_t *item, EpdRect box, bool dark_fallback) {
+    int r = (box.width >= 160) ? 8 : 6;
     if (item && item->path[0] && item->cover && item->cover_width && item->cover_height) {
-        ui_fill_round_rect(fb, box, r, UI_MUSE_PAPER);
-        EpdRect inner = box;
         unsigned w = item->cover_width, h = item->cover_height;
-        if ((uint64_t)w * inner.height > (uint64_t)h * inner.width) {
-            inner.height = (int)((uint64_t)inner.width * h / w);
-        } else {
-            inner.width = (int)((uint64_t)inner.height * w / h);
-        }
-        inner.x = box.x + (box.width - inner.width) / 2;
-        inner.y = box.y + (box.height - inner.height) / 2;
-        for (int y = 0; y < inner.height; ++y) {
-            for (int x = 0; x < inner.width; ++x) {
-                int dx = x < r ? r - x : x >= inner.width - r ? x - (inner.width - r - 1) : 0;
-                int dy = y < r ? r - y : y >= inner.height - r ? y - (inner.height - r - 1) : 0;
+        book_crop_t crop = book_cover_crop(w, h, (unsigned)box.width, (unsigned)box.height);
+        for (int y = 0; y < box.height; ++y) {
+            int sy = crop.y + (int)((uint64_t)y * crop.height / (unsigned)box.height);
+            if (sy < 0) sy = 0;
+            if ((unsigned)sy >= h) sy = (int)h - 1;
+            for (int x = 0; x < box.width; ++x) {
+                int dx = x < r ? r - x : x >= box.width - r ? x - (box.width - r - 1) : 0;
+                int dy = y < r ? r - y : y >= box.height - r ? y - (box.height - r - 1) : 0;
                 if (dx * dx + dy * dy > r * r) continue;
-                unsigned sx = (unsigned)x * w / inner.width, sy = (unsigned)y * h / inner.height;
+                int sx = crop.x + (int)((uint64_t)x * crop.width / (unsigned)box.width);
+                if (sx < 0) sx = 0;
+                if ((unsigned)sx >= w) sx = (int)w - 1;
                 uint8_t g = item->cover_fast
-                    ? (item->cover[sy * ((w + 7) / 8) + sx / 8] & (1u << (sx & 7)) ? 255 : 0)
-                    : ui_image_dither_gray(ui_contrast_gray(item->cover[sy * w + sx]), inner.x + x, inner.y + y);
-                epd_draw_pixel(inner.x + x, inner.y + y, g, fb);
+                    ? (item->cover[(unsigned)sy * ((w + 7) / 8) + (unsigned)sx / 8] & (1u << (sx & 7)) ? 255 : 0)
+                    : ui_image_dither_gray(ui_contrast_gray(item->cover[(unsigned)sy * w + (unsigned)sx]),
+                                           box.x + x, box.y + y);
+                epd_draw_pixel(box.x + x, box.y + y, g, fb);
             }
         }
-        ui_draw_round_rect(fb, inner, r, UI_MUSE_BORDER);
+        ui_draw_round_rect(fb, box, r, UI_PRESS_CHARCOAL);
     } else if (item && item->path[0]) {
-        ui_press_draw_book_cover(fb, box, item->title, item->author, ui_muse_hash_str(item->title));
+        ui_press_draw_book_cover(fb, box, item->title, item->author,
+                                 ui_muse_hash_str(item->title) + (dark_fallback ? 1u : 0u));
     } else {
         ui_press_draw_book_cover(fb, box, "zOnhand", "E-Ink Reader", 42u);
     }
-    (void)with_dots;
 }
 
 static void draw_wrapped_lines_press(uint8_t *fb, int x, int y, int line_h, int max_lines,
@@ -735,20 +746,6 @@ static void draw_wrapped_lines_press(uint8_t *fb, int x, int y, int line_h, int 
         }
         ui_text_fixed_ink_vc(fb, x, y + row * line_h, px, line, EPD_DRAW_ALIGN_LEFT, ink);
     }
-}
-
-static EpdRect fit_cover_rect(const home_book_t *item, EpdRect bounds) {
-    if (!item || !item->cover || !item->cover_width || !item->cover_height) return bounds;
-    EpdRect inner = bounds;
-    unsigned w = item->cover_width, h = item->cover_height;
-    if ((uint64_t)w * inner.height > (uint64_t)h * inner.width) {
-        inner.height = (int)((uint64_t)inner.width * h / w);
-    } else {
-        inner.width = (int)((uint64_t)inner.height * w / h);
-    }
-    inner.x = bounds.x + (bounds.width - inner.width) / 2;
-    inner.y = bounds.y + (bounds.height - inner.height) / 2;
-    return inner;
 }
 
 static void pick_home_books(home_book_t **out_hero, home_book_t **out_pick, home_book_t *out_deck[3]) {
@@ -802,60 +799,60 @@ static void draw_stars_row(uint8_t *fb, int cx, int cy, int stars, uint8_t ink, 
 static void render_salon(uint8_t *fb) {
     ui_nav_status(fb);
     ui_nav_back(fb, 36, 78);
-    ui_text_fixed_vc(fb, 114, 102, 30, "Tủ Huy Hiệu & Túi Mù", EPD_DRAW_ALIGN_LEFT, false);
-    ui_text_fixed_ink_vc(fb, 114, 128, 14, "Đọc sách · Tích Điểm Mực · Mở quà Nhân Phẩm",
+    ui_text_fixed_vc(fb, 114, 102, 30, "Thư Phòng Tàng Thư", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text_fixed_ink_vc(fb, 114, 128, 14, "Đọc sách · Tích Giọt Mực · Sưu tầm Dấu Ấn",
                          EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     ui_press_draw_double_rule(fb, 36, 146, 612);
 
-    static const char *const tabs[3] = { "Túi Mù", "Huy Chương", "Bộ Sưu Tập" };
+    static const char *const tabs[3] = { "Khai Ấn", "Dấu Ấn", "Tàng Thư" };
     ui_press_draw_tab_strip(fb, salon_tabs_rect(), tabs, 3, s_salon_tab);
 
     zaward_state_t st;
     zreading_awards_get_state(&st);
 
     if (s_salon_tab == 0) {
-        /* Tab 0: Blind-Bag Nhân Phẩm Gacha Stage */
+        /* Tab 0: Khai Ấn Phong Bì Tàng Thư */
         ui_press_draw_folio_card(fb, (EpdRect){ 36, 212, 612, 58 }, UI_PRESS_WASH, UI_PRESS_BORDER);
         char buf[64];
-        snprintf(buf, sizeof(buf), "%lu ĐM", (unsigned long)st.ink_points);
-        ui_text_fixed_ink_vc(fb, 52, 228, 12, "ĐIỂM MỰC HIỆN CÓ", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+        snprintf(buf, sizeof(buf), "%lu GM", (unsigned long)st.ink_points);
+        ui_text_fixed_ink_vc(fb, 52, 228, 12, "GIỌT MỰC HIỆN CÓ", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
         ui_text_fixed_vc(fb, 52, 250, 21, buf, EPD_DRAW_ALIGN_LEFT, false);
 
-        snprintf(buf, sizeof(buf), "Lv.%lu · %s",
+        snprintf(buf, sizeof(buf), "Bậc %lu · %s",
                  (unsigned long)zreading_awards_level(st.total_xp),
                  zreading_awards_rank_title(st.total_xp));
         fit(buf, 16, 210);
         ui_text_fixed_ink_vc(fb, 260, 228, 12, "DANH HIỆU", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
         ui_text_fixed_ink_vc(fb, 260, 250, 16, buf, EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
 
-        snprintf(buf, sizeof(buf), "SR %lu/5 · SSR %lu/10",
+        snprintf(buf, sizeof(buf), "Trân %lu/5 · Độc %lu/10",
                  (unsigned long)st.pity_sr, (unsigned long)st.pity_ssr);
-        ui_text_fixed_ink_vc(fb, 632, 228, 12, "BẢO HIỂM NHÂN PHẨM", EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
+        ui_text_fixed_ink_vc(fb, 632, 228, 12, "MỐC ĐẢM BẢO", EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
         ui_text_fixed_ink_vc(fb, 632, 250, 16, buf, EPD_DRAW_ALIGN_RIGHT, UI_PRESS_INK);
 
         if (s_bag_stage == BAG_SEALED || (s_bag_stage == BAG_REVEALED && !s_has_last_pull)) {
             EpdRect bag_box = { 182, 288, 320, 410 };
             ui_press_draw_blind_bag(fb, bag_box, false);
             ui_text_fixed_ink_vc(fb, 342, 728, 15,
-                                 "Tỉ lệ rơi: N 55%  ·  R 28%  ·  SR 13%  ·  SSR 4%",
+                                 "Phổ Bản 55%  ·  Tuyển Bản 28%  ·  Trân Bản 13%  ·  Độc Bản 4%",
                                  EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
             ui_text_fixed_ink_vc(fb, 342, 752, 13,
-                                 "Quay 5 lượt chắc chắn SR+  ·  Quay 10 lượt chắc chắn SSR",
+                                 "Mở 5 phong bì chắc chắn Trân Bản+  ·  10 phong bì chắc chắn Độc Bản",
                                  EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
             if (st.ink_points >= ZAWARD_PULL_COST) {
                 ui_press_draw_btn(fb, (EpdRect){ 48, 788, 588, 62 },
-                                  "Xé Túi Mù · 100 Điểm Mực", UI_ICON_ZAP, true);
+                                  "Mở Phong Bì · 100 Giọt Mực", UI_ICON_ZAP, true);
             } else {
-                snprintf(buf, sizeof(buf), "Cần %lu/100 Điểm Mực (Đọc thêm sách để nhận)",
+                snprintf(buf, sizeof(buf), "Cần %lu/100 Giọt Mực (Đọc thêm sách để nhận)",
                          (unsigned long)st.ink_points);
                 ui_press_draw_btn(fb, (EpdRect){ 48, 788, 588, 62 }, buf, UI_ICON_BOOK_OPEN, false);
             }
         } else if (s_bag_stage == BAG_TEARING) {
             EpdRect bag_box = { 182, 300, 320, 398 };
             ui_press_draw_blind_bag(fb, bag_box, true);
-            ui_text_fixed_vc(fb, 342, 738, 22, "Đang xé niêm phong túi mù...",
+            ui_text_fixed_vc(fb, 342, 738, 22, "Đang khai ấn phong bì tàng thư...",
                              EPD_DRAW_ALIGN_CENTER, false);
-            ui_text_fixed_ink_vc(fb, 342, 768, 14, "Chạm màn hình để mở quà ngay",
+            ui_text_fixed_ink_vc(fb, 342, 768, 14, "Chạm màn hình để xem ấn phẩm ngay",
                                  EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
         } else {
             const zaward_pull_result_t *pr = &s_last_pull;
@@ -891,9 +888,9 @@ static void render_salon(uint8_t *fb) {
             }
 
             if (pr->is_new) {
-                snprintf(buf, sizeof(buf), "MỞ KHÓA VẬT PHẨM MỚI!");
+                snprintf(buf, sizeof(buf), "KHAI ẤN THÀNH CÔNG!");
             } else {
-                snprintf(buf, sizeof(buf), "TRÙNG VẬT PHẨM · HOÀN +%lu ĐIỂM MỰC",
+                snprintf(buf, sizeof(buf), "TÁI BẢN TINH XẢO · HOÀN +%lu GIỌT MỰC",
                          (unsigned long)pr->refund_points);
             }
             ui_text_fixed_vc(fb, 342, 650, 17, buf, EPD_DRAW_ALIGN_CENTER, dark_card);
@@ -902,8 +899,8 @@ static void render_salon(uint8_t *fb) {
                            dark_card ? UI_PRESS_RULE_LIGHT : UI_PRESS_BORDER);
 
             const char *kind_msg = (zreading_awards_relic_kind(pr->relic_id) == ZAWARD_KIND_FRAME)
-                ? "Phân loại: Khung Bìa Hero Trang Chủ"
-                : "Phân loại: Ấn Ký Ex-Libris (Home & Màn hình khóa)";
+                ? "Phân loại: Khung Bìa Sách Trang Chủ"
+                : "Phân loại: Ấn Ký Ex-Libris (Trang chủ & Khóa màn)";
             if (dark_card) {
                 ui_text_fixed_vc(fb, 342, 722, 14, kind_msg, EPD_DRAW_ALIGN_CENTER, true);
             } else {
@@ -911,38 +908,38 @@ static void render_salon(uint8_t *fb) {
             }
 
             ui_press_draw_btn(fb, (EpdRect){ 48, 788, 284, 62 },
-                              "Trang bị lên Home", UI_ICON_BOOKMARK_CHECK, true);
+                              "Trang bị lên Trang chủ", UI_ICON_BOOKMARK_CHECK, true);
             ui_press_draw_btn(fb, (EpdRect){ 352, 788, 284, 62 },
-                              (st.ink_points >= ZAWARD_PULL_COST) ? "Xé túi tiếp (100)" : "Cần 100 Điểm Mực",
+                              (st.ink_points >= ZAWARD_PULL_COST) ? "Mở tiếp (100 GM)" : "Cần 100 Giọt Mực",
                               UI_ICON_ZAP, (st.ink_points >= ZAWARD_PULL_COST));
         }
 
         ui_press_draw_folio_card(fb, (EpdRect){ 36, 870, 612, 200 }, UI_PRESS_WASH, UI_PRESS_RULE_LIGHT);
-        ui_text_fixed_ink_vc(fb, 54, 896, 13, "CÁCH TÍCH ĐIỂM MỰC & THĂNG CẤP",
+        ui_text_fixed_ink_vc(fb, 54, 896, 13, "CÁCH TÍCH GIỌT MỰC & THĂNG BẬC",
                              EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
         ui_text_fixed_ink_vc(fb, 54, 930, 15,
-                             "· Đọc sách: +2 Điểm Mực/phút và +1 Điểm Mực mỗi 5 lần lật trang",
+                             "· Đọc sách: +2 Giọt Mực/phút và +1 Giọt Mực mỗi 5 lần lật trang",
                              EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
         ui_text_fixed_ink_vc(fb, 54, 962, 15,
-                             "· Đạt mục tiêu ngày: +50 ĐM · Chuỗi ngày liên tiếp: +25/ngày",
+                             "· Đạt mục tiêu ngày: +50 GM · Chuỗi ngày liên tiếp: +25/ngày",
                              EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
         ui_text_fixed_ink_vc(fb, 54, 994, 15,
-                             "· Thăng hạng huy chương: +40 (Đồng) / +80 / +150 / +300 ĐM",
+                             "· Mở dấu ấn: +40 (Đồng) / +80 (Bạc) / +150 (Vàng) / +300 GM",
                              EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
         ui_text_fixed_ink_vc(fb, 54, 1026, 15,
-                             "· Vật phẩm trùng nâng 1..5 sao và hoàn lại +35 Điểm Mực",
+                             "· Ấn phẩm trùng nâng 1..5 sao và hoàn lại +35 Giọt Mực",
                              EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
     } else if (s_salon_tab == 1) {
         /* Tab 1: 6 Achievement Medal Branches x 4 Tiers */
         char sum[64];
-        snprintf(sum, sizeof(sum), "Thành tích đã mở: %lu / 24 huy chương",
+        snprintf(sum, sizeof(sum), "Dấu ấn đã mở: %lu / 24 huy hiệu",
                  (unsigned long)zreading_awards_total_medals_unlocked(&st));
         ui_text_fixed_ink_vc(fb, 36, 222, 16, sum, EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
-        ui_text_fixed_ink_vc(fb, 648, 222, 14, "Tự động mở & thưởng Điểm Mực",
+        ui_text_fixed_ink_vc(fb, 648, 222, 14, "Tự động mở & thưởng Giọt Mực",
                              EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
 
         static const char *const units[ZAWARD_MEDAL_COUNT] = {
-            "ngày", "trang", "phút", "cuốn", "buổi", "lượt"
+            "ngày", "trang", "phút", "cuốn", "buổi", "lần"
         };
         static const char *const tier_r[4] = { "I", "II", "III", "IV" };
 
@@ -996,9 +993,9 @@ static void render_salon(uint8_t *fb) {
 
             if (tier >= 4u) {
                 ui_text_fixed_ink_vc(fb, card.x + 18, card.y + 224, 14,
-                                     "Đã hoàn tất nhánh huy chương", EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
+                                     "Đã hoàn tất nhánh dấu ấn", EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
             } else {
-                snprintf(ptxt, sizeof(ptxt), "Cấp %s: thưởng +%lu Điểm Mực",
+                snprintf(ptxt, sizeof(ptxt), "Cấp %s: thưởng +%lu Giọt Mực",
                          zreading_awards_medal_tier_name(next_t),
                          (unsigned long)zreading_awards_medal_reward(next_t));
                 ui_text_fixed_ink_vc(fb, card.x + 18, card.y + 224, 14, ptxt, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
@@ -1007,10 +1004,10 @@ static void render_salon(uint8_t *fb) {
     } else {
         /* Tab 2: Collectible Ex-Libris Seals & Hero Cover Frames (3 x 4) */
         char sum[64];
-        snprintf(sum, sizeof(sum), "Kho sưu tập: %lu / 12 ấn phẩm",
+        snprintf(sum, sizeof(sum), "Tàng thư cá nhân: %lu / 12 ấn phẩm",
                  (unsigned long)zreading_awards_total_relics_owned(&st));
         ui_text_fixed_ink_vc(fb, 36, 222, 16, sum, EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
-        ui_text_fixed_ink_vc(fb, 648, 222, 14, "Chạm vật phẩm đã mở để trang bị",
+        ui_text_fixed_ink_vc(fb, 648, 222, 14, "Chạm ấn phẩm đã mở để trang bị",
                              EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
 
         for (uint8_t id = 0; id < ZAWARD_RELIC_COUNT; ++id) {
@@ -1028,8 +1025,8 @@ static void render_salon(uint8_t *fb) {
             if (eq) ui_draw_round_rect(fb, ui_inset_rect(cell, 2), UI_PRESS_RADIUS_MD, UI_PRESS_INK);
 
             zaward_rarity_t rar = zreading_awards_relic_rarity(id);
-            const char *rtag = (rar == ZAWARD_SSR) ? "SSR" : (rar == ZAWARD_SR) ? "SR" : (rar == ZAWARD_R) ? "R" : "N";
-            ui_text_fixed_ink_vc(fb, cell.x + 12, cell.y + 18, 13, rtag, EPD_DRAW_ALIGN_LEFT,
+            const char *rtag = (rar == ZAWARD_SSR) ? "ĐỘC" : (rar == ZAWARD_SR) ? "TRÂN" : (rar == ZAWARD_R) ? "TUYỂN" : "PHỔ";
+            ui_text_fixed_ink_vc(fb, cell.x + 12, cell.y + 18, 12, rtag, EPD_DRAW_ALIGN_LEFT,
                                  owned ? UI_PRESS_INK : UI_PRESS_MUTED);
             if (eq) {
                 ui_fill_round_rect(fb, (EpdRect){ cell.x + cell.width - 84, cell.y + 8, 74, 20 }, 4, UI_PRESS_INK);
@@ -1050,11 +1047,116 @@ static void render_salon(uint8_t *fb) {
                                UI_PRESS_INK, UI_PRESS_RULE_LIGHT);
             } else {
                 ui_text_fixed_ink_vc(fb, cell.x + cell.width / 2, cell.y + 168, 13,
-                                     "Mở Túi Mù", EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
+                                     "Khai Ấn", EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
             }
         }
     }
 
+    ui_nav_draw(fb, 0);
+}
+
+static void draw_recap_paginated(uint8_t *fb, const char *text, int x, int y, int line_h,
+                                 int lines_per_page, int px, int max_w,
+                                 int page, int *out_total_pages) {
+    if (!text || !text[0]) {
+        if (out_total_pages) *out_total_pages = 1;
+        return;
+    }
+    int cur_line = 0;
+    const unsigned char *p = (const unsigned char *)text;
+    while (*p) {
+        if (*p == '\n') {
+            int row = cur_line - page * lines_per_page;
+            if (fb && row >= 0 && row < lines_per_page) { /* blank paragraph break */ }
+            ++cur_line;
+            ++p;
+            continue;
+        }
+        char line[192] = {0};
+        size_t used = 0, last_sp = 0, last_sp_src = 0;
+        while (p[used] && p[used] != '\n' && used + 5 < sizeof(line)) {
+            unsigned n = p[used] < 128 ? 1 : (p[used] & 0xE0) == 0xC0 ? 2 : (p[used] & 0xF0) == 0xE0 ? 3 : 4;
+            if (strnlen((const char *)p + used, n) < n) break;
+            memcpy(line + used, p + used, n);
+            line[used + n] = '\0';
+            if (ui_text_fixed_width_px(px, line) > max_w && used > 0) {
+                if (last_sp > 0) {
+                    line[last_sp] = '\0';
+                    used = last_sp_src;
+                } else {
+                    line[used] = '\0';
+                }
+                break;
+            }
+            if (n == 1 && p[used] == ' ') {
+                last_sp = used;
+                last_sp_src = used + 1;
+            }
+            used += n;
+        }
+        p += used;
+        while (*p == ' ') ++p;
+        int row = cur_line - page * lines_per_page;
+        if (fb && row >= 0 && row < lines_per_page && line[0]) {
+            ui_text_fixed_ink_vc(fb, x, y + row * line_h, px, line, EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
+        }
+        ++cur_line;
+    }
+    int total_pages = (cur_line + lines_per_page - 1) / lines_per_page;
+    if (total_pages < 1) total_pages = 1;
+    if (out_total_pages) *out_total_pages = total_pages;
+}
+
+static void render_recap(uint8_t *fb) {
+    zrecap_view_t rv;
+    zrecap_chapter_get(&rv);
+
+    ui_nav_status(fb);
+    ui_nav_back(fb, 36, 78);
+
+    char btitle[128];
+    snprintf(btitle, sizeof(btitle), "%s", rv.book_title);
+    for (size_t k = 0; btitle[k]; ++k) if (btitle[k] == '_') btitle[k] = ' ';
+    fit(btitle, 26, 444);
+    ui_text_fixed_vc(fb, 114, 100, 26, btitle, EPD_DRAW_ALIGN_LEFT, false);
+
+    char sub[96];
+    snprintf(sub, sizeof(sub), "Tóm tắt chương %u · Đến %u%%",
+             (unsigned)rv.chapter_no, (unsigned)rv.pct);
+    ui_text_fixed_ink_vc(fb, 114, 128, 14, sub, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+    ui_press_draw_icon_stamp(fb, recap_refresh_btn_rect(), UI_ICON_REFRESH_CW, false);
+    ui_press_draw_double_rule(fb, 36, 146, 612);
+
+    /* Authentic E-Ink Book Page Frame */
+    ui_press_draw_folio_card(fb, (EpdRect){ 36, 162, 612, 822 }, UI_PRESS_PAPER, UI_PRESS_BORDER);
+
+    char ctitle[128];
+    snprintf(ctitle, sizeof(ctitle), "%s", rv.chapter_title[0] ? rv.chapter_title : "Tóm Lược Chương Đọc");
+    fit(ctitle, 22, 540);
+    ui_text_fixed_vc(fb, 342, 194, 22, ctitle, EPD_DRAW_ALIGN_CENTER, false);
+    ui_press_draw_diamond_mark(fb, 342, 222, 5, UI_PRESS_CHARCOAL);
+
+    int total_pgs = 1;
+    draw_recap_paginated(NULL, rv.body, 54, 254, 34, 18, 22, 576, 0, &total_pgs);
+    if (s_recap_page >= total_pgs) s_recap_page = total_pgs - 1;
+    if (s_recap_page < 0) s_recap_page = 0;
+    s_recap_pages = total_pgs;
+    draw_recap_paginated(fb, rv.body, 54, 254, 34, 18, 22, 576, s_recap_page, &total_pgs);
+
+    if (total_pgs > 1) {
+        char pg_str[32];
+        snprintf(pg_str, sizeof(pg_str), "Trang %d / %d", s_recap_page + 1, total_pgs);
+        ui_text_fixed_ink_vc(fb, 342, 916, 15, pg_str, EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
+        ui_press_draw_btn(fb, (EpdRect){ 56, 894, 120, 40 }, "Trước", UI_ICON_CHEVRON_LEFT, false);
+        ui_press_draw_btn(fb, (EpdRect){ 508, 894, 120, 40 }, "Sau", UI_ICON_CHEVRON_RIGHT, false);
+    }
+
+    char st_lbl[96];
+    snprintf(st_lbl, sizeof(st_lbl), "%s", rv.status);
+    fit(st_lbl, 13, 576);
+    ui_text_fixed_ink_vc(fb, 342, 962, 13, st_lbl, EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
+
+    ui_press_draw_btn(fb, recap_read_cta_rect(), "Đọc tiếp từ vị trí này", UI_ICON_BOOK_OPEN, true);
     ui_nav_draw(fb, 0);
 }
 
@@ -1064,21 +1166,21 @@ static void render_epigraph_block(uint8_t *fb) {
     ui_fill_rect_fast((EpdRect){ ebox.x, ebox.y, ebox.width, 1 }, UI_PRESS_RULE_LIGHT, fb);
     ui_fill_rect_fast((EpdRect){ ebox.x, ebox.y + ebox.height - 1, ebox.width, 1 }, UI_PRESS_RULE_LIGHT, fb);
     ui_fill_rect_fast((EpdRect){ ebox.x, ebox.y, 3, ebox.height }, UI_PRESS_INK, fb);
-    ui_press_draw_quote_glyph(fb, ebox.x + 12, ebox.y + 12, UI_PRESS_CHARCOAL);
+    ui_press_draw_quote_glyph(fb, ebox.x + 12, ebox.y + 10, UI_PRESS_CHARCOAL);
 
     char quote_txt[160] = {0}, quote_auth[80] = {0};
     bool is_ai = false, is_loading = false;
     zquote_daily_get(quote_txt, sizeof(quote_txt), quote_auth, sizeof(quote_auth), &is_ai, &is_loading);
 
-    draw_wrapped_lines_press(fb, ebox.x + 40, ebox.y + 18, 21, 2, 17, ebox.width - 56,
+    draw_wrapped_lines_press(fb, ebox.x + 38, ebox.y + 18, 19, 2, 15, ebox.width - 48,
                              quote_txt, UI_PRESS_INK, true);
 
-    char attr[128];
-    snprintf(attr, sizeof(attr), "— %.56s · %s",
+    char attr[96];
+    snprintf(attr, sizeof(attr), "— %.38s · %s",
              quote_auth[0] ? quote_auth : "Tuyển tập",
-             is_loading ? "AI đang viết câu mới..." : (is_ai ? "AI · Chạm để đổi câu" : "Chạm để đổi câu"));
-    fit(attr, 13, ebox.width - 56);
-    ui_text_fixed_ink_vc(fb, ebox.x + ebox.width - 12, ebox.y + ebox.height - 12, 13, attr,
+             is_loading ? "AI đang viết..." : (is_ai ? "AI · Chạm đổi câu" : "Chạm đổi câu"));
+    fit(attr, 12, ebox.width - 46);
+    ui_text_fixed_ink_vc(fb, ebox.x + ebox.width - 10, ebox.y + ebox.height - 11, 12, attr,
                          EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
 }
 
@@ -1094,33 +1196,42 @@ static void render_root(uint8_t *fb) {
     zaward_state_t ast;
     zreading_awards_get_state(&ast);
 
-    /* 1. Bespoke Broadsheet Magazine Masthead (y=66..148) — Zero refresh button */
+    /* 1. Asymmetric Broadsheet Header: Left 2-Line Greeting | Right Calendar + Tap Quote (y=66..234) */
     static const char *const wd_full[] = {"Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"};
-    char kicker_l[72], kicker_r[64];
+    char date_kicker[64];
     int issue_no = s_reading_days_valid ? (s_date.tm_yday + 1) : 1;
     if (s_reading_days_valid) {
-        snprintf(kicker_l, sizeof(kicker_l), "SỐ %03d · %s, %d THÁNG %d",
-                 issue_no, wd_full[s_date.tm_wday], s_date.tm_mday, s_date.tm_mon + 1);
+        snprintf(date_kicker, sizeof(date_kicker), "%s, %d thg %d",
+                 wd_full[s_date.tm_wday], s_date.tm_mday, s_date.tm_mon + 1);
     } else {
-        snprintf(kicker_l, sizeof(kicker_l), "ZONHAND OS · ẤN BẢN ĐỌC SÁCH");
+        snprintf(date_kicker, sizeof(date_kicker), "zOnhand OS");
     }
-    snprintf(kicker_r, sizeof(kicker_r), "LV.%lu · %lu ĐIỂM MỰC",
-             (unsigned long)zreading_awards_level(ast.total_xp),
-             (unsigned long)ast.ink_points);
+    fit(date_kicker, 13, 182);
+    ui_text_fixed_ink_vc(fb, 36, 79, 13, date_kicker, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
 
-    const char *greet = "Chào buổi sáng";
+    const char *greet_l1 = "Chào";
+    const char *greet_l2 = "buổi sáng";
     if (s_reading_days_valid) {
-        if (s_date.tm_hour >= 18 || s_date.tm_hour < 5) greet = "Chào buổi tối";
-        else if (s_date.tm_hour >= 14) greet = "Chào buổi chiều";
-        else if (s_date.tm_hour >= 11) greet = "Chào buổi trưa";
+        if (s_date.tm_hour >= 18 || s_date.tm_hour < 5) greet_l2 = "buổi tối";
+        else if (s_date.tm_hour >= 14) greet_l2 = "buổi chiều";
+        else if (s_date.tm_hour >= 11) greet_l2 = "buổi trưa";
     }
-    char ear_bot[32];
-    snprintf(ear_bot, sizeof(ear_bot), "%lu/%d HUY HIỆU",
-             (unsigned long)zreading_awards_total_medals_unlocked(&ast), 24);
-    ui_press_draw_magazine_masthead(fb, kicker_l, kicker_r, greet,
-                                    "TẠP CHÍ ĐỌC", ear_bot, ast.equipped_seal);
+    int gpx = 38;
+    while (gpx > 26 && ui_text_fixed_width_px(gpx, greet_l2) > 180) --gpx;
+    ui_text_fixed_vc(fb, 36, 118, gpx, greet_l1, EPD_DRAW_ALIGN_LEFT, false);
+    ui_text_fixed_vc(fb, 37, 118, gpx, greet_l1, EPD_DRAW_ALIGN_LEFT, false);
+    ui_text_fixed_vc(fb, 36, 160, gpx, greet_l2, EPD_DRAW_ALIGN_LEFT, false);
+    ui_text_fixed_vc(fb, 37, 160, gpx, greet_l2, EPD_DRAW_ALIGN_LEFT, false);
 
-    /* 2. Weekly Reading Calendar Strip directly beneath Masthead (y=154..226) */
+    char ed_lbl[48];
+    snprintf(ed_lbl, sizeof(ed_lbl), "SỐ %03d · TẠP CHÍ ĐỌC", issue_no);
+    fit(ed_lbl, 12, 182);
+    ui_text_fixed_ink_vc(fb, 36, 206, 12, ed_lbl, EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
+
+    /* Center Vertical Hairline separating Left Greeting from Right Calendar + Quote */
+    ui_fill_rect_fast((EpdRect){ 226, 72, 1, 152 }, UI_PRESS_RULE_LIGHT, fb);
+
+    /* Upper Right Compact Weekly Calendar (T2..CN inside x=238..648) */
     uint32_t recent30[30] = {0};
     bool has_recent30 = book_ticket_recent_days(recent30);
     unsigned streak = compute_streak_days(recent30, has_recent30 && s_reading_days_valid);
@@ -1137,14 +1248,14 @@ static void render_root(uint8_t *fb) {
         if (pmu && pmu->time_synced && pmu->unix_sec >= 1704067200) now_sec = pmu->unix_sec;
     }
     for (int col = 0; col < 7; ++col) {
-        int cx = 68 + col * 91;
+        int cx = 268 + col * 58;
         bool is_today = (s_reading_days_valid && col == today_col);
         if (is_today) {
-            ui_fill_round_rect(fb, (EpdRect){ cx - 28, 156, 56, 68 }, UI_PRESS_RADIUS_SM, UI_PRESS_WASH);
-            ui_draw_round_rect(fb, (EpdRect){ cx - 28, 156, 56, 68 }, UI_PRESS_RADIUS_SM, UI_PRESS_INK);
-            ui_fill_rect_fast((EpdRect){ cx - 18, 221, 36, 3 }, UI_PRESS_INK, fb);
+            ui_fill_round_rect(fb, (EpdRect){ cx - 23, 74, 46, 66 }, UI_PRESS_RADIUS_SM, UI_PRESS_WASH);
+            ui_draw_round_rect(fb, (EpdRect){ cx - 23, 74, 46, 66 }, UI_PRESS_RADIUS_SM, UI_PRESS_INK);
+            ui_fill_rect_fast((EpdRect){ cx - 15, 137, 30, 3 }, UI_PRESS_INK, fb);
         }
-        ui_text_fixed_ink_vc(fb, cx, 169, 13, wd_short[col], EPD_DRAW_ALIGN_CENTER,
+        ui_text_fixed_ink_vc(fb, cx, 86, 12, wd_short[col], EPD_DRAW_ALIGN_CENTER,
                              is_today ? UI_PRESS_INK : UI_PRESS_MUTED);
         char dnum[8] = "--";
         bool active_day = false;
@@ -1156,40 +1267,41 @@ static void render_root(uint8_t *fb) {
             int ridx = 29 + delta;
             if (delta <= 0 && ridx >= 0 && ridx < 30 && recent30[ridx] > 0) active_day = true;
         }
-        ui_text_fixed_ink_vc(fb, cx, 193, 21, dnum, EPD_DRAW_ALIGN_CENTER,
+        ui_text_fixed_ink_vc(fb, cx, 108, 19, dnum, EPD_DRAW_ALIGN_CENTER,
                              (!s_reading_days_valid || col > today_col) ? UI_PRESS_MUTED : UI_PRESS_INK);
         if (active_day) {
-            ui_fill_rect_fast((EpdRect){ cx - 6, 211, 12, 4 }, UI_PRESS_CHARCOAL, fb);
+            ui_fill_rect_fast((EpdRect){ cx - 5, 127, 10, 4 }, UI_PRESS_CHARCOAL, fb);
         } else if (!is_today) {
-            ui_fill_rect_fast((EpdRect){ cx - 3, 212, 6, 2 }, UI_PRESS_RULE_LIGHT, fb);
+            ui_fill_rect_fast((EpdRect){ cx - 3, 128, 6, 2 }, UI_PRESS_RULE_LIGHT, fb);
         }
     }
+    ui_fill_rect_fast((EpdRect){ 238, 146, 410, 1 }, UI_PRESS_BORDER, fb);
 
-    /* 3. Tap-to-Cycle Quote Strip directly under Calendar (y=232..302) */
+    /* Lower Right Quote Strip directly beneath Calendar */
     render_epigraph_block(fb);
+    ui_press_draw_double_rule(fb, 36, 232, 612);
     HOME_STAGE("header");
 
-    /* 4. Giant Hero Book (Left 62%) + Professional Telemetry & Blind-Bag Shrine (Right 38%) */
+    /* 2. Giant Hero Showcase (Left x=36..436) + Clickable Crest & Pure Reading Ledger (Right x=460..648) */
     home_book_t *b = NULL, *rec = NULL, *deck[3] = {0};
     pick_home_books(&b, &rec, deck);
 
-    EpdRect raw_cov = hero_cover_rect();
-    if (continue_card_pressed()) raw_cov.y -= 3;
-    EpdRect cov_draw_rect = fit_cover_rect(b, raw_cov);
-    ui_press_draw_hero_collector_frame(fb, cov_draw_rect, ast.equipped_frame, ast.equipped_seal);
-    draw_home_cover_box(fb, b, cov_draw_rect, false);
+    EpdRect cov_box = hero_cover_rect();
+    if (continue_card_pressed()) cov_box.y -= 3;
+    ui_press_draw_hero_collector_frame(fb, cov_box, ast.equipped_frame, ast.equipped_seal);
+    draw_home_cover_crop(fb, b, cov_box, true);
 
-    /* Title + Progress + Action Buttons neatly anchored BELOW Giant Hero Cover */
+    /* Title + Progress + [Tóm tắt] | [Đọc tiếp] | [TTS] underneath Giant Hero Cover */
     if (b->path[0]) {
         char htitle[144];
         snprintf(htitle, sizeof(htitle), "%s", b->title);
         for (size_t k = 0; htitle[k]; ++k) if (htitle[k] == '_') htitle[k] = ' ';
-        fit(htitle, 22, 356);
-        ui_text_fixed_vc(fb, 36, 740, 22, htitle, EPD_DRAW_ALIGN_LEFT, false);
+        fit(htitle, 21, 398);
+        ui_text_fixed_vc(fb, 36, 744, 21, htitle, EPD_DRAW_ALIGN_LEFT, false);
 
         unsigned pct = b->has_progress ? b->progress.pct : 0;
         if (pct > 100u) pct = 100u;
-        EpdRect track = { 36, 766, 220, 6 };
+        EpdRect track = { 36, 767, 266, 6 };
         ui_fill_round_rect(fb, track, 3, UI_PRESS_TRACK);
         if (pct > 0u) {
             int fw = (int)((uint32_t)track.width * pct / 100u);
@@ -1199,201 +1311,189 @@ static void render_root(uint8_t *fb) {
         char p_lbl[48];
         if (b->has_progress) snprintf(p_lbl, sizeof(p_lbl), "%u%% · Ch.%u", pct, (unsigned)b->progress.chapter + 1);
         else snprintf(p_lbl, sizeof(p_lbl), "Chưa mở · 0%%");
-        fit(p_lbl, 14, 128);
-        ui_text_fixed_ink_vc(fb, 392, 768, 14, p_lbl, EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
+        fit(p_lbl, 14, 122);
+        ui_text_fixed_ink_vc(fb, 434, 769, 14, p_lbl, EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
 
+        ui_press_draw_btn(fb, hero_summary_btn_rect(), "Tóm tắt", UI_ICON_TEXT_ALIGN_START, false);
         ui_press_draw_btn(fb, continue_read_btn_rect(), "Đọc tiếp", UI_ICON_BOOK_OPEN, true);
-        ui_press_draw_btn(fb, continue_listen_pill_rect(), "Nghe TTS", UI_ICON_RADIO_TOWER, false);
+        ui_press_draw_btn(fb, continue_listen_pill_rect(), "TTS", UI_ICON_RADIO_TOWER, false);
     } else {
-        ui_text_fixed_vc(fb, 36, 740, 22, "Chào mừng tới zOnhand", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text_fixed_ink_vc(fb, 36, 768, 14, "Chép sách vào /sdcard/books hoặc tải online",
+        ui_text_fixed_vc(fb, 36, 744, 21, "Chào mừng tới zOnhand", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_fixed_ink_vc(fb, 36, 769, 14, "Chép sách vào /sdcard/books hoặc tải online",
                              EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
-        ui_press_draw_btn(fb, continue_read_btn_rect(), "Mở Z-Truyện", UI_ICON_BOOK_OPEN, true);
-        ui_press_draw_btn(fb, continue_listen_pill_rect(), "Nghe TTS", UI_ICON_RADIO_TOWER, false);
+        ui_press_draw_btn(fb, hero_summary_btn_rect(), "Tóm tắt", UI_ICON_TEXT_ALIGN_START, false);
+        ui_press_draw_btn(fb, continue_read_btn_rect(), "Z-Truyện", UI_ICON_BOOK_OPEN, true);
+        ui_press_draw_btn(fb, continue_listen_pill_rect(), "TTS", UI_ICON_RADIO_TOWER, false);
     }
 
-    /* Right Column: Unboxed Vertical Hairline Divider + Professional Reading Standards + Blind Bag */
-    ui_fill_rect_fast((EpdRect){ 408, 320, 1, 526 }, UI_PRESS_RULE_LIGHT, fb);
+    /* Right Column: Unboxed Vertical Hairline Divider + Clickable Ex-Libris Crest & Reading Ledger */
+    ui_fill_rect_fast((EpdRect){ 448, 248, 1, 592 }, UI_PRESS_RULE_LIGHT, fb);
 
-    int tx = 420, tw = 228;
+    int tx = 460, tw = 188, cx_r = 554;
     uint32_t cur_xp = 0, need_xp = 200;
     zreading_awards_level_progress(ast.total_xp, &cur_xp, &need_xp);
-    ui_text_fixed_ink_vc(fb, tx, 330, 12, "DANH HIỆU ĐỘC GIẢ", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+
+    ui_press_draw_home_crest(fb, cx_r, 290, 38, ast.equipped_seal, ast.ink_points >= ZAWARD_PULL_COST);
+
     char rank_lbl[48];
     snprintf(rank_lbl, sizeof(rank_lbl), "%s", zreading_awards_rank_title(ast.total_xp));
-    fit(rank_lbl, 17, 166);
-    ui_text_fixed_vc(fb, tx, 353, 17, rank_lbl, EPD_DRAW_ALIGN_LEFT, false);
-    char lv_lbl[32];
-    snprintf(lv_lbl, sizeof(lv_lbl), "Lv.%lu · %lu/%lu",
+    fit(rank_lbl, 16, tw);
+    ui_text_fixed_vc(fb, cx_r, 344, 16, rank_lbl, EPD_DRAW_ALIGN_CENTER, false);
+
+    char lv_lbl[48];
+    snprintf(lv_lbl, sizeof(lv_lbl), "Bậc %lu · %lu Giọt Mực",
              (unsigned long)zreading_awards_level(ast.total_xp),
-             (unsigned long)cur_xp, (unsigned long)need_xp);
-    ui_text_fixed_ink_vc(fb, tx, 376, 13, lv_lbl, EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
-    EpdRect xp_bar = { tx, 392, 162, 5 };
+             (unsigned long)ast.ink_points);
+    fit(lv_lbl, 13, tw);
+    ui_text_fixed_ink_vc(fb, cx_r, 365, 13, lv_lbl, EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
+
+    EpdRect xp_bar = { tx + 14, 382, 160, 5 };
     ui_fill_round_rect(fb, xp_bar, 2, UI_PRESS_TRACK);
     if (cur_xp > 0u) {
         int xpw = (int)((uint32_t)xp_bar.width * cur_xp / (need_xp ? need_xp : 200u));
         if (xpw < 4) xpw = 4;
         ui_fill_round_rect(fb, (EpdRect){ xp_bar.x, xp_bar.y, xpw, xp_bar.height }, 2, UI_PRESS_INK);
     }
-    ui_press_draw_ex_libris_seal(fb, 622, 360, 26,
-                                 ast.equipped_seal < 10u ? ast.equipped_seal : 0u,
-                                 ast.equipped_seal >= 10u, false);
-    ui_zen_draw_hairline(fb, tx, 408, tw);
+    ui_zen_draw_hairline(fb, tx, 398, tw);
 
-    /* Streak + Daily Habit 10-Block Segmented Meter */
-    char s_val[40];
+    /* Streak + Daily Habit 10-Segment Meter */
+    char s_val[48];
     snprintf(s_val, sizeof(s_val), "%02u", streak);
-    ui_text_fixed_vc(fb, tx, 434, 38, s_val, EPD_DRAW_ALIGN_LEFT, false);
-    ui_text_fixed_ink_vc(fb, tx + 64, 426, 14, "ngày liên tiếp", EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
+    ui_text_fixed_vc(fb, tx, 428, 38, s_val, EPD_DRAW_ALIGN_LEFT, false);
+    ui_text_fixed_ink_vc(fb, tx + 58, 420, 13, "ngày liên tiếp", EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
     unsigned best_s = ast.best_streak > streak ? ast.best_streak : streak;
     snprintf(s_val, sizeof(s_val), "Kỷ lục: %02u ngày", best_s);
-    ui_text_fixed_ink_vc(fb, tx + 64, 444, 13, s_val, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+    ui_text_fixed_ink_vc(fb, tx + 58, 438, 12, s_val, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
 
     unsigned goal_m = app_settings_home_goal_minutes();
     unsigned today_m = today_seconds() / 60u;
     unsigned goal_pct = goal_m ? (today_m * 100u / goal_m) : 0u;
     if (goal_pct > 100u) goal_pct = 100u;
     snprintf(s_val, sizeof(s_val), "Hôm nay: %u/%u ph", today_m, goal_m);
-    ui_text_fixed_ink_vc(fb, tx, 472, 14, s_val, EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
+    ui_text_fixed_ink_vc(fb, tx, 466, 13, s_val, EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
     snprintf(s_val, sizeof(s_val), "%u%%", goal_pct);
-    ui_text_fixed_ink_vc(fb, 648, 472, 14, s_val, EPD_DRAW_ALIGN_RIGHT, UI_PRESS_CHARCOAL);
+    ui_text_fixed_ink_vc(fb, 648, 466, 13, s_val, EPD_DRAW_ALIGN_RIGHT, UI_PRESS_CHARCOAL);
     int lit_segs = (int)(goal_pct / 10u);
     for (int sg = 0; sg < 10; ++sg) {
-        EpdRect sb = { tx + sg * 23, 490, 19, 8 };
+        EpdRect sb = { tx + sg * 19, 486, 15, 8 };
         ui_fill_round_rect(fb, sb, 2, (sg < lit_segs) ? UI_PRESS_INK : UI_PRESS_TRACK);
     }
-    ui_zen_draw_hairline(fb, tx, 512, tw);
+    if (goal_m > today_m) {
+        snprintf(s_val, sizeof(s_val), "Còn %u ph đạt mục tiêu", goal_m - today_m);
+    } else {
+        snprintf(s_val, sizeof(s_val), "Hoàn thành mục tiêu hôm nay!");
+    }
+    fit(s_val, 12, tw);
+    ui_text_fixed_ink_vc(fb, tx, 514, 12, s_val, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+    ui_zen_draw_hairline(fb, tx, 536, tw);
 
     /* 2x2 Professional Reading Telemetry Standards */
     book_ticket_totals_t totals = {0};
     (void)book_ticket_get_totals(&totals);
-    ui_fill_rect_fast((EpdRect){ tx + 114, 520, 1, 118 }, UI_PRESS_RULE_LIGHT, fb);
-    ui_fill_rect_fast((EpdRect){ tx, 578, tw, 1 }, UI_PRESS_RULE_LIGHT, fb);
+    ui_fill_rect_fast((EpdRect){ tx + 94, 548, 1, 174 }, UI_PRESS_RULE_LIGHT, fb);
+    ui_fill_rect_fast((EpdRect){ tx, 634, tw, 1 }, UI_PRESS_RULE_LIGHT, fb);
 
-    ui_text_fixed_ink_vc(fb, tx, 530, 12, "TỐC ĐỘ ĐỌC", EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
+    ui_text_fixed_ink_vc(fb, tx, 562, 12, "TỐC ĐỘ", EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
     if (totals.total_seconds >= 60u && totals.total_turns > 0u) {
         unsigned pph = (unsigned)((totals.total_turns * 3600ULL) / totals.total_seconds);
         snprintf(s_val, sizeof(s_val), "%u tr/h", pph);
     } else {
         snprintf(s_val, sizeof(s_val), "— tr/h");
     }
-    ui_text_fixed_vc(fb, tx, 554, 19, s_val, EPD_DRAW_ALIGN_LEFT, false);
+    fit(s_val, 18, 90);
+    ui_text_fixed_vc(fb, tx, 594, 18, s_val, EPD_DRAW_ALIGN_LEFT, false);
 
-    ui_text_fixed_ink_vc(fb, tx + 124, 530, 12, "ĐỀU ĐẶN 30N", EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
+    ui_text_fixed_ink_vc(fb, tx + 104, 562, 12, "ĐỀU ĐẶN", EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
     snprintf(s_val, sizeof(s_val), "%u%%", (unsigned)(active_30 * 100u / 30u));
-    ui_text_fixed_vc(fb, tx + 124, 554, 19, s_val, EPD_DRAW_ALIGN_LEFT, false);
+    ui_text_fixed_vc(fb, tx + 104, 594, 18, s_val, EPD_DRAW_ALIGN_LEFT, false);
 
-    ui_text_fixed_ink_vc(fb, tx, 594, 12, "TỔNG TRANG", EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
+    ui_text_fixed_ink_vc(fb, tx, 652, 12, "SỐ TRANG", EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
     snprintf(s_val, sizeof(s_val), "%lu tr", (unsigned long)totals.total_turns);
-    ui_text_fixed_vc(fb, tx, 618, 19, s_val, EPD_DRAW_ALIGN_LEFT, false);
+    fit(s_val, 18, 90);
+    ui_text_fixed_vc(fb, tx, 684, 18, s_val, EPD_DRAW_ALIGN_LEFT, false);
 
-    ui_text_fixed_ink_vc(fb, tx + 124, 594, 12, "TỔNG GIỜ ĐỌC", EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
+    ui_text_fixed_ink_vc(fb, tx + 104, 652, 12, "TỔNG GIỜ", EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
     if (totals.total_seconds >= 3600u) {
         unsigned tenths = (unsigned)((totals.total_seconds * 10ULL) / 3600ULL);
-        snprintf(s_val, sizeof(s_val), "%u.%u giờ", tenths / 10u, tenths % 10u);
+        snprintf(s_val, sizeof(s_val), "%u.%u h", tenths / 10u, tenths % 10u);
     } else {
         snprintf(s_val, sizeof(s_val), "%lu ph", (unsigned long)(totals.total_seconds / 60ULL));
     }
-    ui_text_fixed_vc(fb, tx + 124, 618, 19, s_val, EPD_DRAW_ALIGN_LEFT, false);
-    ui_zen_draw_hairline(fb, tx, 646, tw);
+    fit(s_val, 18, 84);
+    ui_text_fixed_vc(fb, tx + 104, 684, 18, s_val, EPD_DRAW_ALIGN_LEFT, false);
+    ui_zen_draw_hairline(fb, tx, 732, tw);
 
-    /* Next Medal Milestone Teaser */
+    /* Next Achievement Milestone Progress (replaces bottom gacha voucher) */
     uint8_t nm_id = 0, nm_tier = 1;
     uint32_t nm_cur = 0, nm_tgt = 1;
-    ui_text_fixed_ink_vc(fb, tx, 660, 12, "THÀNH TÍCH KẾ TIẾP", EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
+    ui_text_fixed_ink_vc(fb, tx, 750, 12, "DẤU ẤN KẾ TIẾP", EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
     snprintf(s_val, sizeof(s_val), "%lu/24", (unsigned long)zreading_awards_total_medals_unlocked(&ast));
-    ui_text_fixed_ink_vc(fb, 648, 660, 12, s_val, EPD_DRAW_ALIGN_RIGHT, UI_PRESS_INK);
+    ui_text_fixed_ink_vc(fb, 648, 750, 12, s_val, EPD_DRAW_ALIGN_RIGHT, UI_PRESS_INK);
     if (zreading_awards_find_next_milestone(&ast, &nm_id, &nm_tier, &nm_cur, &nm_tgt)) {
         char mname[48];
         snprintf(mname, sizeof(mname), "%s (%s)",
                  zreading_awards_medal_name(nm_id),
                  zreading_awards_medal_tier_name(nm_tier));
         fit(mname, 14, tw);
-        ui_text_fixed_ink_vc(fb, tx, 682, 14, mname, EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
-        snprintf(s_val, sizeof(s_val), "%lu/%lu · +%lu ĐM",
+        ui_text_fixed_ink_vc(fb, tx, 776, 14, mname, EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
+        snprintf(s_val, sizeof(s_val), "%lu/%lu · +%lu GM",
                  (unsigned long)nm_cur, (unsigned long)nm_tgt,
                  (unsigned long)zreading_awards_medal_reward(nm_tier));
-        ui_text_fixed_ink_vc(fb, tx, 702, 12, s_val, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
-        EpdRect mb = { tx, 715, tw, 5 };
-        ui_fill_round_rect(fb, mb, 2, UI_PRESS_TRACK);
+        ui_text_fixed_ink_vc(fb, tx, 798, 12, s_val, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+        EpdRect mb = { tx, 818, tw, 6 };
+        ui_fill_round_rect(fb, mb, 3, UI_PRESS_TRACK);
         uint32_t mp = nm_tgt ? (nm_cur * 100u / nm_tgt) : 0u;
         if (mp > 100u) mp = 100u;
         if (mp > 0u) {
             int mw_f = (int)((uint32_t)mb.width * mp / 100u);
-            if (mw_f < 4) mw_f = 4;
-            ui_fill_round_rect(fb, (EpdRect){ mb.x, mb.y, mw_f, mb.height }, 2, UI_PRESS_INK);
+            if (mw_f < 6) mw_f = 6;
+            ui_fill_round_rect(fb, (EpdRect){ mb.x, mb.y, mw_f, mb.height }, 3, UI_PRESS_INK);
         }
     } else {
-        ui_text_fixed_ink_vc(fb, tx, 684, 15, "Đạt trọn 24/24 Huy Chương!", EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
-    }
-
-    /* Blind-Bag Gacha Collector Shrine Card */
-    EpdRect vcard = blind_bag_voucher_rect();
-    bool can_pull = (ast.ink_points >= ZAWARD_PULL_COST);
-    ui_press_draw_folio_card(fb, vcard, can_pull ? UI_PRESS_CHARCOAL : UI_PRESS_WASH, UI_PRESS_INK);
-    ui_text_fixed_ink_vc(fb, vcard.x + 12, vcard.y + 20, 12, "TÚI MÙ NHÂN PHẨM",
-                         EPD_DRAW_ALIGN_LEFT, can_pull ? UI_PRESS_RULE_LIGHT : UI_PRESS_MUTED);
-    snprintf(s_val, sizeof(s_val), "%lu Điểm Mực", (unsigned long)ast.ink_points);
-    ui_text_fixed_vc(fb, vcard.x + 12, vcard.y + 46, 20, s_val, EPD_DRAW_ALIGN_LEFT, can_pull);
-    if (can_pull) {
-        EpdRect cta = { vcard.x + 10, vcard.y + 72, vcard.width - 20, 32 };
-        ui_fill_round_rect(fb, cta, 6, UI_PRESS_PAPER);
-        snprintf(s_val, sizeof(s_val), "Xé túi mù (%lu lượt) ›",
-                 (unsigned long)(ast.ink_points / ZAWARD_PULL_COST));
-        fit(s_val, 14, cta.width - 10);
-        ui_text_fixed_vc(fb, cta.x + cta.width / 2, cta.y + cta.height / 2, 14,
-                         s_val, EPD_DRAW_ALIGN_CENTER, false);
-    } else {
-        EpdRect pb = { vcard.x + 12, vcard.y + 70, vcard.width - 24, 6 };
-        ui_fill_round_rect(fb, pb, 3, UI_PRESS_TRACK);
-        int pfw = (int)((uint32_t)pb.width * ast.ink_points / ZAWARD_PULL_COST);
-        if (pfw > 0) ui_fill_round_rect(fb, (EpdRect){ pb.x, pb.y, pfw, pb.height }, 3, UI_PRESS_INK);
-        snprintf(s_val, sizeof(s_val), "%lu/100 ĐM · Mở Huy hiệu ›", (unsigned long)ast.ink_points);
-        ui_text_fixed_ink_vc(fb, vcard.x + 12, vcard.y + 92, 12, s_val,
-                             EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
+        ui_text_fixed_ink_vc(fb, tx, 778, 15, "Đạt trọn 24/24 Dấu Ấn!", EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
     }
     HOME_STAGE("card_hero");
 
-    /* 5. Bottom Exhibition Row: Left 1/3 Pick Cover + Right 2/3 Stacked Playing Cards (NO titles, NO 3-tool strip) */
-    ui_fill_rect_fast((EpdRect){ 36, 858, 612, 1 }, UI_PRESS_BORDER, fb);
-    ui_text_fixed_ink_vc(fb, 36, 875, 14, "GỢI Ý HÔM NAY", EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
-    ui_fill_rect_fast((EpdRect){ 244, 868, 1, 212 }, UI_PRESS_RULE_LIGHT, fb);
-    ui_text_fixed_ink_vc(fb, 260, 875, 14, "ĐỌC GẦN ĐÂY", EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
-    ui_text_fixed_ink_vc(fb, 648, 875, 14, "Tất cả sách ›", EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
+    /* 3. Bottom Equal-Height Bookshelf Row: 1/3 Pick + 2/3 Three Receding Perspective Books (NO titles) */
+    ui_fill_rect_fast((EpdRect){ 36, 852, 612, 1 }, UI_PRESS_BORDER, fb);
+    ui_text_fixed_ink_vc(fb, 36, 870, 14, "GỢI Ý HÔM NAY", EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
+    ui_fill_rect_fast((EpdRect){ 236, 862, 1, 202 }, UI_PRESS_RULE_LIGHT, fb);
+    ui_text_fixed_ink_vc(fb, 252, 870, 14, "ĐỌC GẦN ĐÂY", EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
+    ui_text_fixed_ink_vc(fb, 648, 870, 14, "Tất cả sách ›", EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
 
-    /* Left 1/3 Recommended Spotlight Cover */
-    EpdRect pick_slot = { 58, 894, 134, 180 };
+    /* Left 1/3 Recommended Cover flush on the Bookshelf Ledge */
+    EpdRect pick_slot = { 52, 890, 134, 176 };
     if (rec && rec->path[0]) {
-        EpdRect pr = fit_cover_rect(rec, pick_slot);
-        ui_press_draw_cover_shadow(fb, pr, 4);
-        draw_home_cover_box(fb, rec, pr, false);
-        ui_fill_round_rect(fb, (EpdRect){ pr.x + pr.width - 54, pr.y + 6, 48, 20 }, 4, UI_PRESS_INK);
-        ui_text_fixed_vc(fb, pr.x + pr.width - 30, pr.y + 16, 11, "GỢI Ý", EPD_DRAW_ALIGN_CENTER, true);
+        draw_home_cover_crop(fb, rec, pick_slot, false);
+        ui_press_draw_bookshelf_edge(fb, pick_slot, 5, UI_PRESS_INK, 0xA0u);
+        ui_fill_round_rect(fb, (EpdRect){ pick_slot.x + pick_slot.width - 54, pick_slot.y + 6, 48, 20 }, 4, UI_PRESS_INK);
+        ui_text_fixed_vc(fb, pick_slot.x + pick_slot.width - 30, pick_slot.y + 16, 11, "GỢI Ý", EPD_DRAW_ALIGN_CENTER, true);
     } else {
-        ui_press_draw_cover_shadow(fb, pick_slot, 4);
         ui_press_draw_book_cover(fb, pick_slot, "Z-Truyện", "Online", 77u);
+        ui_press_draw_bookshelf_edge(fb, pick_slot, 5, UI_PRESS_INK, 0xA0u);
     }
 
-    /* Right 2/3 Three Overlapping Playing-Card Recent Covers (back-to-front, title-free) */
-    for (int idx = 2; idx >= 0; --idx) {
+    /* Right 2/3 Three Standing Covers with Equal 176px Height & Receding Perspective Width/Page-Edge */
+    static const int s_edge_w[3] = { 6, 5, 4 };
+    static const uint8_t s_edge_border[3] = { UI_PRESS_INK, UI_PRESS_CHARCOAL, UI_PRESS_BORDER };
+    static const uint8_t s_edge_shadow[3] = { 0xA0u, 0xB0u, 0xC0u };
+    for (int idx = 0; idx < 3; ++idx) {
         EpdRect card = deck_card_rect(idx);
         home_book_t *db = deck[idx];
         if (db && db->path[0]) {
-            EpdRect dr = fit_cover_rect(db, card);
-            int rad = (dr.width >= 140) ? 14 : 10;
-            ui_fill_round_rect(fb, (EpdRect){ dr.x - 3, dr.y - 3, dr.width + 6, dr.height + 6 },
-                               rad + 2, UI_PRESS_PAPER);
-            ui_press_draw_cover_shadow(fb, dr, 4);
-            draw_home_cover_box(fb, db, dr, false);
-            ui_draw_round_rect(fb, dr, rad, UI_PRESS_CHARCOAL);
+            draw_home_cover_crop(fb, db, card, (idx % 2) != 0);
+            ui_press_draw_bookshelf_edge(fb, card, s_edge_w[idx], s_edge_border[idx], s_edge_shadow[idx]);
         } else {
-            ui_fill_round_rect(fb, (EpdRect){ card.x - 3, card.y - 3, card.width + 6, card.height + 6 },
-                               UI_PRESS_RADIUS_MD, UI_PRESS_PAPER);
             ui_press_draw_folio_card(fb, card, UI_PRESS_WASH, UI_PRESS_RULE_LIGHT);
+            ui_press_draw_bookshelf_edge(fb, card, s_edge_w[idx], UI_PRESS_RULE_LIGHT, 0xD0u);
             ui_text_fixed_ink_vc(fb, card.x + card.width / 2, card.y + card.height / 2, 13,
                                  "Trống", EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
         }
     }
+
+    /* Continuous Physical Bookshelf Plank & Cast Underside Shadow spanning y=1066..1071 */
+    ui_fill_rect_fast((EpdRect){ 36, 1066, 612, 2 }, UI_PRESS_CHARCOAL, fb);
+    ui_fill_rect_fast((EpdRect){ 40, 1068, 608, 3 }, UI_PRESS_RULE_LIGHT, fb);
     HOME_STAGE("pick_card");
 
     ui_nav_draw(fb, 0);
@@ -1478,9 +1578,9 @@ static void render(app_ctx_t *ctx,uint8_t *fb) {
     (void)ctx;ui_clear_page(fb);ui_fill_rect_fast((EpdRect){0,0,UI_LOCK_WIDTH,UI_LOCK_HEIGHT},0xff,fb);
     if(s_view==HOME_GOAL){s_widget_trail.valid=s_time_trail.valid=false;}
     s_widget_phase=s_time_phase=clock_phase_now(&s_date);
-    if(s_view==HOME_ROOT)render_root(fb);else if(s_view==HOME_SALON)render_salon(fb);else if(s_view==HOME_GOAL)render_goal(fb);else if(s_view==HOME_TIME)render_time(fb);else render_components(fb);
+    if(s_view==HOME_ROOT)render_root(fb);else if(s_view==HOME_SALON)render_salon(fb);else if(s_view==HOME_RECAP)render_recap(fb);else if(s_view==HOME_GOAL)render_goal(fb);else if(s_view==HOME_TIME)render_time(fb);else render_components(fb);
     if(s_press_pending && !continue_card_pressed())ui_draw_selected_round_rect(fb,s_pressed,s_pressed.width==60?30:s_pressed.width==64?32:s_pressed.width==86?43:s_pressed.height==76?38:10);
-    if(s_view!=HOME_ROOT && s_view!=HOME_SALON)ui_nav_draw(fb,0);
+    if(s_view!=HOME_ROOT && s_view!=HOME_SALON && s_view!=HOME_RECAP)ui_nav_draw(fb,0);
 }
 static enum EpdDrawError present_clock_area(app_ctx_t *ctx,EpdRect area) {
     // 脏行和脏列交集包含未变化灰底，必须使用等灰保持表，不能重刷该矩形。
@@ -1650,10 +1750,6 @@ static app_redraw_t on_tick(app_ctx_t *ctx) {
         s_area = epigraph_card_rect();
         return APP_REDRAW_AREA;
     }
-    if(s_view==HOME_SALON && s_bag_stage==BAG_TEARING && ctx->now_ms >= s_bag_tear_until_ms) {
-        s_bag_stage = BAG_REVEALED;
-        return APP_REDRAW_PAGE;
-    }
     if(s_view==HOME_ROOT && s_cover_next < 5) {
         home_book_t *hero_b=NULL, *pick_b=NULL, *deck_b[3]={0};
         pick_home_books(&hero_b, &pick_b, deck_b);
@@ -1663,13 +1759,20 @@ static app_redraw_t on_tick(app_ctx_t *ctx) {
         if(b && b->path[0] && !b->cover) {
             int slot = (b == &s_current) ? 0 : (int)(b - s_recent) + 1;
             if(slot >= 0 && slot < 7 && load_cover(b, slot)) {
-                s_area = (idx == 0) ? (EpdRect){34, 308, 326, 424} : bottom_shelf_rect();
+                s_area = (idx == 0) ? (EpdRect){46, 236, 376, 504} : bottom_shelf_rect();
                 return APP_REDRAW_AREA;
             }
             if(s_cover_waiting) --s_cover_next;
         }
         return APP_REDRAW_NONE;
     }
+    }
+    if(s_view==HOME_SALON && s_bag_stage==BAG_TEARING && ctx->now_ms >= s_bag_tear_until_ms) {
+        s_bag_stage = BAG_REVEALED;
+        return APP_REDRAW_PAGE;
+    }
+    if(s_view==HOME_RECAP && zrecap_chapter_take_dirty()) {
+        return APP_REDRAW_PAGE;
     }
     if(s_view==HOME_COMPONENT&&s_component_pending){s_area=s_component_dirty;return APP_REDRAW_AREA;}
     if(s_view==HOME_TIME){
@@ -1699,13 +1802,13 @@ static app_redraw_t on_tick(app_ctx_t *ctx) {
 #endif
         return APP_REDRAW_NONE;
     }
-    if(s_view==HOME_GOAL||s_view==HOME_SALON)return APP_REDRAW_NONE;
+    if(s_view==HOME_GOAL||s_view==HOME_SALON||s_view==HOME_RECAP)return APP_REDRAW_NONE;
     home_book_t *books[3];unsigned n=folder_books(books);
     if(s_cover_next<n+1) {
         unsigned i=s_cover_next++;home_book_t *b=i?books[i-1]:featured();
         if(b->path[0]&&!b->cover) {
             int slot=b==&s_current?0:(int)(b-s_recent)+1;
-            if(load_cover(b,slot)&&!i&&s_view==HOME_ROOT){s_area=(EpdRect){34,308,326,424};return APP_REDRAW_AREA;}
+            if(load_cover(b,slot)&&!i&&s_view==HOME_ROOT){s_area=(EpdRect){46,236,376,504};return APP_REDRAW_AREA;}
             if(s_cover_waiting)--s_cover_next;
         }
         return APP_REDRAW_NONE;
@@ -1724,10 +1827,15 @@ static app_redraw_t on_tick(app_ctx_t *ctx) {
 static bool hit(EpdRect r,int x,int y) {return x>=r.x&&x<r.x+r.width&&y>=r.y&&y<r.y+r.height;}
 static EpdRect control(int x,int y) {
     if(s_view==HOME_ROOT) {
+        if(hit(hero_summary_btn_rect(),x,y))return hero_summary_btn_rect();
         if(hit(continue_listen_pill_rect(),x,y))return continue_listen_pill_rect();
-        if(featured()->path[0] && hit(continue_card_hit_rect(),x,y))return hero_cover_rect();
-        if(hit(blind_bag_voucher_rect(),x,y))return blind_bag_voucher_rect();
+        if(hit(continue_read_btn_rect(),x,y))return continue_read_btn_rect();
+        if(featured()->path[0] && hit(hero_cover_rect(),x,y))return hero_cover_rect();
+        if(hit(telemetry_rank_hit_rect(),x,y))return (EpdRect){514,250,80,80};
     }else if(hit((EpdRect){36,78,60,60},x,y))return(EpdRect){0}; // 共享圆圈反馈负责题头返回，避免再叠错位框。/ Shared circle feedback owns header backs; do not add a shifted frame.
+    if(s_view==HOME_RECAP) {
+        if(hit(recap_read_cta_rect(),x,y))return recap_read_cta_rect();
+    }
     if(s_view==HOME_SALON && s_salon_tab==0) {
         if(s_bag_stage==BAG_SEALED && hit((EpdRect){48,788,588,62},x,y))return (EpdRect){48,788,588,62};
         if(s_bag_stage==BAG_REVEALED) {
@@ -1813,6 +1921,32 @@ static app_redraw_t on_gesture(app_ctx_t *ctx,const ui_gesture_event_t *ev) {
             return APP_REDRAW_PAGE;
         }else {const uint8_t presets[]={15,30,60};for(int i=0;i<3;++i)if(hit((EpdRect){36+i*214,920,184,56},x,y))s_goal_draft=presets[i];}
         if(old!=s_goal_draft){s_area=(EpdRect){36,198,612,830};return APP_REDRAW_AREA;}
+    }else if(s_view==HOME_RECAP) {
+        int tab=ui_nav_hit(x,y);if(tab>=0){ui_nav_request(ctx,tab);return APP_REDRAW_NONE;}
+        if(hit(recap_refresh_btn_rect(),x,y)) {
+            home_book_t *hb = featured();
+            s_recap_page = 0;
+            zrecap_chapter_start(hb->path, hb->title,
+                                 hb->has_progress ? hb->progress.chapter : 0u,
+                                 hb->has_progress ? hb->progress.byte_off : 0u,
+                                 hb->has_progress ? hb->progress.pct : 0u, true);
+            return APP_REDRAW_PAGE;
+        }
+        if(s_recap_pages > 1) {
+            if(hit((EpdRect){56,894,120,40},x,y) && s_recap_page > 0) {
+                --s_recap_page; return APP_REDRAW_PAGE;
+            }
+            if(hit((EpdRect){508,894,120,40},x,y) && s_recap_page + 1 < s_recap_pages) {
+                ++s_recap_page; return APP_REDRAW_PAGE;
+            }
+        }
+        if(hit(recap_read_cta_rect(),x,y)) {
+            home_book_t *hb = featured();
+            if(hb && hb->path[0] && app_book_request_open_from_home(hb->path)) {
+                ui_nav_request(ctx,1); return APP_REDRAW_NONE;
+            }
+            s_view = HOME_ROOT; return APP_REDRAW_PAGE;
+        }
     }else if(s_view==HOME_SALON) {
         int tab=ui_nav_hit(x,y);if(tab>=0){ui_nav_request(ctx,tab);return APP_REDRAW_NONE;}
         EpdRect stabs = salon_tabs_rect();
@@ -1877,8 +2011,11 @@ static app_redraw_t on_gesture(app_ctx_t *ctx,const ui_gesture_event_t *ev) {
         }
     }else {
         int tab=ui_nav_hit(x,y);if(tab>=0){ui_nav_request(ctx,tab);return APP_REDRAW_NONE;}
-        if(hit(masthead_seal_hit_rect(),x,y) || hit(telemetry_rank_hit_rect(),x,y)) {
-            s_view=HOME_SALON; s_salon_tab=2; s_bag_stage=BAG_SEALED; s_save_error=false; return APP_REDRAW_PAGE;
+        if(hit(telemetry_rank_hit_rect(),x,y)) {
+            zaward_state_t ast_chk; zreading_awards_get_state(&ast_chk);
+            s_view=HOME_SALON;
+            s_salon_tab=(ast_chk.ink_points >= ZAWARD_PULL_COST) ? 0 : 2;
+            s_bag_stage=BAG_SEALED; s_save_error=false; return APP_REDRAW_PAGE;
         }
         if(hit(epigraph_card_rect(),x,y)) {
             if(zquote_daily_trigger_refresh(featured()->title, featured()->author)) {
@@ -1890,9 +2027,7 @@ static app_redraw_t on_gesture(app_ctx_t *ctx,const ui_gesture_event_t *ev) {
             refresh_days();s_goal_draft=app_settings_home_goal_minutes();s_view=HOME_GOAL;s_save_error=false;return APP_REDRAW_PAGE;
         }
         if(hit(salon_entry_hit_rect(),x,y)) {
-            s_view=HOME_SALON;
-            s_salon_tab=hit(blind_bag_voucher_rect(),x,y)?0:1;
-            s_bag_stage=BAG_SEALED; s_save_error=false; return APP_REDRAW_PAGE;
+            s_view=HOME_SALON; s_salon_tab=1; s_bag_stage=BAG_SEALED; s_save_error=false; return APP_REDRAW_PAGE;
         }
         if(hit(pick_all_link_rect(),x,y)) {
             ui_nav_request(ctx,1);return APP_REDRAW_NONE;
@@ -1913,13 +2048,22 @@ static app_redraw_t on_gesture(app_ctx_t *ctx,const ui_gesture_event_t *ev) {
                 ui_nav_request(ctx,1);return APP_REDRAW_NONE;
             }
         }
+        if(hit(hero_summary_btn_rect(),x,y)) {
+            s_recap_page = 0;
+            zrecap_chapter_start(hb ? hb->path : "", hb ? hb->title : "",
+                                 (hb && hb->has_progress) ? hb->progress.chapter : 0u,
+                                 (hb && hb->has_progress) ? hb->progress.byte_off : 0u,
+                                 (hb && hb->has_progress) ? hb->progress.pct : 0u, false);
+            s_view = HOME_RECAP;
+            return APP_REDRAW_PAGE;
+        }
         if(hit(continue_listen_pill_rect(),x,y)) {
             const char *txt=s_excerpt[0]?s_excerpt:(hb&&hb->title[0]?hb->title:"Xin chào zOnhand OS");
             app_tts_player_set_source(hb&&hb->title[0]?hb->title:"zOnhand",txt,true);
             ctx->request_app=&app_tts_player;
             return APP_REDRAW_NONE;
         }
-        if(hit(continue_card_hit_rect(),x,y)) {
+        if(hit(continue_read_btn_rect(),x,y) || hit(continue_card_hit_rect(),x,y)) {
             if(hb && hb->path[0] && app_book_request_open_from_home(hb->path)){
 #if KIIKO_BOARD_METALIO47
                 (void)metalio_haptic_click();

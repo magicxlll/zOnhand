@@ -177,8 +177,15 @@ void ui_press_draw_magazine_masthead(uint8_t *fb, const char *kicker_left, const
 /// Equippable Hero Cover collector frame (0=corner ticks, 1=SR brass double frame, 2=SSR museum mat + seal).
 void ui_press_draw_hero_collector_frame(uint8_t *fb, EpdRect cov_box, uint8_t frame_style, uint8_t equipped_seal_id);
 
-/// Artisanal paper Blind Bag ("Túi Mù Nhân Phẩm") in sealed or tearing state.
+/// Artisanal paper Blind Bag ("Phong Bì Tàng Thư") in sealed or tearing state.
 void ui_press_draw_blind_bag(uint8_t *fb, EpdRect bag_box, bool tearing);
+
+/// Clickable Home heraldic reader crest (equipped Ex-Libris seal or open-book crest + optional '+1' wax dot).
+void ui_press_draw_home_crest(uint8_t *fb, int cx, int cy, int r, uint8_t equipped_seal_id, bool ready_to_open);
+
+/// Realistic 3D page-block edge & cast depth shadow along right edge of equal-height bookshelf covers.
+void ui_press_draw_bookshelf_edge(uint8_t *fb, EpdRect book_rect, int page_edge_w,
+                                  uint8_t border_gray, uint8_t shadow_gray);
 
 #ifdef __cplusplus
 }
