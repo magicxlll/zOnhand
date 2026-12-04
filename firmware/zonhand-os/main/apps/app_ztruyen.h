@@ -25,6 +25,9 @@ extern const app_desc_t app_ztruyen;
 typedef void (*app_ztruyen_tts_fn_t)(const char *title, const char *text);
 void app_ztruyen_set_tts_handler(app_ztruyen_tts_fn_t fn);
 
+/// Request opening Z-Truyen directly on a specific tab (0=Novel, 1=Comic, 2=GDrive).
+void app_ztruyen_open_tab(int tab);
+
 #ifdef __cplusplus
 }
 #endif

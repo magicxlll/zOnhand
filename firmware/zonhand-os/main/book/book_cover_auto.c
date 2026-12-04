@@ -124,6 +124,36 @@ static int text_width(int px, const char *text) {
     return ui_font_has_text(text) ? ui_font_text_width_px(px, text) : ttf_text_width_px(px, text);
 }
 
+static void sanitize_auto_cover_text(const char *in, char *out, size_t cap, const char *fallback) {
+    if (!cap) return;
+    out[0] = '\0';
+    if (!in || !*in) return;
+    bool full_font = ui_font_has_text(in) || ttf_font_slot_has_text(TTF_FONT_SLOT_SYSTEM, in);
+    size_t n = 0;
+    const unsigned char *p = (const unsigned char *)in;
+    while (*p && n + 4 < cap) {
+        if (*p < 0x80) {
+            if (*p >= 0x20 && *p <= 0x7E) out[n++] = (*p == '_') ? ' ' : (char)*p;
+            ++p;
+        } else {
+            size_t cb = (*p & 0xe0) == 0xc0 ? 2 : (*p & 0xf0) == 0xe0 ? 3 : 4;
+            if (strnlen((const char *)p, cb) < cb) break;
+            char cp[5] = {0};
+            memcpy(cp, p, cb);
+            if (full_font || ui_font_has_text(cp) || ttf_font_slot_has_text(TTF_FONT_SLOT_SYSTEM, cp)) {
+                memcpy(out + n, cp, cb);
+                n += cb;
+            }
+            p += cb;
+        }
+    }
+    out[n] = '\0';
+    const char *s = out;
+    while (*s == ' ' || *s == '-' || *s == '.') ++s;
+    if (*s && s != out) memmove(out, s, strlen(s) + 1);
+    else if (!*s) snprintf(out, cap, "%s", fallback ? fallback : "");
+}
+
 static void draw_text(cover_canvas_t *c, int x, int top, int px, const char *text,
                       enum EpdFontFlags align, uint8_t fg, uint8_t bg) {
     if (!text || !*text) return;
@@ -322,11 +352,15 @@ bool book_auto_cover_render(const char *identity, const char *title, const char 
     if (!scratch) return false;
     memset(scratch, 0xff, (size_t)stride * epd_height());
     cover_canvas_t canvas = {.fb = scratch, .width = width, .height = height, .stride = stride};
+    char safe_title[COVER_TEXT_CAP];
+    char safe_author[COVER_TEXT_CAP] = {0};
+    sanitize_auto_cover_text(title, safe_title, sizeof(safe_title), "Ebook");
+    if (author && *author) sanitize_auto_cover_text(author, safe_author, sizeof(safe_author), "");
     uint64_t seed = cover_seed(identity);
     switch (seed % 3u) {
-        case 0: dark_library(&canvas, title, author, seed); break;
-        case 1: modern_whitespace(&canvas, title, author, seed); break;
-        default: split_dark_cover(&canvas, title, author, seed); break;
+        case 0: dark_library(&canvas, safe_title, safe_author, seed); break;
+        case 1: modern_whitespace(&canvas, safe_title, safe_author, seed); break;
+        default: split_dark_cover(&canvas, safe_title, safe_author, seed); break;
     }
     for (unsigned y = 0; y < height; ++y)
         for (unsigned x = 0; x < width; ++x)

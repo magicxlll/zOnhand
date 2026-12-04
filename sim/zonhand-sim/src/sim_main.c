@@ -504,7 +504,7 @@ void vTaskDelay(uint32_t ticks) {
             }
         }
 
-        // Automated E2E Regression Suite for zOnhand OS v2.0.0-zn
+        // Automated E2E Regression Suite for zOnhand OS v2.0.0-zn (BookMuse E-Ink DNA)
         if (s_test_mode) {
             s_test_frame++;
             if (s_test_frame == 12) {
@@ -512,59 +512,54 @@ void vTaskDelay(uint32_t ticks) {
                 mkdir("build/qa", 0755);
                 sim_save_screen_bmp("build/qa/01_home.bmp");
             } else if (s_test_frame == 18) {
-                printf("[Test] 1. Entering Z-Truyen Online via Books -> + Nhập sách...\n");
-                schedule_injected_tap(256, 1150, 2);
-            } else if (s_test_frame == 30) {
-                schedule_injected_tap(588, 120, 2);
-            } else if (s_test_frame == 40) {
-                schedule_injected_tap(342, 260, 2);
-            } else if (s_test_frame == 88) {
+                printf("[Test] 1. Navigating to Library pill tab & Z-Truyen FAB...\n");
+                schedule_injected_tap(220, 1150, 2); /* Tab 1: Library */
+            } else if (s_test_frame == 34) {
+                sim_save_screen_bmp("build/qa/07_library.bmp");
+                schedule_injected_tap(608, 1153, 2); /* Detached Search/Explore FAB -> Z-Truyen */
+            } else if (s_test_frame == 86) {
                 sim_save_screen_bmp("build/qa/02_ztruyen.bmp");
-                schedule_injected_tap(60, 108, 2); /* Back from Z-Truyen -> Books */
-            } else if (s_test_frame == 104) {
-                printf("[Test] 2. Navigating to Settings -> Kết nối -> TTS Player...\n");
-                schedule_injected_tap(598, 1150, 2); /* Settings */
-            } else if (s_test_frame == 118) {
-                schedule_injected_tap(342, 375, 2); /* Kết nối */
-            } else if (s_test_frame == 132) {
+                schedule_injected_tap(89, 1150, 2); /* Tab 0: Home */
+            } else if (s_test_frame == 102) {
+                printf("[Test] 2. Opening TTS Player via Home Quick Tile...\n");
                 app_tts_player_set_source(
                     "Dế Mèn Phiêu Lưu Ký",
                     "Xin chào, đây là trình đọc sách nói zOnhand OS trên Metalio Plus.",
                     false);
-                schedule_injected_tap(342, 937, 2); /* Row 8: TTS Player */
-            } else if (s_test_frame == 146) {
+                schedule_injected_tap(344, 1012, 2); /* Home Quick Tile: Đọc TTS */
+            } else if (s_test_frame == 118) {
                 (void)ztts_play_studio("/sdcard/books/sample_audiobook.mp3",
                                        "/sdcard/books/sample_audiobook.sync.json", NULL);
-            } else if (s_test_frame == 210) {
+            } else if (s_test_frame == 182) {
                 sim_save_screen_bmp("build/qa/04_tts_player.bmp");
                 ztts_stop();
-                schedule_injected_tap(60, 108, 2); /* Back from TTS Player -> Settings Root */
-            } else if (s_test_frame == 224) {
-                schedule_injected_tap(342, 375, 2); /* Re-open Kết nối */
-            } else if (s_test_frame == 238) {
-                printf("[Test] 3. Opening AI Assistant...\n");
+                schedule_injected_tap(89, 1150, 2); /* Tab 0: Home */
+            } else if (s_test_frame == 198) {
+                printf("[Test] 3. Opening AI Assistant via Home Quick Tile...\n");
                 app_ai_open_with_context(
                     "Đoạn trích mẫu từ Dế Mèn Phiêu Lưu Ký để kiểm thử trợ lý AI.");
-                schedule_injected_tap(342, 1019, 2); /* Row 9: AI Assistant */
-            } else if (s_test_frame == 260) {
+                schedule_injected_tap(539, 1012, 2); /* Home Quick Tile: Trợ lý AI */
+            } else if (s_test_frame == 220) {
                 sim_save_screen_bmp("build/qa/05_ai_assistant.bmp");
-                schedule_injected_tap(598, 1150, 2); /* Settings tab -> Settings Root */
-            } else if (s_test_frame == 276) {
+                schedule_injected_tap(482, 1150, 2); /* Tab 3: Bạn (Settings Root) */
+            } else if (s_test_frame == 236) {
+                sim_save_screen_bmp("build/qa/09_settings_root.bmp");
                 printf("[Test] 4. Opening Settings -> Display -> Zen Contrast...\n");
                 schedule_injected_tap(342, 512, 2); /* Hiển thị */
-            } else if (s_test_frame == 292) {
+            } else if (s_test_frame == 252) {
                 schedule_injected_tap(342, 363, 2); /* Độ tương phản hệ thống */
-            } else if (s_test_frame == 308) {
+            } else if (s_test_frame == 268) {
                 schedule_injected_tap(576, 945, 2); /* Zen Contrast +1 */
-            } else if (s_test_frame == 322) {
+            } else if (s_test_frame == 284) {
                 sim_save_screen_bmp("build/qa/06_settings_zen.bmp");
-                printf("[Test] 5. Opening 16-Gray Comic (.cbz) via Files -> books...\n");
-                schedule_injected_tap(427, 1150, 2); /* Files tab */
-            } else if (s_test_frame == 338) {
-                schedule_injected_tap(342, 565, 2); /* Row 0: books */
-            } else if (s_test_frame == 352) {
+                printf("[Test] 5. Opening Files -> books -> 16-Gray Comic (.cbz)...\n");
+                schedule_injected_tap(351, 1150, 2); /* Tab 2: Files */
+            } else if (s_test_frame == 300) {
+                sim_save_screen_bmp("build/qa/08_files.bmp");
+                schedule_injected_tap(342, 520, 2); /* Root Row 0: books */
+            } else if (s_test_frame == 316) {
                 schedule_injected_tap(342, 258, 2); /* Row 0: 00_sample_comic.cbz */
-            } else if (s_test_frame == 376) {
+            } else if (s_test_frame == 342) {
                 sim_save_screen_bmp("build/qa/03_comic_cbz.bmp");
                 pico_ota_info_t ota_info = {0};
                 esp_err_t ota_err = pico_ota_inspect("/sdcard/zOnhand_metalio47_firmware.bin", &ota_info);

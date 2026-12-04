@@ -2116,43 +2116,47 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
     }
     const int profile_y=180-s_main_scroll, profile_h=settings_profile_height();
     if (s_settings_group < 0 && profile_y+profile_h>160) {
-        settings_card(fb,(EpdRect){36,profile_y,612,profile_h},24,UI_GRAY_WHITE,0x70);
+        settings_card(fb,(EpdRect){36,profile_y,612,profile_h},24,UI_GRAY_WHITE,0x40);
         int avatar_y=profile_y+(profile_h-82)/2;
         bool avatar_ok=s_avatar_ready;
-        if (avatar_ok) ui_wallpaper_draw_avatar(fb,s_avatar_pixels,(EpdRect){57,avatar_y,82,82},20);
+        if (avatar_ok) ui_wallpaper_draw_avatar(fb,s_avatar_pixels,(EpdRect){57,avatar_y,82,82},41);
 #if KIIKO_BOARD_METALIO47
         if (app_settings_main_fast_refresh() && avatar_ok) ui_image_bw_rect(fb,(EpdRect){57,avatar_y,82,82});
 #endif
+        const char *raw_dev = app_settings_device_name();
+        const char *shown_dev = (!raw_dev[0] || !strcmp(raw_dev, "dpReader")) ? "zOnhand" : raw_dev;
         if (!avatar_ok) {
-            ui_fill_round_rect(fb,(EpdRect){57,avatar_y,82,82},20,0x30);
-            ui_text_fixed_vc(fb,98,avatar_y+41,49,"K",EPD_DRAW_ALIGN_CENTER,true);
+            ui_fill_round_rect(fb,(EpdRect){57,avatar_y,82,82},41,0x20);
+            char mono[2] = { shown_dev[0] >= 'a' && shown_dev[0] <= 'z' ? (char)(shown_dev[0] - 32) : shown_dev[0], 0 };
+            ui_text_fixed_vc(fb,98,avatar_y+41,46,mono,EPD_DRAW_ALIGN_CENTER,true);
         }
-        char name[64];snprintf(name,sizeof(name),"%s",app_settings_device_name());
-        int width=588-ui_text_fixed_width_px(ui_text_effective_px(20),"Sửa")-188;
-        while (name[0] && ui_text_fixed_width_px(ui_text_effective_px(32),name)>width) {
+        char name[64];snprintf(name,sizeof(name),"%s",shown_dev);
+        int width=520-164;
+        while (name[0] && ui_text_fixed_width_px(ui_text_effective_px(30),name)>width) {
             size_t n=strlen(name)-1;while(n&&((unsigned char)name[n]&0xc0)==0x80)--n;name[n]=0;
         }
-        settings_center_line(fb,164,profile_y+53,32,name,EPD_DRAW_ALIGN_LEFT,false);
-        settings_center_line(fb,588,profile_y+53,20,"Sửa",EPD_DRAW_ALIGN_RIGHT,false);
-        ui_draw_icon(fb,625,profile_y+profile_h/2,26,UI_ICON_CHEVRON_RIGHT,UI_GRAY_BLACK);
+        settings_center_line(fb,160,profile_y+38,30,name,EPD_DRAW_ALIGN_LEFT,false);
+        ui_text_fixed_ink_vc(fb,160,profile_y+72,18,"zOnhand OS · Metalio 4 Plus",EPD_DRAW_ALIGN_LEFT,0x60);
+        ui_muse_draw_pill_btn(fb,(EpdRect){524,profile_y+31,104,44},"Sửa",UI_MUSE_ICON_NONE,false);
     }
     if (s_settings_group < 0) {
         const int icons[] = {0, 2, 5, 1, 12};
         const char *const summaries[] = {
-            "WiFi · Bluetooth · KOSync · OPDS",
-            "Phông chữ · Làm mới · Nguồn & Ngủ",
-            "Tủ sách · Màn hình khóa · Chữ ký",
+            "WiFi · Bluetooth · Z-Truyện · TTS · AI",
+            "Phông chữ · Làm mới · Đèn nền & Rung",
+            "Thư viện · Màn hình khóa · Chữ ký",
             "Phím cứng & Cử chỉ",
             "Cập nhật · Sao lưu · Chẩn đoán"
         };
         for (int i=0; i<5; ++i) {
             int y=SETTINGS_PARENT_Y+i*SETTINGS_PARENT_ROW_H-s_main_scroll;
             if(y+SETTINGS_PARENT_ROW_H<=160 || y>=settings_viewport_end())continue;
-            settings_card(fb,(EpdRect){36,y,612,SETTINGS_PARENT_ROW_H-12},22,UI_GRAY_WHITE,0x70);
-            setting_icon(fb,icons[i],67,y+56);
-            ui_text_box(fb,(EpdRect){100,y+8,488,54},27,settings_group_titles[i],EPD_DRAW_ALIGN_LEFT,false);
-            ui_text_box(fb,(EpdRect){100,y+66,488,46},19,summaries[i],EPD_DRAW_ALIGN_LEFT,false);
-            ui_draw_icon(fb,625,y+56,26,UI_ICON_CHEVRON_RIGHT,UI_GRAY_BLACK);
+            settings_card(fb,(EpdRect){36,y,612,SETTINGS_PARENT_ROW_H-12},24,UI_GRAY_WHITE,0x40);
+            ui_muse_draw_ring_clipped(fb, 76, y+62, 26, 2, 68, 0x40);
+            setting_icon(fb,icons[i],76,y+62);
+            ui_text_box(fb,(EpdRect){118,y+12,470,52},26,settings_group_titles[i],EPD_DRAW_ALIGN_LEFT,false);
+            ui_text_box(fb,(EpdRect){118,y+68,470,42},19,summaries[i],EPD_DRAW_ALIGN_LEFT,false);
+            ui_draw_icon(fb,620,y+62,26,UI_ICON_CHEVRON_RIGHT,UI_GRAY_BLACK);
         }
     }
     char wifi[56];snprintf(wifi,sizeof(wifi),"%s",s_main_wifi_saved?s_main_wifi:"Chưa cấu hình");
@@ -2245,8 +2249,14 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
     // would have no answer at all.
     ui_fill_rect_fast((EpdRect){0,0,UI_LOCK_WIDTH,160},UI_GRAY_WHITE,fb);
     ui_nav_status(fb);
-    if(s_settings_group < 0)
+    if(s_settings_group < 0) {
+        if (s_main_scroll < 60 && !s_notice[0]) {
+            ui_muse_fill_circle_clipped(fb, 594, 44 - s_main_scroll, 86, 68, UI_MUSE_INK_CHARCOAL);
+            ui_muse_draw_ring_clipped(fb, 470, 108 - s_main_scroll, 34, 2, 68, 0x40);
+            ui_muse_draw_wave_motif(fb, 366, 112 - s_main_scroll, 52, 4, 0x40);
+        }
         ui_text_box(fb,(EpdRect){36,78,240,76},52,"Cài đặt",EPD_DRAW_ALIGN_LEFT,false);
+    }
     else back_header(fb,settings_group_titles[s_settings_group]);
     if(s_notice[0] && s_settings_group<0)ui_text_box(fb,(EpdRect){300,86,348,64},20,s_notice,EPD_DRAW_ALIGN_LEFT,false);
     settings_navigation(fb);

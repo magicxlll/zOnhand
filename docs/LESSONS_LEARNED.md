@@ -35,3 +35,15 @@
 8. **Pipeline Audio 16 kHz Sạch Và Bù Tương Phản Zen Không Làm Bẩn Page Cache `[GLOBAL:audio]` (`2026-12-04`)**:
    - **RCA:** Đầu ra TTS MP3 (24 kHz) hoặc Sonic cần hạ mẫu mượt về chuẩn 16 kHz I2S Slave của phần cứng mà không aliasing hay méo giọng khi tăng tốc 0.7x–2.0x; đồng thời áp LUT tương phản E-Ink `-5..+5` trực tiếp vào frame đã cache sẽ làm cộng dồn sai lệch màu khi người dùng đổi nấc.
    - **Quy chuẩn:** Luôn chạy bộ lọc LPF Butterworth bậc 4 ở `6.5 kHz` trước resample + Sonic `16 kHz` (`pcm_pipeline.c`), và chỉ áp `ui_zen_apply_contrast_rect()` lên `body_rect()` sau khi lưu/tải `reader_page_cache`.
+
+9. **Quy Tắc Tương Phản & Binarize Monochrome Trên E-Ink `display_monochrome_content()` `[GLOBAL:uiux]` (`2026-12-04`)**:
+   - **RCA:** Trên màn hình danh sách/cài đặt (`app_files.c`, `app_device_settings.c`), hàm phần cứng `display_monochrome_content()` cắt ngưỡng nhị phân ở nibble `8` (`>= 0x80` -> `0xFF` trắng, `< 0x80` -> `0x00` đen) cho vùng `y < 1088`; do đó mọi chữ tối/họa tiết dùng màu `0x80`–`0xB0` đều biến mất hoàn toàn sau khi binarize, và mọi chữ tiêu đề đặt đè lên cung tròn `0x20` cũng thành đen trên đen.
+   - **Quy chuẩn:** Giữ viền/họa tiết/mực cần hiển thị trên nền trắng ở mức `0x40`–`0x70` (`< 0x80`), tách cung tròn/vòng tròn Bauhaus khỏi hộp tiêu đề tối thiểu `18–30 px` theo trục Y hoặc đặt đối xứng sang phải ở trang không dời header, và tách lớp clear top bar (`ui_fill_rect_fast` cuộn danh sách) ra trước khi vẽ họa tiết trang trí.
+
+10. **Vô Hiệu Hóa Frosted Glass Đè Bìa Sách & Vô Hiệu Hoá Cache Bìa Cũ Khi Đổi Template (`2026-12-04`)**:
+    - **RCA:** Lớp `draw_shelf_guard()` (mô phỏng kệ acrylic mờ của `dpReader31` cũ) vẽ đè lên phần dưới bìa sách `top + 136..226`, biến dải tiêu đề sách dưới bìa thành vệt mờ khó đọc trong lưới thẻ BookMuse mới; đồng thời cache bìa `.metalio_s31/covers/*.bin` trên thẻ nhớ tiếp tục trả bitmap cũ nếu chưa xóa cache sau khi sửa renderer.
+    - **Quy chuẩn:** Bỏ qua `draw_shelf_guard()` ở chế độ lưới `SHELF` khi dùng thẻ phẳng BookMuse, và sau khi chỉnh logic tạo bìa tự động cần làm mới thư mục cache `.metalio_s31/covers/` khi kiểm thử.
+
+11. **Chống Vỡ Glyph `[NO GLYPH]` & Cắt Từ Dangling Trên Bìa Procedural E-Ink `[GLOBAL:uiux]` (`2026-12-04`)**:
+    - **RCA:** Font built-in nhẹ trên firmware đọc sách Việt-Anh thường không có glyph CJK (`河边记事`), dẫn tới ô vuông `[NO GLYPH]`; ngoài ra việc nối/cắt chữ sau khi đo `wrap_title()` hoặc bỏ qua `line2` vì thiếu chiều cao làm rơi dấu `...` và để sót dấu `(` mở đầu dòng.
+    - **Quy chuẩn:** Kiểm tra `ttf_font_slot_has_text()` / `ui_font_has_text()` **ngay trước khi wrap**, chuẩn hóa dấu `_` thành khoảng trắng để ngắt từ tự nhiên, và luôn chèn dấu `...` (cắt dấu `(`/khoảng trắng thừa ở đuôi) bất cứ khi nào `line2` bị lược bỏ do giới hạn chiều cao hoặc tràn bề rộng.

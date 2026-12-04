@@ -175,15 +175,15 @@ static void execute_preset(int preset_idx) {
     run_ai_prompt(sys, prompt);
 }
 
-/* ---- Layout Geometry ---- */
-static EpdRect provider_badge_rect(void) { return (EpdRect){ 406, 94, 152, 42 }; }
-static EpdRect key_btn_rect(void)        { return (EpdRect){ 566, 94, 82, 42 }; }
+/* ---- Layout Geometry (BookMuse AI Chat Bento) ---- */
+static EpdRect provider_badge_rect(void) { return (EpdRect){ 406, 90, 146, 44 }; }
+static EpdRect key_btn_rect(void)        { return (EpdRect){ 560, 90, 88, 44 }; }
 static EpdRect action_btn_rect(int idx) {
-    /* 2x2 grid below excerpt */
+    /* 2x2 pill grid below excerpt */
     int col = idx % 2;
     int row = idx / 2;
     int w = (UI_LOCK_WIDTH - 72 - 12) / 2;
-    return (EpdRect){ 36 + col * (w + 12), 344 + row * 64, w, 54 };
+    return (EpdRect){ 36 + col * (w + 12), 326 + row * 62, w, 52 };
 }
 
 /* ---- Rendering ---- */
@@ -211,48 +211,48 @@ static void ai_render(app_ctx_t *ctx, uint8_t *fb) {
     }
 
     /* Header */
-    ui_text_vc(fb, 240, 114, 32, "Trợ Lý AI", EPD_DRAW_ALIGN_CENTER, false);
+    ui_text_fixed_vc(fb, 114, 113, 36, "Trợ lý AI", EPD_DRAW_ALIGN_LEFT, false);
     zai_provider_t prov = zai_get_provider();
-    ui_zen_draw_pebble_badge(fb, provider_badge_rect(),
-                             prov == ZAI_PROVIDER_GROQ ? "GROQ" : "GEMINI", false);
-    ui_zen_draw_pebble_badge(fb, key_btn_rect(),
-                             zai_has_api_key(prov) ? "Key ✓" : "Key !",
-                             !zai_has_api_key(prov));
-    ui_zen_draw_hairline(fb, 36, 158, UI_LOCK_WIDTH - 72);
+    ui_muse_draw_pill_btn(fb, provider_badge_rect(),
+                          prov == ZAI_PROVIDER_GROQ ? "GROQ" : "GEMINI", UI_MUSE_ICON_NONE, false);
+    ui_muse_draw_pill_btn(fb, key_btn_rect(),
+                          zai_has_api_key(prov) ? "Key ✓" : "Key !",
+                          UI_MUSE_ICON_NONE, !zai_has_api_key(prov));
 
-    /* Context Excerpt Box */
-    EpdRect ctx_box = { 36, 174, UI_LOCK_WIDTH - 72, 152 };
-    ui_zen_draw_card(fb, ctx_box, UI_ZEN_RADIUS_CARD, false);
-    ui_zen_draw_pebble_badge(fb, (EpdRect){ ctx_box.x + 14, ctx_box.y + 12, 126, 30 },
-                             "NGỮ CẢNH", false);
+    /* Context Excerpt Card */
+    EpdRect ctx_box = { 36, 166, UI_LOCK_WIDTH - 72, 146 };
+    ui_muse_draw_card(fb, ctx_box, 22, UI_MUSE_SURFACE, UI_MUSE_BORDER);
+    ui_text_fixed_ink_vc(fb, ctx_box.x + 18, ctx_box.y + 24, 16, "NGỮ CẢNH SÁCH",
+                         EPD_DRAW_ALIGN_LEFT, UI_MUSE_INK_MUTED);
+    ui_muse_draw_wave_motif(fb, ctx_box.x + ctx_box.width - 44, ctx_box.y + 24, 42, 3, UI_MUSE_INK_MUTED);
     if (s_excerpt[0]) {
         char preview[180];
         snprintf(preview, sizeof(preview), "%.179s", s_excerpt);
         for (size_t i = 0; preview[i]; ++i) {
             if (preview[i] == '\n' || preview[i] == '\r') preview[i] = ' ';
         }
-        ui_text_box(fb, (EpdRect){ ctx_box.x + 16, ctx_box.y + 52, ctx_box.width - 32, 86 },
-                    22, preview, EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_box(fb, (EpdRect){ ctx_box.x + 18, ctx_box.y + 48, ctx_box.width - 36, 84 },
+                    21, preview, EPD_DRAW_ALIGN_LEFT, false);
     } else {
-        ui_text_vc(fb, ctx_box.x + 20, ctx_box.y + 92, 22,
-                   "Chưa có đoạn trích — dùng [Hỏi tự do] bên dưới",
-                   EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_fixed_ink_vc(fb, ctx_box.x + 18, ctx_box.y + 88, 20,
+                             "Chưa có đoạn trích — chọn [Hỏi tự do...] bên dưới",
+                             EPD_DRAW_ALIGN_LEFT, UI_MUSE_INK_MUTED);
     }
 
     /* 4 Action Pills */
     static const char *labels[4] = {
-        "Dịch sang Tiếng Việt",
+        "Dịch Tiếng Việt",
         "Giải thích",
         "Tóm tắt",
         "Hỏi tự do...",
     };
     for (int i = 0; i < 4; ++i) {
-        ui_zen_draw_pebble_badge(fb, action_btn_rect(i), labels[i], i == 3);
+        ui_muse_draw_pill_btn(fb, action_btn_rect(i), labels[i], UI_MUSE_ICON_NONE, i == 3);
     }
 
     /* Reply Area */
-    EpdRect reply_box = { 36, 480, UI_LOCK_WIDTH - 72, 512 };
-    ui_zen_draw_card(fb, reply_box, UI_ZEN_RADIUS_CARD, false);
+    EpdRect reply_box = { 36, 464, UI_LOCK_WIDTH - 72, 526 };
+    ui_muse_draw_card(fb, reply_box, 24, UI_MUSE_PAPER, UI_MUSE_BORDER);
     if (s_line_count > 0 && s_lines) {
         int pages = (s_line_count + AI_LINES_PER_PG - 1) / AI_LINES_PER_PG;
         if (s_page >= pages) s_page = pages - 1;
@@ -275,11 +275,12 @@ static void ai_render(app_ctx_t *ctx, uint8_t *fb) {
         snprintf(pg_lbl, sizeof(pg_lbl), "Trang %d/%d", s_page + 1, pages);
         ui_pager_draw_at(fb, pg_lbl, s_page, pages, false, UI_PAGER_NONE, 1006);
     } else {
-        ui_text_vc(fb, 342, reply_box.y + 220, 24,
-                   "Chọn tác vụ để hỏi AI (Gemini / Groq)",
-                   EPD_DRAW_ALIGN_CENTER, false);
+        ui_muse_draw_wave_motif(fb, 342, reply_box.y + 168, 60, 4, UI_MUSE_INK_MUTED);
+        ui_text_fixed_vc(fb, 342, reply_box.y + 224, 24,
+                         "Chọn tác vụ để hỏi AI (Gemini / Groq)",
+                         EPD_DRAW_ALIGN_CENTER, false);
         if (s_status[0]) {
-            ui_text_box(fb, (EpdRect){ reply_box.x + 20, reply_box.y + 260, reply_box.width - 40, 80 },
+            ui_text_box(fb, (EpdRect){ reply_box.x + 20, reply_box.y + 264, reply_box.width - 40, 80 },
                         22, s_status, EPD_DRAW_ALIGN_CENTER, false);
         }
     }
@@ -436,6 +437,11 @@ static app_redraw_t ai_on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) 
 
     if (ev->y0 < 156 && ev->x0 < 130) {
         ctx->request_return = true;
+        return APP_REDRAW_NONE;
+    }
+    int nav_tab = ui_nav_hit(ev->x0, ev->y0);
+    if (nav_tab >= 0) {
+        ui_nav_request(ctx, nav_tab);
         return APP_REDRAW_NONE;
     }
     if (ui_rect_hit(provider_badge_rect(), ev->x0, ev->y0)) {

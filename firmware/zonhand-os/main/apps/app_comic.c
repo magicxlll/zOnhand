@@ -605,23 +605,23 @@ static void blit_4bpp_logical_frame(const uint8_t *src_4bpp, uint8_t *fb) {
 
 /* ---- Rendering & Lifecycle ---- */
 static void comic_render_hud(uint8_t *fb) {
-    /* Top minimal header strip */
+    /* Top minimal header strip (BookMuse floating rounded pill bar) */
     EpdRect top_bar = { 24, 24, COMIC_W - 48, 74 };
-    ui_zen_draw_card(fb, top_bar, UI_ZEN_RADIUS_CARD, false);
-    ui_zen_draw_pebble_badge(fb, (EpdRect){ 38, 39, 94, 44 }, "Quay lại", false);
-    ui_text_box(fb, (EpdRect){ 144, 34, 340, 54 }, 26, s_title, EPD_DRAW_ALIGN_LEFT, false);
-    ui_zen_draw_pebble_badge(fb, (EpdRect){ 494, 39, 148, 44 },
-                             s_fit_width ? "Vừa Rộng" : "Vừa Trang", true);
+    ui_muse_draw_card(fb, top_bar, 24, UI_MUSE_PAPER, UI_MUSE_BORDER);
+    ui_muse_draw_pill_btn(fb, (EpdRect){ 38, 39, 98, 44 }, "Quay lại", UI_MUSE_ICON_NONE, false);
+    ui_text_box(fb, (EpdRect){ 146, 34, 336, 54 }, 25, s_title, EPD_DRAW_ALIGN_LEFT, false);
+    ui_muse_draw_pill_btn(fb, (EpdRect){ 494, 39, 148, 44 },
+                          s_fit_width ? "Vừa Rộng" : "Vừa Trang", UI_MUSE_ICON_NONE, true);
 
-    /* Bottom control strip */
+    /* Bottom control strip (BookMuse floating rounded bar) */
     EpdRect bot_bar = { 24, COMIC_H - 104, COMIC_W - 48, 80 };
-    ui_zen_draw_card(fb, bot_bar, UI_ZEN_RADIUS_CARD, false);
-    ui_zen_draw_pebble_badge(fb, (EpdRect){ 40, bot_bar.y + 16, 108, 48 }, "< Trước", false);
+    ui_muse_draw_card(fb, bot_bar, 24, UI_MUSE_PAPER, UI_MUSE_BORDER);
+    ui_muse_draw_pill_btn(fb, (EpdRect){ 40, bot_bar.y + 16, 108, 48 }, "< Trước", UI_MUSE_ICON_NONE, false);
     char pg[40];
     snprintf(pg, sizeof(pg), "Trang %d / %d", s_cur_idx + 1, s_total_pages);
-    ui_text_fixed_vc(fb, 260, bot_bar.y + 40, 26, pg, EPD_DRAW_ALIGN_CENTER, false);
-    ui_zen_draw_pebble_badge(fb, (EpdRect){ 368, bot_bar.y + 16, 128, 48 }, "Làm sạch", false);
-    ui_zen_draw_pebble_badge(fb, (EpdRect){ 512, bot_bar.y + 16, 128, 48 }, "Sau >", true);
+    ui_text_fixed_vc(fb, 260, bot_bar.y + 40, 24, pg, EPD_DRAW_ALIGN_CENTER, false);
+    ui_muse_draw_pill_btn(fb, (EpdRect){ 368, bot_bar.y + 16, 128, 48 }, "Làm sạch", UI_MUSE_ICON_NONE, false);
+    ui_muse_draw_pill_btn(fb, (EpdRect){ 512, bot_bar.y + 16, 128, 48 }, "Sau >", UI_MUSE_ICON_NONE, true);
 }
 
 static void comic_render(app_ctx_t *ctx, uint8_t *fb) {
@@ -643,37 +643,38 @@ static void comic_render(app_ctx_t *ctx, uint8_t *fb) {
         return;
     }
 
-    /* CBZ Library Browser View */
+    /* CBZ Library Browser View (BookMuse Edition) */
     ui_nav_status(fb);
     ui_nav_back(fb, 36, 79);
-    ui_text_vc(fb, 342, 107, 34, "Truyện Tranh CBZ", EPD_DRAW_ALIGN_CENTER, false);
-    ui_zen_draw_pebble_badge(fb, (EpdRect){ 538, 86, 108, 40 }, "[16-GRAY]", false);
-    ui_zen_draw_hairline(fb, 36, 162, COMIC_W - 72);
+    ui_text_fixed_vc(fb, 114, 113, 34, "Truyện Tranh CBZ", EPD_DRAW_ALIGN_LEFT, false);
+    ui_muse_draw_wave_motif(fb, 470, 113, 44, 3, UI_MUSE_INK_MUTED);
+    ui_muse_draw_pill_btn(fb, (EpdRect){ 538, 88, 110, 44 }, "16-GRAY", UI_MUSE_ICON_NONE, false);
 
     if (s_cbz_file_count == 0) {
-        ui_zen_draw_card(fb, (EpdRect){ 36, 220, COMIC_W - 72, 200 }, UI_ZEN_RADIUS_CARD, false);
-        ui_text_vc(fb, 342, 290, 28, "Chưa có tệp .cbz trên thẻ nhớ", EPD_DRAW_ALIGN_CENTER, false);
-        ui_text_vc(fb, 342, 342, 22, "Chép .cbz vào /sdcard/comics hoặc đọc từ Z-Truyen", EPD_DRAW_ALIGN_CENTER, false);
+        ui_muse_draw_card(fb, (EpdRect){ 36, 184, COMIC_W - 72, 200 }, 24, UI_MUSE_SURFACE, UI_MUSE_BORDER);
+        ui_text_vc(fb, 342, 260, 28, "Chưa có tệp .cbz trên thẻ nhớ", EPD_DRAW_ALIGN_CENTER, false);
+        ui_text_vc(fb, 342, 312, 21, "Chép .cbz vào /sdcard/comics hoặc đọc từ Z-Truyện", EPD_DRAW_ALIGN_CENTER, false);
     } else {
         for (int r = 0; r < COMIC_ROWS_PER_PAGE; ++r) {
             int idx = s_cbz_list_page * COMIC_ROWS_PER_PAGE + r;
             if (idx >= s_cbz_file_count) break;
             EpdRect card = { 36, 184 + r * 112, COMIC_W - 72, 96 };
-            ui_zen_draw_card(fb, card, UI_ZEN_RADIUS_CARD, false);
-            ui_zen_draw_pebble_badge(fb, (EpdRect){ card.x + 16, card.y + 28, 76, 40 }, "CBZ", false);
+            ui_muse_draw_card(fb, card, 22, UI_MUSE_SURFACE, UI_MUSE_BORDER);
+            ui_muse_draw_pill_btn(fb, (EpdRect){ card.x + 16, card.y + 28, 76, 40 }, "CBZ", UI_MUSE_ICON_NONE, true);
             ui_text_box(fb, (EpdRect){ card.x + 106, card.y + 18, card.width - 150, 60 },
-                        26, s_cbz_files[idx].name, EPD_DRAW_ALIGN_LEFT, false);
-            ui_draw_icon(fb, card.x + card.width - 28, card.y + 48, 24, UI_ICON_CHEVRON_RIGHT, 0);
+                        25, s_cbz_files[idx].name, EPD_DRAW_ALIGN_LEFT, false);
+            ui_muse_draw_arrow_right(fb, card.x + card.width - 54, card.y + 48, 30, UI_MUSE_INK_CHARCOAL);
         }
         int pages = (s_cbz_file_count + COMIC_ROWS_PER_PAGE - 1) / COMIC_ROWS_PER_PAGE;
         char pg_lbl[32];
         snprintf(pg_lbl, sizeof(pg_lbl), "Trang %d/%d", s_cbz_list_page + 1, pages > 0 ? pages : 1);
-        ui_pager_draw(fb, pg_lbl, s_cbz_list_page, pages, false, UI_PAGER_NONE);
+        ui_pager_draw_at(fb, pg_lbl, s_cbz_list_page, pages, false, UI_PAGER_NONE, 1006);
     }
 
     if (s_status_msg[0]) {
-        ui_text_vc(fb, 342, COMIC_H - 72, 22, s_status_msg, EPD_DRAW_ALIGN_CENTER, false);
+        ui_text_vc(fb, 342, COMIC_H - 130, 20, s_status_msg, EPD_DRAW_ALIGN_CENTER, false);
     }
+    ui_nav_draw(fb, 1);
 }
 
 static bool comic_present(app_ctx_t *ctx, app_redraw_t redraw) {
@@ -837,7 +838,12 @@ static app_redraw_t comic_on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *e
         ctx->request_return = true;
         return APP_REDRAW_NONE;
     }
-    int pager_act = ui_pager_hit(ev->x0, ev->y0);
+    int nav_tab = ui_nav_hit(ev->x0, ev->y0);
+    if (nav_tab >= 0) {
+        ui_nav_request(ctx, nav_tab);
+        return APP_REDRAW_NONE;
+    }
+    int pager_act = ui_pager_hit_at(ev->x0, ev->y0, 1006);
     if (pager_act != UI_PAGER_NONE && s_cbz_file_count > 0) {
         int pages = (s_cbz_file_count + COMIC_ROWS_PER_PAGE - 1) / COMIC_ROWS_PER_PAGE;
         int np = ui_pager_target(pager_act, s_cbz_list_page, pages);

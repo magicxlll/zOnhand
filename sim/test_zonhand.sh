@@ -109,6 +109,9 @@ expected_bmps = [
     "04_tts_player.bmp",
     "05_ai_assistant.bmp",
     "06_settings_zen.bmp",
+    "07_library.bmp",
+    "08_files.bmp",
+    "09_settings_root.bmp",
 ]
 for name in expected_bmps:
     p = qa / name

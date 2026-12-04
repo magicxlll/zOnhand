@@ -12,6 +12,7 @@
 #include <string.h>
 #include "esp_heap_caps.h"
 #include "settings.h"
+#include "ui_nav.h"
 #include "ui_nav_layout.h"
 typedef struct { EpdRect area; ui_click_kind_t kind; ui_icon_t icon; } click_control_t;
 static click_control_t s_controls[12], s_active;
@@ -94,9 +95,10 @@ bool ui_click_feedback_release(uint8_t *fb, EpdRect *area) {
     return true;
 }
 bool ui_click_feedback_cancel_at(int x, int y) {
+    int nav_ctrl = s_active.kind == UI_CLICK_NAV ? ui_nav_hit((uint16_t)(s_active.area.x + s_active.area.width / 2), (uint16_t)(s_active.area.y + s_active.area.height / 2)) : -1;
+    int cur_hit = (x >= 0 && y >= 0) ? ui_nav_hit((uint16_t)x, (uint16_t)y) : -1;
     bool outside = s_active.kind == UI_CLICK_NAV
-        ? x < 0 || x >= UI_LOCK_WIDTH || y < UI_NAV_TOUCH_TOP || y >= UI_LOCK_HEIGHT ||
-          x / (UI_LOCK_WIDTH / 4) != s_x / (UI_LOCK_WIDTH / 4)
+        ? (cur_hit < 0 || cur_hit != nav_ctrl)
         : x < s_active.area.x || x >= s_active.area.x + s_active.area.width ||
           y < s_active.area.y || y >= s_active.area.y + s_active.area.height;
     return s_pixels && (outside ||
@@ -105,11 +107,14 @@ bool ui_click_feedback_cancel_at(int x, int y) {
 }
 bool ui_click_feedback_press(uint8_t *fb, int x, int y, EpdRect *area) {
     if (s_pixels || ui_click_feedback_nav_pending()) return false;
+    int cur_tab = (x >= 0 && y >= 0) ? ui_nav_hit((uint16_t)x, (uint16_t)y) : -1;
     for (unsigned i = 0; i < s_count; ++i) {
         EpdRect r = s_controls[i].area;
+        int ctrl_tab = s_controls[i].kind == UI_CLICK_NAV
+            ? ui_nav_hit((uint16_t)(r.x + r.width / 2), (uint16_t)(r.y + r.height / 2))
+            : -1;
         bool hit = s_controls[i].kind == UI_CLICK_NAV
-            ? y >= UI_NAV_TOUCH_TOP && y < UI_LOCK_HEIGHT && x >= 0 && x < UI_LOCK_WIDTH &&
-              x / (UI_LOCK_WIDTH / 4) == (r.x + r.width / 2) / (UI_LOCK_WIDTH / 4)
+            ? (cur_tab >= 0 && cur_tab < 4 && cur_tab == ctrl_tab)
             : x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
         if (!hit) continue;
         s_pixels = heap_caps_malloc((size_t)r.width * r.height, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -132,8 +137,10 @@ bool ui_click_feedback_press(uint8_t *fb, int x, int y, EpdRect *area) {
             // Retain the original footer gray in every mode rather than binarizing the entire pressed cache.
             // 放大笔画从32列对齐的横条扫描边界下方开始，避开横条及底部文字。
             // Enlarged ink starts below the marker's aligned 32-column scan boundary, clear of its marker and labels.
-            epd_fill_rect((EpdRect){cx - 25, cy - 23, 50, 50}, s_pixels[0], fb);
-            ui_draw_icon(fb, cx, cy + 2, 50, s_active.icon, UI_GRAY_BLACK);
+            uint8_t bg = s_pixels[(r.height / 2) * r.width + (r.width / 2)];
+            uint8_t fg = (bg < 0x80u) ? UI_GRAY_WHITE : UI_GRAY_BLACK;
+            epd_fill_rect((EpdRect){cx - 21, cy - 21, 42, 42}, bg, fb);
+            ui_draw_icon(fb, cx, cy + 1, 38, s_active.icon, fg);
         }
         *area = changed_area(fb);
         return true;
@@ -166,22 +173,22 @@ bool ui_click_feedback_nav_finish(uint8_t *fb,EpdRect *area) {
 static void nav_pose(uint8_t *fb) {
     EpdRect r=s_active.area;
     int cx=r.x+r.width/2,cy=r.y+r.height/2;
-    epd_fill_rect((EpdRect){cx-25,cy-23,50,50},s_pixels[0],fb);
-    ui_draw_icon(fb,cx,cy+(s_nav.accent?1:2),s_nav.accent?48:50,s_active.icon,UI_GRAY_BLACK);
+    uint8_t bg = s_pixels[(r.height / 2) * r.width + (r.width / 2)];
+    uint8_t fg = (bg < 0x80u) ? UI_GRAY_WHITE : UI_GRAY_BLACK;
+    epd_fill_rect((EpdRect){cx-21,cy-21,42,42},bg,fb);
+    ui_draw_icon(fb,cx,cy+(s_nav.accent?0:1),s_nav.accent?36:38,s_active.icon,fg);
 }
 bool ui_click_feedback_nav_tick(uint8_t *fb,int64_t now_ms,EpdRect *area) {
     if(!ui_click_feedback_nav_pending()||fb!=s_frame)return false;
     if(s_nav.phase==0) {
         click_control_t *control=NULL;
         for(unsigned i=0;i<s_count;++i)if(s_controls[i].kind==UI_CLICK_NAV&&
-            (s_controls[i].area.x+s_controls[i].area.width/2)/(UI_LOCK_WIDTH/4)==s_nav.tab) {
+            ui_nav_hit((uint16_t)(s_controls[i].area.x+s_controls[i].area.width/2),(uint16_t)(s_controls[i].area.y+s_controls[i].area.height/2))==s_nav.tab) {
             control=&s_controls[i];break;
         }
-        // 书架正等待封面时新帧尚未注册底栏；按稳定公共布局反馈，不能等待目标页出现。
-        // While shelf covers load, the new frame may lack registrations; use the stable common footer immediately.
         static const ui_icon_t tabs[]={UI_ICON_HOUSE,UI_ICON_LIBRARY_BIG,UI_ICON_FOLDER_OPEN,UI_ICON_SLIDERS_HORIZONTAL};
-        int center=(s_nav.tab*2+1)*UI_LOCK_WIDTH/8;
-        s_active=control?*control:(click_control_t){(EpdRect){center-30,UI_NAV_TOP+15,60,60},UI_CLICK_NAV,tabs[s_nav.tab]};
+        int center = 24 + 65 + s_nav.tab * 131;
+        s_active=control?*control:(click_control_t){(EpdRect){center-28,1112,56,56},UI_CLICK_NAV,tabs[s_nav.tab]};
         EpdRect r=s_active.area;
         s_pixels=heap_caps_malloc((size_t)r.width*r.height,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
         if(!s_pixels) {

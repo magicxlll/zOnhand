@@ -747,7 +747,7 @@ static EpdRect reader_footer_bar_rect(int page_width, int pct_width, bool page_o
     if (width < 0) width = 0;
     return (EpdRect){left + (span - width) / 2, r.y + (r.height - 16) / 2, width, 16};
 }
-static int shelf_rows(void) { return s_view == SHELF && app_settings_shelf_style() == 5 ? 4 : BOOK_GRID_ROWS; }
+static int shelf_rows(void) { return s_view == SHELF ? (app_settings_shelf_style() == 5 ? 3 : 6) : BOOK_GRID_ROWS; }
 #define SHELF_BOOK_LIFT_PX 16
 #define SHELF_LIST_BOUNCE_PX 8
 #define SHELF_FAST_COVER_WIDTH 164
@@ -796,11 +796,14 @@ static void draw_shelf_guard(uint8_t *fb,EpdRect rect,int slot) {
 }
 static EpdRect row_rect(int row) {
     if (s_view == SHELF && app_settings_shelf_style() == 5)
-        return (EpdRect){36, 184 + row * 197, 612, 197};
+        return (EpdRect){36, 480 + row * 166, 612, 166};
     if (s_view != BULK) {
         int col = row % 3, line = row / 3;
         int cell = (ui_content_width() - 2 * UI_GAP) / 3;
-        return (EpdRect){UI_MARGIN + col * (cell + UI_GAP), (s_view == SHELF ? 192 : 224) + line * 282, cell, 260};
+        if (s_view == SHELF) {
+            return (EpdRect){UI_MARGIN + col * (cell + UI_GAP), 484 + line * 252, cell, 240};
+        }
+        return (EpdRect){UI_MARGIN + col * (cell + UI_GAP), 224 + line * 282, cell, 260};
     }
     return (EpdRect){UI_MARGIN, 308 + row * (UI_BTN_H + UI_GAP), ui_content_width(), UI_BTN_H};
 }
@@ -808,8 +811,13 @@ static EpdRect shelf_cover_image(int row) {
     EpdRect card = row_rect(row);
     if (s_view != SHELF || app_settings_shelf_style() != 5)
         return (EpdRect){card.x + (card.width - 164) / 2, card.y, 164, 214};
-    // 列表所有封面统一尺寸；原图按比例铺满并居中裁切。/ Uniform list boxes use aspect fill and center crop.
-    return (EpdRect){71, card.y + (197-156)/2, 120, 156};
+    return (EpdRect){62, card.y + 13, 108, 140};
+}
+static EpdRect shelf_source_tile_rect(int i) {
+    return (EpdRect){36 + i * 124, 216, 114, 96};
+}
+static EpdRect shelf_bento_rect(int i) {
+    return (EpdRect){36 + i * 208, 326, 196, 94};
 }
 static unsigned s_cover_generation;
 #if KIIKO_BOARD_METALIO47
@@ -1222,11 +1230,12 @@ cover_raster_done:;
     } else {
         char title[80]; copy_text(title, sizeof(title), name);
         char *dot = strrchr(title, '.'); if (dot) *dot = 0;
-        fit_text(title, 26, image.width - 22);
-        ui_text_vc(fb, image.x + image.width / 2, image.y + image.height / 2, 26,
-                   title, EPD_DRAW_ALIGN_CENTER, false);
+        ui_muse_draw_geometric_cover(fb, image, title, NULL, ui_muse_hash_str(name));
     }
-    ui_draw_round_rect(fb, image, 0, UI_GRAY_BLACK);
+    ui_draw_round_rect(fb, image, 12, UI_MUSE_BORDER);
+    if (!favorite && s_view == SHELF && image.width >= 120) {
+        ui_muse_draw_dots_badge(fb, image.x + 24, image.y + 24, 15);
+    }
     if (favorite && image.width >= 28 && image.height >= 42) {
         draw_shelf_favorite_icon(fb, image.x + 10, image.y + 8, 24, 31,
                                  artwork && ((app_settings_main_fast_refresh() && s_view == SHELF && fast_cover_matches(row, image))
@@ -1252,7 +1261,7 @@ static EpdRect paint_list_cover_feedback(app_ctx_t *ctx, int row) {
 }
 static void draw_list_title(uint8_t *fb, const char *name, int top) {
     char lines[2][128] = {{0}};
-    int px = ttf_em_height_px(27);
+    int px = ttf_em_height_px(25);
     const unsigned char *at = (const unsigned char *)name;
     for (int line = 0; line < 2 && *at; ++line) {
         size_t used = 0;
@@ -1260,41 +1269,42 @@ static void draw_list_title(uint8_t *fb, const char *name, int top) {
             unsigned n = *at < 128 ? 1 : (*at & 0xe0)==0xc0 ? 2 : (*at & 0xf0)==0xe0 ? 3 : 4;
             if (strlen((const char *)at) < n) break;
             memcpy(lines[line]+used, at, n); lines[line][used+n] = 0;
-            if (ui_text_fixed_width_px(px, lines[line]) > 378) { lines[line][used] = 0; break; }
+            if (ui_text_fixed_width_px(px, lines[line]) > 420) { lines[line][used] = 0; break; }
             used += n; at += n;
         }
-        if (line == 1 && *at) fit_text(lines[line], px, 352);
-        ui_text_fixed_vc(fb, 244, top + line*35, px, lines[line], EPD_DRAW_ALIGN_LEFT, false);
+        if (line == 1 && *at) fit_text(lines[line], px, 390);
+        ui_text_fixed_vc(fb, 192, top + line*31, px, lines[line], EPD_DRAW_ALIGN_LEFT, false);
     }
 }
 static void draw_list_row(uint8_t *fb, int row, const shelf_entry_t *item) {
     EpdRect card = row_rect(row);
-    draw_list_title(fb, item->name, card.y + 42);
+    draw_list_title(fb, item->name, card.y + 34);
     char author[128]; copy_text(author, sizeof(author), item->author[0] ? item->author : "Chưa rõ tác giả");
-    int author_px = ttf_em_height_px(21), progress_px = ttf_em_height_px(19);
-    fit_text(author, author_px, 378);
-    int author_y = ui_text_fixed_width_px(ttf_em_height_px(27), item->name) > 378 ? 106 : 83;
-    ui_text_fixed_ink_vc(fb, 244, card.y + author_y, author_px, author, EPD_DRAW_ALIGN_LEFT, 0x60);
+    int author_px = ttf_em_height_px(19), progress_px = ttf_em_height_px(18);
+    fit_text(author, author_px, 420);
+    int author_y = ui_text_fixed_width_px(ttf_em_height_px(25), item->name) > 420 ? 92 : 69;
+    ui_text_fixed_ink_vc(fb, 192, card.y + author_y, author_px, author, EPD_DRAW_ALIGN_LEFT, UI_MUSE_INK_MUTED);
     unsigned progress = item->has_progress ? item->pct : 0;
     if (progress > 100) progress = 100;
     char label[48]; snprintf(label, sizeof(label), progress == 100 ? "Đã đọc xong · %u%%" :
                               progress ? "Đã đọc %u%%" : "Chưa đọc · %u%%", progress);
-    ui_text_fixed_vc(fb, 244, card.y + 143, progress_px, label, EPD_DRAW_ALIGN_LEFT, false);
-    EpdRect bar = {244, card.y + 163, 378, 11};
-    ui_fill_round_rect(fb, bar, 5, 0xd0);
+    ui_text_fixed_vc(fb, 192, card.y + 116, progress_px, label, EPD_DRAW_ALIGN_LEFT, false);
+    EpdRect bar = {192, card.y + 135, 420, 9};
+    ui_fill_round_rect(fb, bar, 4, UI_MUSE_BORDER_LIGHT);
     if (progress) {
         EpdRect fill = bar; fill.width = bar.width * progress / 100;
-        if (fill.width < 1) fill.width = 1;
-        ui_fill_round_rect(fb, fill, 5, 0x40);
+        if (fill.width < 4) fill.width = 4;
+        ui_fill_round_rect(fb, fill, 4, UI_MUSE_INK_CHARCOAL);
     }
-    ui_draw_control_frame(fb, bar, 5, 0x50);
-    if (row < 3) ui_draw_separator(fb, card.y + 196, 50, 584, 0x60);
+    if (row < 2) ui_zen_draw_hairline(fb, 56, card.y + 164, 572);
 }
 static void draw_shelf_furniture(uint8_t* fb) {
     uint8_t style = app_settings_shelf_style();
-    if (!style || style == 5) return;
-    for (int row = 0; row < 3; ++row) {
-        int top = (s_view == SHELF ? 192 : 224) + row * 282;
+    /* BookMuse grid cards stay crisp without frosted glass overwriting lower cover labels. */
+    if (s_view == SHELF || !style || style == 5) return;
+    int max_rows = (s_view == SHELF) ? 2 : 3;
+    for (int row = 0; row < max_rows; ++row) {
+        int top = (s_view == SHELF ? 484 : 224) + row * (s_view == SHELF ? 252 : 282);
         if (style == 1) {
             ui_fill_rect_fast((EpdRect){36, top + 214, 612, 12}, 0x30, fb);
             ui_hairline(fb, top + 214, 36, 612, 0x58);
@@ -1302,7 +1312,6 @@ static void draw_shelf_furniture(uint8_t* fb) {
         } else if (style == 2) {
             EpdRect acrylic = {20, top + 136, 644, 90};
             draw_shelf_guard(fb, acrylic, row);
-
         }
     }
 }
@@ -1317,15 +1326,13 @@ static int leaves(void) {
     int rows = s_view == BULK ? BOOK_BULK_ROWS : shelf_rows();
     return count ? 1 + (count - 1) / rows : 1;
 }
-static EpdRect shelf_manage_rect(void) { return (EpdRect){404, 94, 114, 52}; }
-static EpdRect shelf_import_rect(void) { return (EpdRect){528, 94, 120, 52}; }
+static EpdRect shelf_manage_rect(void) { return (EpdRect){518, 88, 52, 52}; }
+static EpdRect shelf_import_rect(void) { return (EpdRect){586, 88, 52, 52}; }
 static void draw_shelf_header_button(uint8_t *fb, EpdRect r, bool importing) {
     bool pressed = s_pressed_control == (importing ? 115 : 114);
-    ui_fill_round_rect(fb, r, 14, UI_GRAY_WHITE);
-    ui_draw_control_frame(fb, r, 14, 0x70);
-    if (pressed) ui_draw_pressed_round_rect(fb, r, 14);
-    ui_text_vc(fb, r.x + r.width / 2, r.y + r.height / 2 + (pressed ? 2 : 0), 19,
-               importing ? "+ Nhập sách" : "Quản lý", EPD_DRAW_ALIGN_CENTER, false);
+    ui_muse_draw_circle_btn(fb, r.x + r.width / 2, r.y + r.height / 2, r.width / 2,
+                            importing ? UI_MUSE_ICON_PLUS : UI_ICON_SLIDERS_HORIZONTAL,
+                            importing ? !pressed : pressed);
 }
 static EpdRect shelf_page_arrow_rect(int direction) {
     return ui_pager_rect(direction<0?UI_PAGER_PREVIOUS:UI_PAGER_NEXT);
@@ -4399,37 +4406,68 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
         return;
     }
     ui_clear_page(fb);
-    // 留白保持纯白，灰阶只由封面和书架材质生成，避免整块背景被当成灰色驱动。
-    // Keep whitespace white; only covers and shelf materials create grays, avoiding gray drive over the whole background.
-    ui_fill_rect_fast((EpdRect){0,0,UI_LOCK_WIDTH,UI_NAV_TOP},UI_GRAY_WHITE,fb);
-    // 题头和分页使用白底，避免整块灰底在进入书架时产生不必要的深色过渡。
-    // Keep title and pagination white so entering the shelf does not drive an unnecessary gray-background transition.
-    ui_fill_rect_fast((EpdRect){0,0,UI_LOCK_WIDTH,192},UI_GRAY_WHITE,fb);
-    ui_fill_rect_fast((EpdRect){0,992,UI_LOCK_WIDTH,UI_NAV_TOP-992},UI_GRAY_WHITE,fb);
+    ui_fill_rect_fast((EpdRect){0,0,UI_LOCK_WIDTH,UI_NAV_TOP},UI_MUSE_PAPER,fb);
     ui_nav_status(fb);
+
+    /* BookMuse Library Macrostructure: Clipped Circle (bottom y=110) + Orbital Ring + Wave Motif */
+    ui_muse_fill_circle_clipped(fb, 96, 18, 92, 68, UI_MUSE_INK_CHARCOAL);
+    ui_muse_draw_ring_clipped(fb, 250, 96, 36, 2, 68, UI_MUSE_BORDER);
+    ui_muse_draw_wave_motif(fb, 412, 114, 52, 4, UI_MUSE_INK_MUTED);
+
     char category_title[BOOK_STORE_PATH_MAX];
-    copy_text(category_title,sizeof(category_title),s_category_selected ? shelf_category_name(s_category_selected) : "Tủ sách");
-    fit_text(category_title,52,326);
-    ui_text(fb, 36, 90, 52, category_title, EPD_DRAW_ALIGN_LEFT, false);
-    int title_width=ui_text_fixed_width_px(ui_text_effective_px(52),category_title);
-    ui_draw_icon(fb,36+title_width+27,120,26,
+    copy_text(category_title,sizeof(category_title),s_category_selected ? shelf_category_name(s_category_selected) : "Thư viện");
+    fit_text(category_title,44,360);
+    ui_text_fixed_vc(fb, 36, 178, 44, category_title, EPD_DRAW_ALIGN_LEFT, false);
+    int title_width=ui_text_fixed_width_px(44,category_title);
+    ui_draw_icon(fb,36+title_width+24,178,24,
                  s_category_menu ? UI_ICON_CHEVRON_UP : UI_ICON_CHEVRON_DOWN,UI_GRAY_BLACK);
     draw_shelf_header_button(fb, shelf_manage_rect(), false);
     draw_shelf_header_button(fb, shelf_import_rect(), true);
+
+    /* 5-Tile BookMuse Quick Source Strip */
+    static const ui_icon_t src_icons[5] = {
+        UI_ICON_FOLDER, UI_ICON_BOOK_OPEN, UI_ICON_LIST, UI_ICON_DOWNLOAD, UI_ICON_WIFI
+    };
+    static const char *const src_names[5] = { "Tệp", "Z-Truyện", "OPDS", "Drive", "Truyền" };
+    for (int i = 0; i < 5; ++i) {
+        EpdRect tile = shelf_source_tile_rect(i);
+        ui_muse_draw_card(fb, tile, 20, UI_MUSE_PAPER, UI_MUSE_BORDER);
+        ui_draw_icon(fb, tile.x + tile.width / 2, tile.y + 34, 28, src_icons[i], UI_MUSE_INK_CHARCOAL);
+        ui_text_fixed_vc(fb, tile.x + tile.width / 2, tile.y + 72, 16, src_names[i], EPD_DRAW_ALIGN_CENTER, false);
+    }
+
+    /* 3-Tile BookMuse Bento Stat Row */
+    int fav_count = 0;
+    for (int fi = 0; fi < s_visible_count; ++fi) {
+        if (s_shelf[fi].favorite) ++fav_count;
+    }
+    char cnt_str[16], fav_str[16];
+    snprintf(cnt_str, sizeof(cnt_str), "%d", s_visible_count);
+    snprintf(fav_str, sizeof(fav_str), "%d", fav_count);
+    const char *b_titles[3] = { "Sách", "Yêu thích", "Sách nói" };
+    const char *b_vals[3] = { cnt_str, fav_str, "TTS ›" };
+    const ui_icon_t b_icons[3] = { UI_ICON_BOOK_OPEN, UI_ICON_BOOKMARK, UI_ICON_RADIO_TOWER };
+    for (int i = 0; i < 3; ++i) {
+        EpdRect bcard = shelf_bento_rect(i);
+        ui_muse_draw_card(fb, bcard, 20, UI_MUSE_SURFACE, UI_MUSE_BORDER);
+        ui_draw_icon(fb, bcard.x + 26, bcard.y + 26, 22, b_icons[i], UI_MUSE_INK_CHARCOAL);
+        ui_text_fixed_ink_vc(fb, bcard.x + 48, bcard.y + 26, 18, b_titles[i], EPD_DRAW_ALIGN_LEFT, UI_MUSE_INK_MUTED);
+        ui_text_fixed_vc(fb, bcard.x + 20, bcard.y + 64, i == 2 ? 24 : 32, b_vals[i], EPD_DRAW_ALIGN_LEFT, false);
+    }
+
+    ui_text_fixed_vc(fb, 36, 452, 26, "Gần đây", EPD_DRAW_ALIGN_LEFT, false);
+
     if (s_message[0] || s_shelf_warning[0])
-        ui_text(fb, UI_MARGIN, 991, 17, s_message[0] ? s_message : s_shelf_warning,
+        ui_text(fb, UI_MARGIN, 988, 17, s_message[0] ? s_message : s_shelf_warning,
                 EPD_DRAW_ALIGN_LEFT, false);
     if (app_settings_shelf_style() == 5) {
-        ui_fill_round_rect(fb, (EpdRect){36,184,612,788}, 20, UI_GRAY_WHITE);
-        ui_draw_control_frame(fb, (EpdRect){36,184,612,788}, 20, 0x50);
+        ui_muse_draw_card(fb, (EpdRect){36,480,612,498}, 22, UI_MUSE_PAPER, UI_MUSE_BORDER);
     }
     for (int row = 0; row < shelf_rows(); ++row) {
         int i = ctx->leaf * shelf_rows() + row;
         if (i >= s_visible_count) break;
         EpdRect r = row_rect(row);
         char name[128]; copy_text(name, sizeof(name), s_shelf[i].name);
-        // 封面抽出只改变书本位置，层板及触摸目标保持原位。
-        // Lifting changes the book position only; shelf furniture and touch targets stay put.
         if (s_pressed_control == row)
             r.y -= app_settings_shelf_style() == 5 ? SHELF_LIST_BOUNCE_PX : SHELF_BOOK_LIFT_PX;
         draw_shelf_cover(fb, r, row, name, s_shelf[i].favorite);
@@ -4437,9 +4475,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     }
     draw_shelf_furniture(fb);
     if(app_settings_main_refresh_mode()==APP_MAIN_REFRESH_NORMAL){
-        // 32列对齐后的封面/书架区；顶部状态栏、题头和下方分页不做黑色强整理。
-        // Aligned cover/furniture area; status, title and lower pagination never enter the dark settling pass.
-        const EpdRect artwork={0,192,UI_LOCK_WIDTH,800};
+        const EpdRect artwork={0,480,UI_LOCK_WIDTH,512};
 #if KIIKO_BOARD_METALIO47
         display_main_transition_cover_bands(&artwork,1);
 #else
@@ -5574,7 +5610,7 @@ static EpdRect shelf_category_box(void) {
     int count=shelf_category_available()-s_category_menu_page*SHELF_CATEGORY_ROWS;
     if (count>SHELF_CATEGORY_ROWS) count=SHELF_CATEGORY_ROWS;
     if (count<1) count=1;
-    return (EpdRect){36,158,400,16+count*83+(shelf_category_available()>SHELF_CATEGORY_ROWS ? 56 : 0)};
+    return (EpdRect){36,210,400,16+count*83+(shelf_category_available()>SHELF_CATEGORY_ROWS ? 56 : 0)};
 }
 static void draw_category_menu(uint8_t *fb) {
     EpdRect box=shelf_category_box();
@@ -7750,6 +7786,35 @@ static app_redraw_t action_at(app_ctx_t* ctx, uint16_t x, uint16_t y) {
             int pager=ui_pager_hit(x,y);
             if(pager>=0)return shelf_turn_page(ctx,ui_pager_target(pager,ctx->leaf,leaves())-ctx->leaf);
         }
+        /* BookMuse 5-Tile Source Strip */
+        for (int i = 0; i < 5; ++i) {
+            if (ui_rect_hit(shelf_source_tile_rect(i), x, y)) {
+                if (i == 0) {
+                    extern const app_desc_t app_files;
+                    ctx->request_app = &app_files;
+                    return APP_REDRAW_NONE;
+                } else if (i == 1) {
+                    app_ztruyen_open_tab(0);
+                    ctx->request_app = &app_ztruyen;
+                    return APP_REDRAW_NONE;
+                } else if (i == 2) {
+                    opds_open_catalog();
+                    return APP_REDRAW_PAGE;
+                } else if (i == 3) {
+                    app_ztruyen_open_tab(2);
+                    ctx->request_app = &app_ztruyen;
+                    return APP_REDRAW_NONE;
+                } else {
+                    s_view = IMPORT;
+                    return APP_REDRAW_PAGE;
+                }
+            }
+        }
+        /* BookMuse Bento TTS Card shortcut */
+        if (ui_rect_hit(shelf_bento_rect(2), x, y)) {
+            ctx->request_app = &app_tts_player;
+            return APP_REDRAW_NONE;
+        }
         if (s_view == SHELF && ui_rect_hit(shelf_import_rect(), x, y)) {
             s_view = IMPORT;
             return APP_REDRAW_PAGE;
@@ -7989,7 +8054,7 @@ static void book_on_media_ready(app_ctx_t* ctx) {
 }
 // 控件编号仅用于保持按下与抬起命中同一个目标。/ IDs pair a press with release on the same control.
 static int control_at(app_ctx_t* ctx, uint16_t x, uint16_t y, EpdRect* rect) {
-    if (s_view==SHELF && (s_category_menu || ui_rect_hit((EpdRect){24,79,388,74},x,y))) return -1;
+    if (s_view==SHELF && (s_category_menu || ui_rect_hit((EpdRect){24,140,388,68},x,y))) return -1;
     if (s_view == BULK) return bulk_control_at(ctx, x, y, rect);
     if (s_view == MANAGE) {
         *rect = manage_back_rect();
@@ -8042,6 +8107,13 @@ static int control_at(app_ctx_t* ctx, uint16_t x, uint16_t y, EpdRect* rect) {
         *rect = ui_bar_rect(i, 3);
         if (ui_rect_hit(*rect, x, y)) return 100 + i;
     }
+    if (s_view == SHELF) {
+        for (int i = 0; i < 5; ++i) {
+            EpdRect sr = shelf_source_tile_rect(i);
+            if (ui_rect_hit(sr, x, y)) { *rect = sr; return 130 + i; }
+        }
+        if (ui_rect_hit(shelf_bento_rect(2), x, y)) { *rect = shelf_bento_rect(2); return 135; }
+    }
     if (s_view == SHELF && ui_rect_hit(shelf_manage_rect(), x, y)) { *rect = shelf_manage_rect(); return 114; }
     if (s_view == SHELF && ui_rect_hit(shelf_import_rect(), x, y)) { *rect = shelf_import_rect(); return 115; }
     if (s_view == SHELF) {
@@ -8076,9 +8148,9 @@ static app_redraw_t paint_control(app_ctx_t* ctx, EpdRect rect) {
     }
     // 小按钮反馈只重画按钮，不重新绘制全部封面；其余装饰沿用原绘制路径。
     // Repaint small header buttons alone rather than every cover; other decorations retain their path.
-    if (s_view == SHELF && !memcmp(&rect, &(EpdRect){442,94,97,54}, sizeof(rect)))
+    if (s_view == SHELF && !memcmp(&rect, &(EpdRect){518,88,52,52}, sizeof(rect)))
         draw_shelf_header_button(ctx->fb, rect, false);
-    else if (s_view == SHELF && !memcmp(&rect, &(EpdRect){551,94,97,54}, sizeof(rect)))
+    else if (s_view == SHELF && !memcmp(&rect, &(EpdRect){586,88,52,52}, sizeof(rect)))
         draw_shelf_header_button(ctx->fb, rect, true);
     else render(ctx, ctx->fb);
     s_mode = MODE_DU;
@@ -8428,7 +8500,7 @@ static app_redraw_t gesture_event(app_ctx_t* ctx, const ui_gesture_event_t* ev) 
     bool indent_handled=false;
     app_redraw_t indent_redraw=reader_indent_gesture(ctx,ev,&indent_handled);
     if(indent_handled)return indent_redraw;
-    if (s_view==SHELF && (s_category_menu || ui_rect_hit((EpdRect){24,79,388,74},ev->x0,ev->y0)))
+    if (s_view==SHELF && (s_category_menu || ui_rect_hit((EpdRect){24,140,388,68},ev->x0,ev->y0)))
         return shelf_category_gesture(ctx,ev);
     if (s_view == READING && (s_reader_panel == READER_PANEL_BACKGROUND ||
         s_reader_panel == READER_PANEL_BACKGROUND_PREVIEW) &&

@@ -44,6 +44,7 @@
 #include "app_font_context.h"
 #include "ui_gesture.h"
 #include "ui_kit.h"
+#include "ui_zen_theme.h"
 #include "ui_text_input.h"
 #include "ui_keyboard.h"
 #include "e0470_epaper_waveform.h"
@@ -168,12 +169,10 @@ static bool file_pager_event(app_ctx_t *ctx,const ui_gesture_event_t *ev,app_red
     return true;
 }
 static EpdRect home_transfer_rect(int index) {
-    return (EpdRect){36 + index * 208, 346, 196, 100};
+    return (EpdRect){36 + index * 208, 314, 196, 102};
 }
 
-// 存储卡卡片的位置，绘制与命中测试共用一份，免得两处各写一个坐标。
-// The storage card's rect, shared by drawing and hit testing so the two cannot drift apart.
-static EpdRect storage_card_rect(void) { return (EpdRect){36, 171, 612, 112}; }
+static EpdRect storage_card_rect(void) { return (EpdRect){36, 194, 612, 104}; }
 
 // 需要格式化：卡在、没挂上、而且不是超时。超时是接触或供电问题，格式化解决不了，那种情况下
 // 说"格式化可能可以解决"会把用户带偏。
@@ -650,17 +649,20 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             if (s_message[0]) ui_text(fb, 36, file_message_top(), 22, s_message, EPD_DRAW_ALIGN_LEFT, false);
         }
     } else {
-        ui_text(fb, 36, 91, 52, "Tệp", EPD_DRAW_ALIGN_LEFT, false);
+        /* BookMuse Geometric Header + Asymmetric Sort Pill (arc bottom y=102, title top y=132) */
+        ui_muse_fill_circle_clipped(fb, 94, 16, 86, 68, UI_MUSE_INK_CHARCOAL);
+        ui_muse_draw_ring_clipped(fb, 236, 94, 32, 2, 68, 0x40);
+        ui_muse_draw_wave_motif(fb, 386, 110, 50, 4, 0x50);
+        ui_text_fixed_vc(fb, 36, 154, 44, "Tệp tin", EPD_DRAW_ALIGN_LEFT, false);
+        ui_muse_draw_pill_btn(fb, (EpdRect){538, 130, 110, 42}, "Tên ↑", UI_MUSE_ICON_NONE, false);
+
         EpdRect storage = storage_card_rect();
-        ui_fill_round_rect(fb, storage, 24, UI_GRAY_WHITE);
-        file_card_border(fb, storage, 24);
-        ui_text(fb, 58, 188, 27, "Thẻ nhớ", EPD_DRAW_ALIGN_LEFT, false);
+        ui_muse_draw_card(fb, storage, 22, UI_MUSE_PAPER, UI_MUSE_BORDER);
+        ui_text_fixed_vc(fb, 58, storage.y + 26, 25, "Thẻ nhớ", EPD_DRAW_ALIGN_LEFT, false);
         char total[32], usage[96];
         if (s_sd.mounted) {
             storage_usage(&s_sd,total,sizeof(total),usage,sizeof(usage));
         } else if (sd_needs_format()) {
-            // 卡在但读不了：说清是文件系统的问题，并给出可点的出路。
-            // Present but unreadable: say the filesystem is the problem and offer the way out.
             snprintf(total, sizeof(total), "Cần định dạng lại");
             snprintf(usage, sizeof(usage), "%s", s_sd_notice[0] ? s_sd_notice
                      : (s_sd_format_confirm ? "Sẽ xóa sạch dữ liệu trên thẻ nhớ, chạm lần nữa để xác nhận" : "Định dạng lại thẻ nhớ có thể khắc phục sự cố này"));
@@ -668,53 +670,51 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             snprintf(total, sizeof(total), "Chưa gắn thẻ");
             snprintf(usage, sizeof(usage), "Vui lòng kiểm tra thẻ nhớ");
         }
-        ui_text(fb, 624, 191, 21, total, EPD_DRAW_ALIGN_RIGHT, false);
-        ui_text(fb, 58, 231, 19, usage, EPD_DRAW_ALIGN_LEFT, false);
-        EpdRect capacity = {58, 263, 566, 6};
-        ui_fill_round_rect(fb, capacity, 3, 0xa0);
+        ui_text_fixed_vc(fb, 624, storage.y + 26, 20, total, EPD_DRAW_ALIGN_RIGHT, false);
+        ui_text_fixed_vc(fb, 58, storage.y + 56, 18, usage, EPD_DRAW_ALIGN_LEFT, false);
+        EpdRect capacity = {58, storage.y + 82, 566, 8};
+        ui_fill_round_rect(fb, capacity, 4, UI_MUSE_BORDER_LIGHT);
         if (storage_space_valid(&s_sd)) {
             capacity.width = (int)((s_sd.filesystem_bytes - s_sd.free_bytes) * 566 / s_sd.filesystem_bytes);
-            if (capacity.width > 0) ui_fill_round_rect(fb, capacity, 3, 0x68);
+            if (capacity.width > 0) ui_fill_round_rect(fb, capacity, 4, UI_MUSE_INK_CHARCOAL);
         }
-        ui_text(fb, 42, 308, 21, "Truyền tệp", EPD_DRAW_ALIGN_LEFT, false);
+
         static const char *const methods[] = {"WiFi", "Điểm phát", "USB"};
         static const char *const details[] = {"Cùng mạng", "Không cần mạng", "Cáp máy tính"};
+        static const ui_icon_t m_icons[3] = {UI_ICON_WIFI, UI_ICON_RADIO_TOWER, UI_ICON_CPU};
         for (int i = 0; i < 3; ++i) {
             EpdRect card = home_transfer_rect(i);
-            ui_fill_round_rect(fb, card, 20, UI_GRAY_WHITE);
-            ui_draw_control_frame(fb, card, 20, UI_GRAY_BLACK);
-            ui_text_box(fb,(EpdRect){card.x+12,card.y+12,card.width-24,40},19,methods[i],EPD_DRAW_ALIGN_CENTER,false);
-            ui_text_box(fb,(EpdRect){card.x+12,card.y+60,card.width-24,34},17,details[i],EPD_DRAW_ALIGN_CENTER,false);
+            ui_muse_draw_card(fb, card, 20, UI_MUSE_PAPER, UI_MUSE_BORDER);
+            ui_draw_icon(fb, card.x + card.width / 2, card.y + 26, 24, m_icons[i], UI_MUSE_INK_CHARCOAL);
+            ui_text_box(fb,(EpdRect){card.x+12,card.y+42,card.width-24,28},19,methods[i],EPD_DRAW_ALIGN_CENTER,false);
+            ui_text_box(fb,(EpdRect){card.x+12,card.y+70,card.width-24,24},16,details[i],EPD_DRAW_ALIGN_CENTER,false);
         }
+
         char summary[48]; snprintf(summary, sizeof(summary), "Thư mục gốc · %d mục", s_count);
-        ui_text(fb, 36, 482, 21, summary, EPD_DRAW_ALIGN_LEFT, false);
-        ui_fill_round_rect(fb, (EpdRect){537, 458, 111, 50}, 23, UI_GRAY_WHITE);
-        ui_draw_control_frame(fb, (EpdRect){537, 458, 111, 50}, 23, 0x70);
-        ui_text_vc(fb, 592, 483, 19, "Tên ↑", EPD_DRAW_ALIGN_CENTER, false);
+        ui_text_fixed_vc(fb, 36, 444, 21, summary, EPD_DRAW_ALIGN_LEFT, false);
         int first = s_page * root_rows();
         int rows = s_count - first;
         if (rows > root_rows()) rows = root_rows();
         if (rows < 0) rows = 0;
-        EpdRect list = {36, 520, 612, root_rows() * 91};
-        ui_fill_round_rect(fb, list, 24, UI_GRAY_WHITE);
-        file_card_border(fb, list, 24);
-        if (!s_count) ui_text_vc(fb, 342, 565, 22, s_message[0] ? s_message : "Thư mục gốc trống", EPD_DRAW_ALIGN_CENTER, false);
+        EpdRect list = {36, 470, 612, root_rows() * 100};
+        ui_muse_draw_card(fb, list, 24, UI_MUSE_PAPER, UI_MUSE_BORDER);
+        if (!s_count) ui_text_vc(fb, 342, 520, 22, s_message[0] ? s_message : "Thư mục gốc trống", EPD_DRAW_ALIGN_CENTER, false);
         for (int row = 0; row < root_rows(); ++row) {
             int index = first + row;
             if (index >= s_count) break;
-            int y = 520 + row * 91;
+            int y = 470 + row * 100;
             if (row) file_rule(fb, 96, y, 532);
             char name[128]; copy_utf8(name, sizeof(name), s_files[index].name); fit_name(name, 23, 430);
-            file_icon(fb, 52, y + 24, s_files[index].is_dir);
+            file_icon(fb, 52, y + 28, s_files[index].is_dir);
             if (s_files[index].is_dir)
-                ui_text_vc(fb, 101, y + 46, 23, name, EPD_DRAW_ALIGN_LEFT, false);
+                ui_text_vc(fb, 101, y + 50, 23, name, EPD_DRAW_ALIGN_LEFT, false);
             else
-                ui_text(fb, 101, y + 20, 23, name, EPD_DRAW_ALIGN_LEFT, false);
+                ui_text(fb, 101, y + 22, 23, name, EPD_DRAW_ALIGN_LEFT, false);
             char detail[32]; file_detail(detail, sizeof(detail), &s_files[index]);
-            if (s_files[index].is_dir) ui_text_vc(fb, 628, y + 46, 24, "›", EPD_DRAW_ALIGN_RIGHT, false);
+            if (s_files[index].is_dir) ui_text_vc(fb, 628, y + 50, 24, "›", EPD_DRAW_ALIGN_RIGHT, false);
             else {
-                ui_text(fb, 101, y + 55, 19, detail, EPD_DRAW_ALIGN_LEFT, false);
-                ui_text_vc(fb, 624, y + 44, 22, "›", EPD_DRAW_ALIGN_RIGHT, false);
+                ui_text(fb, 101, y + 59, 19, detail, EPD_DRAW_ALIGN_LEFT, false);
+                ui_text_vc(fb, 624, y + 48, 22, "›", EPD_DRAW_ALIGN_RIGHT, false);
             }
         }
     }
@@ -1054,7 +1054,7 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
     if (ev->type == UI_GESTURE_SWIPE_R && s_folder < 0 && s_page > 0) { --s_page; return APP_REDRAW_PAGE; }
     if (ev->type != UI_GESTURE_TAP && ev->type != UI_GESTURE_LONG_PRESS) return APP_REDRAW_NONE;
     bool long_press = ev->type == UI_GESTURE_LONG_PRESS;
-    if (long_press && ev->y0 < (s_folder >= 0 ? 214 : 520)) return APP_REDRAW_NONE;
+    if (long_press && ev->y0 < (s_folder >= 0 ? 214 : 470)) return APP_REDRAW_NONE;
     int tab = files_nav_hit(ev->x0, ev->y0);
     if (!long_press && tab >= 0) { ui_nav_request(ctx, tab); return APP_REDRAW_NONE; }
     if (s_folder >= 0) {
@@ -1139,8 +1139,8 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
         ctx->request_app = &app_transfer;
         return APP_REDRAW_NONE;
     }
-    if (ev->y0 >= 520 && ev->y0 < 975) {
-        int row = (ev->y0 - 520) / 91;
+    if (ev->y0 >= 470 && ev->y0 < 970) {
+        int row = (ev->y0 - 470) / 100;
         int index = s_page * root_rows() + row;
         if (row >= 0 && row < root_rows() && index < s_count) {
             if (long_press) {
