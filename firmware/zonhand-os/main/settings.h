@@ -357,3 +357,18 @@ typedef enum {
 
 app_ui_theme_t app_settings_ui_theme(void);
 void app_settings_set_ui_theme(app_ui_theme_t theme);
+
+/* ---- Không gian Mực (Ink Space) Privacy Alias & Endpoint ---- */
+#if defined(ZONHAND_SIM) || defined(ZONHAND_HOST_TEST)
+#define ZONHAND_DEFAULT_INK_URL "http://127.0.0.1:8788"
+#else
+#define ZONHAND_DEFAULT_INK_URL "https://ink.zit.io.vn"
+#endif
+
+const char *app_settings_ink_url(void);
+bool app_settings_set_ink_url(const char *url);
+/// 0 = drifting_alias (default privacy), 1 = fixed_alias (user-chosen)
+uint8_t app_settings_ink_alias_mode(void);
+void app_settings_set_ink_alias_mode(uint8_t mode);
+const char *app_settings_ink_alias(void);
+bool app_settings_set_ink_alias(const char *name);

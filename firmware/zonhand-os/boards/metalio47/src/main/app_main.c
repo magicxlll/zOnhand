@@ -61,6 +61,7 @@
 #include "app_ztruyen.h"
 #include "app_tts_player.h"
 #include "ui_zen_theme.h"
+#include "zink_space_api.h"
 
 static void on_ztruyen_tts_request(const char *title, const char *text) {
     app_tts_player_set_source(title, text, true);
@@ -189,6 +190,7 @@ void app_main(void) {
     const esp_reset_reason_t reset = esp_reset_reason();
     ESP_LOGI(TAG, "startup reset=%d stack=%u", (int)reset, (unsigned)uxTaskGetStackHighWaterMark(NULL));
     app_settings_init();
+    zink_space_api_init();
     // 大缓冲/字体之前读取凭据；失败不缓存，后续入口仍可重试。/ Read credentials before large buffers/fonts; retry failed reads later.
     (void)lock_pin_enabled();
     pico_boot_init(reset == ESP_RST_PANIC || reset == ESP_RST_INT_WDT ||

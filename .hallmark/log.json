@@ -1,5 +1,15 @@
 [
   {
+    "date": "2026-12-05",
+    "macrostructure": "Book-Centric Slow Reading Square + Reader Share Book/Quote Modal",
+    "theme": "dual (Mực Giấy Editorial Broadsheet + Phím Nổi Tactile Mechanical Deck)",
+    "theme_axes": "light / dual-theme monochrome 16-gray E-Ink",
+    "vibe": "calm book-centric square offline-first literary quotes drifting-alias privacy",
+    "enrichment": "quote vertical rule, tactile Ben-Day stripe quote header, 2-tab reader share sheet, drifting/fixed privacy banner",
+    "nav": "bespoke-architectural-ink-rail (slot 3 swapped Kho Tệp -> Mực; Kho Tệp retained at Tủ Sách Tile 0)",
+    "brief": "zOnhand OS v2.6 Không Gian Mực (Ink Space) Dual-Theme, Reader Book & Quote Sharing, Cloudflare Worker, and Bottom Dock Mực swap"
+  },
+  {
     "date": "2026-12-04",
     "macrostructure": "Editorial Press + Z-Truyen 70/30 Hero Diptych",
     "theme": "custom",

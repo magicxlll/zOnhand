@@ -43,10 +43,10 @@ Hệ thống thiết kế độc bản (**single source of truth**) cho `zOnhand
 | `--color-charcoal` | `UI_PRESS_CHARCOAL` (`0x20`) | `2` | `oklch(0.20 0 0)` (`#202020`) | Nhấn CTA chính, tab đang chọn, bìa tối |
 | `--color-ink` | `UI_PRESS_INK` (`0x00`) | `0` | `oklch(0.00 0 0)` (`#000000`) | Chữ chính, masthead, đường kẻ đôi chính, mốc active |
 
-## Quy Chuẩn Kho Icon 4 Nhóm E-Ink (`tools/gen_ui_icons.py`, 87 masks)
+## Quy Chuẩn Kho Icon 4 Nhóm E-Ink (`tools/gen_ui_icons.py`, 98 masks)
 - **Lucide (`lucide/`):** Thanh trạng thái (`ui_nav_status` — Pin/sạc `zap`, Wi-Fi, Bluetooth, Giờ) ở ~297 PPI.
-- **Phosphor (`phosphor/`, `Fill` & `Duotone` 2 tông xám `0.36`):** Thanh điều hướng dưới cùng (`ui_nav.c` — 5 tab: **`Bàn Đọc`**, **`Tủ Sách`**, **`Khám Phá`**, **`Kho Tệp`**, **`Hệ Thống`**, active dùng `Fill` + khung 2 góc `"L"`, inactive dùng `Duotone`), nút Hero, Phòng Nghe TTS (`PH_HEADPHONES_DUOTONE`), Tủ Sách & Đánh dấu (`PH_BOOKS_DUOTONE`, `PH_BOOKMARK_SIMPLE_*`).
-- **Tabler (`tabler/`):** Menu cài đặt chi tiết (`app_device_settings.c`), bảng công cụ đọc sách (`app_book.c`), Quick Menu (`ui_quick_menu.c`), Trợ Lý Đọc AI (`TB_SPARKLES`), Kho Tệp & Khám Phá.
+- **Phosphor (`phosphor/`, `Fill` & `Duotone` 2 tông xám `0.36`):** Thanh điều hướng dưới cùng (`ui_nav.c` — 5 tab: **`Bàn Đọc`**, **`Tủ Sách`**, **`Khám Phá`**, **`Mực`** (Không Gian Mực — `UI_ICON_PH_DROP_*`), **`Hệ Thống`**, active dùng `Fill` + khung 2 góc `"L"`, inactive dùng `Duotone`; `Kho Tệp` truy cập qua `Tủ Sách -> Tile 0`), nút Hero, Phòng Nghe TTS (`PH_HEADPHONES_DUOTONE`), Tủ Sách & Đánh dấu (`PH_BOOKS_DUOTONE`, `PH_BOOKMARK_SIMPLE_*`), Không Gian Mực (`PH_FEATHER_*`, `PH_HEART_*`, `PH_QUOTES_*`).
+- **Tabler (`tabler/`):** Menu cài đặt chi tiết (`app_device_settings.c`), bảng công cụ đọc sách (`app_book.c`), Quick Menu (`ui_quick_menu.c`), Trợ Lý Đọc AI (`TB_SPARKLES`), Không Gian Mực (`TB_FLAG`, `TB_TRASH`, `TB_SEND`), Kho Tệp & Khám Phá.
 - **Pixelarticons (`pixelarticons/`, Nearest-Neighbor 1-bit không AA, `ui_icon_is_pixelart()`):** Hộp thoại nguồn (`ui_power_dialog.c`), huy hiệu khóa (`ui_lock_feedback.c`), thông báo tiết kiệm pin / cảnh báo (`PX_POWER`, `PX_RELOAD`, `PX_CLOSE`, `PX_LOCK`, `PX_MOON`, `PX_BATTERY_CHARGING`, `PX_ALERT`, `PX_CHECK`).
 
 ## zOnhand Control Deck (`app_device_settings.c` — `Hệ Thống Control`)
@@ -65,4 +65,14 @@ Hệ thống thiết kế độc bản (**single source of truth**) cho `zOnhand
 - **0 BookMuse tells:** Không vòng tròn cắt mép đen, không halftone dot, không sóng sin 4 đường, không pill bottom nav, không detached round FAB, không badge `...` trên bìa sách.
 - **0 Số liệu bịa (`Gate 46`):** Toàn bộ chuỗi ngày, phút hôm nay, buổi/tuần, tổng số sách đọc từ `book_ticket` & `scan_books()`.
 - **0 Emoji icon (`Gate 30`) & 0 Italic header (`Gate 38a`).**
-- **100% Unified System:** Toàn bộ 9 màn hình dùng chung `ui_press_*` trong `ui_zen_theme.{h,c}` + `ui_nav.c`.
+- **100% Unified System:** Toàn bộ 10 màn hình dùng chung `ui_press_*` & `ui_tactile_*` trong `ui_zen_theme.{h,c}` + `ui_nav.c`.
+
+## Không Gian Mực Dual-Theme & Chia Sẻ Trong Trình Đọc (`v2.6`)
+- **Đổi Bottom Dock Slot 3 -> `Mực` (`app_ink_space` index 9):** Dùng icon Giọt Mực (`UI_ICON_PH_DROP_DUOTONE` / `UI_ICON_PH_DROP_FILL`); `Kho Tệp` (`app_files` index 2) vẫn mở trực tiếp từ `Tủ Sách -> Tile 0`.
+- **Không Gian Mực Dual-Theme (`app_ink_space.{h,c}` + `net/zink_space_{model,api}.{h,c}`):**
+  - Hỗ trợ song song cả **Mực Giấy** (Editorial Broadsheet, vạch dọc nhấn trích dẫn `3px`, thẻ mở nền trắng, hairline phân cách) và **Phím Nổi** (Tactile Mechanical Deck, thẻ bóng cứng `3px`, dải chéo Ben-Day/stripe trên tin trích dẫn, keycap CTA, nhãn gạch đầu mục `ui_tactile_draw_section_header`).
+  - 5 chế độ bảng tin (`Mới | Yêu thích | Ngẫu nhiên | Chủ đề | Đã lưu`), 2 loại tin (`Tin sách` & `Tin trích dẫn`), Trang Tác Phẩm (`INK_VIEW_BOOK`), Chi tiết + 3 phản hồi đóng (`Muốn đọc | Đã đọc | Cảm ơn` — không bình luận mở), Soạn thảo + Xem trước bắt buộc + Bàn phím (`INK_VIEW_COMPOSE*`), và Quyền riêng tư & Hộp gửi ngoại tuyến (`INK_VIEW_IDENTITY`).
+  - **Privacy-First & Offline-First:** Zero hồ sơ người dùng / zero tìm người / zero theo dõi / zero DM (`404` trên API), `bookmark` sách chỉ lưu trên máy, mặc định `drifting_alias`, cảnh báo bắt buộc ở chế độ `fixed_alias`, khóa đồng bộ khi đang đọc sách hoặc pin `<10%`.
+- **Trình Đọc `Chia sẻ Mực` (`app_book.c`, `READER_PANEL_SHARE_INK`):**
+  - Thanh công cụ dưới cùng mở rộng thành 3 nút `Nghe TTS | Hỏi AI | Chia sẻ Mực`.
+  - Bảng sheet chia sẻ 2 tab (**`Chia sẻ Sách`** | **`Trích dẫn hay`**) rút câu trích văn học thực từ trang đang mở (`extract_page_quote_candidates`), đọc tên sách sạch (`Dế Mèn Phiêu Lưu Ký`), **không gọi mạng trong lúc đọc**: cho phép đẩy nhanh vào Hộp gửi ngoại tuyến (`zink_space_enqueue_*`) hoặc chuyển sang `app_ink_space` biên tập trước khi đăng.

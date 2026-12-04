@@ -162,8 +162,8 @@ static void fit_status_title(char *text, int width) {
     if (len && len + sizeof("…") <= 96) strcat(text, "…");
 }
 
-static const int k_rail_apps[5] = { 0, 1, 5, 2, 3 };
-static const char *const k_rail_labels[5] = { "Bàn Đọc", "Tủ Sách", "Khám Phá", "Kho Tệp", "Hệ Thống" };
+static const int k_rail_apps[5] = { 0, 1, 5, 9, 3 };
+static const char *const k_rail_labels[5] = { "Bàn Đọc", "Tủ Sách", "Khám Phá", "Mực", "Hệ Thống" };
 static int s_power_signature=-1000;
 static int power_signature(void) {
     const pmu_snapshot_t *pmu=read_pico_pmu_get();
@@ -205,14 +205,14 @@ static void icon(uint8_t *fb, int slot, int cx, int cy, bool active) {
         UI_ICON_PH_HOUSE_DUOTONE,
         UI_ICON_PH_BOOKS_DUOTONE,
         UI_ICON_PH_COMPASS_DUOTONE,
-        UI_ICON_PH_FOLDER_OPEN_DUOTONE,
+        UI_ICON_PH_DROP_DUOTONE,
         UI_ICON_PH_FADERS_HORIZONTAL_DUOTONE,
     };
     static const ui_icon_t tabs_fill[5] = {
         UI_ICON_PH_HOUSE_FILL,
         UI_ICON_PH_BOOKS_FILL,
         UI_ICON_PH_COMPASS_FILL,
-        UI_ICON_PH_FOLDER_OPEN_FILL,
+        UI_ICON_PH_DROP_FILL,
         UI_ICON_PH_FADERS_HORIZONTAL_FILL,
     };
     if (slot < 0 || slot >= 5) return;
@@ -373,7 +373,7 @@ void ui_nav_status(uint8_t *fb) {
 }
 
 int ui_nav_hit(uint16_t x, uint16_t y) {
-    static const int k_apps[5] = { 0, 1, 5, 2, 3 };
+    static const int k_apps[5] = { 0, 1, 5, 9, 3 };
     if (x >= UI_LOCK_WIDTH || y < UI_NAV_TOUCH_TOP || y >= UI_LOCK_HEIGHT) return -1;
     int slot = (x < 12) ? 0 : (int)((x - 12) / 132);
     if (slot > 4) slot = 4;
@@ -381,5 +381,5 @@ int ui_nav_hit(uint16_t x, uint16_t y) {
 }
 
 void ui_nav_request(app_ctx_t *ctx, int index) {
-    if ((index >= 0 && index < 4) || index == 5) ctx->request_app = app_at(index);
+    if ((index >= 0 && index < 4) || index == 5 || index == 9) ctx->request_app = app_at(index);
 }

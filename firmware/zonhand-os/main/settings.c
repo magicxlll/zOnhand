@@ -114,6 +114,9 @@ static bool reader_full_pages_valid(uint8_t pages) {
 #define NVS_KEY_ZEN_CONTRAST "zen_cnt"
 #define NVS_KEY_AUTO_FRONTLIGHT "auto_fl"
 #define NVS_KEY_UI_THEME "ui_theme"
+#define NVS_KEY_INK_URL "ink_url"
+#define NVS_KEY_INK_ALIAS_MODE "ink_alias_md"
+#define NVS_KEY_INK_ALIAS "ink_alias"
 #define FONT_PATH_MAX 160
 #define MEDIA_DIR_MAX 96
 
@@ -154,6 +157,9 @@ static uint8_t s_system_contrast = 100;
 static int8_t s_zen_contrast = 0;
 static bool s_auto_frontlight = false;
 static uint8_t s_ui_theme = APP_UI_THEME_INK_FOLIO;
+static char s_ink_url[160] = ZONHAND_DEFAULT_INK_URL;
+static uint8_t s_ink_alias_mode = 0; /* 0 = drifting_alias */
+static char s_ink_alias[76] = "";
 static uint8_t s_lock_style;
 static char s_wallpaper[288];
 static char s_bookmark[288];
@@ -354,6 +360,15 @@ void app_settings_init(void) {
     raw = 0;
     if (nvs_get_u8(h, NVS_KEY_UI_THEME, &raw) == ESP_OK && raw <= APP_UI_THEME_TACTILE_DECK)
         s_ui_theme = raw;
+    value_len = sizeof(s_ink_url);
+    if (nvs_get_str(h, NVS_KEY_INK_URL, s_ink_url, &value_len) != ESP_OK || !s_ink_url[0])
+        strlcpy(s_ink_url, ZONHAND_DEFAULT_INK_URL, sizeof(s_ink_url));
+    raw = 0;
+    if (nvs_get_u8(h, NVS_KEY_INK_ALIAS_MODE, &raw) == ESP_OK && raw <= 1)
+        s_ink_alias_mode = raw;
+    value_len = sizeof(s_ink_alias);
+    if (nvs_get_str(h, NVS_KEY_INK_ALIAS, s_ink_alias, &value_len) != ESP_OK)
+        s_ink_alias[0] = 0;
     size_t dir_len=sizeof(s_books_dir);
     if(nvs_get_str(h,NVS_KEY_BOOKS_DIR,s_books_dir,&dir_len)!=ESP_OK||!valid_media_dir(s_books_dir))
         strlcpy(s_books_dir,"/sdcard/books",sizeof(s_books_dir));
@@ -1863,4 +1878,39 @@ void app_settings_set_ui_theme(app_ui_theme_t theme) {
     if (val == s_ui_theme) return;
     s_ui_theme = val;
     nvs_put_u8(NVS_KEY_UI_THEME, val);
+}
+
+const char *app_settings_ink_url(void) {
+    return s_ink_url[0] ? s_ink_url : ZONHAND_DEFAULT_INK_URL;
+}
+
+bool app_settings_set_ink_url(const char *url) {
+    if (!url || (strncmp(url, "http://", 7) != 0 && strncmp(url, "https://", 8) != 0)) return false;
+    if (strnlen(url, sizeof(s_ink_url)) >= sizeof(s_ink_url)) return false;
+    if (!nvs_put_str(NVS_KEY_INK_URL, url)) return false;
+    strlcpy(s_ink_url, url, sizeof(s_ink_url));
+    return true;
+}
+
+uint8_t app_settings_ink_alias_mode(void) {
+    return s_ink_alias_mode <= 1 ? s_ink_alias_mode : 0;
+}
+
+void app_settings_set_ink_alias_mode(uint8_t mode) {
+    uint8_t v = (mode == 1) ? 1 : 0;
+    if (v == s_ink_alias_mode) return;
+    s_ink_alias_mode = v;
+    nvs_put_u8(NVS_KEY_INK_ALIAS_MODE, v);
+}
+
+const char *app_settings_ink_alias(void) {
+    return s_ink_alias;
+}
+
+bool app_settings_set_ink_alias(const char *name) {
+    if (!name) name = "";
+    if (strnlen(name, sizeof(s_ink_alias)) >= sizeof(s_ink_alias)) return false;
+    if (!nvs_put_str(NVS_KEY_INK_ALIAS, name)) return false;
+    strlcpy(s_ink_alias, name, sizeof(s_ink_alias));
+    return true;
 }

@@ -155,7 +155,7 @@ bool ui_click_feedback_press(uint8_t *fb, int x, int y, EpdRect *area) {
 // 还原单次放大/复位反馈；新点击优先，连点同一图标用轻微尺寸差避免被差分吞掉。
 // Restore one enlargement/settle; new contacts win and a small repeated-tap variation prevents identical-frame skips.
 void ui_click_feedback_nav_request(int tab) {
-    if (tab != 5 && (tab < 0 || tab >= 4)) return;
+    if (tab != 5 && tab != 9 && (tab < 0 || tab >= 4)) return;
     bool accent=s_nav.tab==tab&&s_pixels ? !s_nav.accent : false;
     if(s_pixels) {
         if(s_active.kind==UI_CLICK_NAV)s_nav.dirty=nav_union(s_nav.dirty,changed_area(s_frame));
@@ -197,9 +197,10 @@ bool ui_click_feedback_nav_tick(uint8_t *fb,int64_t now_ms,EpdRect *area) {
             UI_ICON_PH_FADERS_HORIZONTAL_FILL
         };
         static const int slot_map[4] = { 0, 1, 3, 4 };
-        int slot = (s_nav.tab == 5) ? 2 : slot_map[s_nav.tab];
+        int slot = (s_nav.tab == 5) ? 2 : (s_nav.tab == 9) ? 3 : slot_map[s_nav.tab];
         int center = 12 + 66 + slot * 132;
-        ui_icon_t fallback_icon = (s_nav.tab == 5) ? UI_ICON_PH_COMPASS_FILL : tabs[s_nav.tab];
+        ui_icon_t fallback_icon = (s_nav.tab == 5) ? UI_ICON_PH_COMPASS_FILL :
+                                  (s_nav.tab == 9) ? UI_ICON_PH_DROP_FILL : tabs[s_nav.tab];
         s_active = control ? *control : (click_control_t){(EpdRect){center - 28, 1114, 56, 56}, UI_CLICK_NAV, fallback_icon};
         EpdRect r=s_active.area;
         s_pixels=heap_caps_malloc((size_t)r.width*r.height,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);

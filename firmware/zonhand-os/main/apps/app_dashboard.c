@@ -1672,7 +1672,7 @@ static void render_root_tactile(uint8_t *fb) {
         draw_wrapped_lines_press(fb, 224, 236, 28, 2, 22, 404, htitle, UI_TACTILE_INK, true);
 
         char author[96];
-        snprintf(author, sizeof(author), "%s", b->author[0] ? b->author : "Thư viện nội bộ");
+        strlcpy(author, b->author[0] ? b->author : "Thư viện nội bộ", sizeof(author));
         fit(author, 14, 404);
         ui_text_fixed_ink_vc(fb, 224, 294, 14, author, EPD_DRAW_ALIGN_LEFT, UI_TACTILE_MUTED);
 
@@ -1813,12 +1813,12 @@ static void render_root_tactile(uint8_t *fb) {
     }
     ui_draw_round_rect(fb, pick_cov, 4, UI_TACTILE_BORDER);
     char ptitle[64], pmeta[48];
-    snprintf(ptitle, sizeof(ptitle), "%s", (rec && rec->path[0]) ? rec->title : "Z-Truyện Online");
+    strlcpy(ptitle, (rec && rec->path[0]) ? rec->title : "Z-Truyện Online", sizeof(ptitle));
     ui_press_sanitize_cover_title(ptitle, sizeof(ptitle));
     fit(ptitle, 14, pick_box.width - 20);
     ui_text_fixed_vc(fb, pick_box.x + pick_box.width / 2, pick_box.y + 252, 14, ptitle,
                      EPD_DRAW_ALIGN_CENTER, false);
-    snprintf(pmeta, sizeof(pmeta), "%s", (rec && rec->path[0] && rec->author[0]) ? rec->author : "Kho đọc trực tuyến");
+    strlcpy(pmeta, (rec && rec->path[0] && rec->author[0]) ? rec->author : "Kho đọc trực tuyến", sizeof(pmeta));
     fit(pmeta, 11, pick_box.width - 20);
     ui_text_fixed_ink_vc(fb, pick_box.x + pick_box.width / 2, pick_box.y + 274, 11, pmeta,
                          EPD_DRAW_ALIGN_CENTER, UI_TACTILE_MUTED);
@@ -1838,12 +1838,12 @@ static void render_root_tactile(uint8_t *fb) {
 
         char dtitle[96], dsub[64];
         if (db && db->path[0]) {
-            snprintf(dtitle, sizeof(dtitle), "%s", db->title);
+            strlcpy(dtitle, db->title, sizeof(dtitle));
             ui_press_sanitize_cover_title(dtitle, sizeof(dtitle));
             fit(dtitle, 16, row.width - 130);
             ui_text_fixed_vc(fb, row.x + 118, row.y + 23, 16, dtitle, EPD_DRAW_ALIGN_LEFT, false);
 
-            snprintf(dsub, sizeof(dsub), "%s", db->author[0] ? db->author : "Thư viện");
+            strlcpy(dsub, db->author[0] ? db->author : "Thư viện", sizeof(dsub));
             fit(dsub, 12, row.width - 90);
             ui_text_fixed_ink_vc(fb, row.x + 76, row.y + 49, 12, dsub, EPD_DRAW_ALIGN_LEFT, UI_TACTILE_MUTED);
 

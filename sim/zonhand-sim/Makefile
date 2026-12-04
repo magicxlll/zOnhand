@@ -87,11 +87,14 @@ VENDOR_SRCS := $(VENDOR_ROOT)/app/app_registry.c \
                $(VENDOR_ROOT)/apps/app_comic.c \
                $(VENDOR_ROOT)/apps/app_tts_player.c \
                $(VENDOR_ROOT)/apps/app_ai_assistant.c \
+               $(VENDOR_ROOT)/apps/app_ink_space.c \
                $(VENDOR_ROOT)/net/zhub_client.c \
                $(VENDOR_ROOT)/net/zai_client.c \
                $(VENDOR_ROOT)/net/zquote_daily.c \
                $(VENDOR_ROOT)/net/zrecap_chapter.c \
                $(VENDOR_ROOT)/net/ztts_engine.c \
+               $(VENDOR_ROOT)/net/zink_space_model.c \
+               $(VENDOR_ROOT)/net/zink_space_api.c \
                $(VENDOR_ROOT)/ui/ui_kit.c \
                $(VENDOR_ROOT)/ui/ui_text_edit.c \
                $(VENDOR_ROOT)/ui/ui_text_input.c \

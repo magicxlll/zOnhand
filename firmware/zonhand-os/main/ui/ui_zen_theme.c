@@ -561,13 +561,12 @@ void ui_tactile_draw_section_header(uint8_t *fb, int x, int y, int width,
     int tw = 0;
     if (title && title[0]) {
         ui_text_fixed_ink_vc(fb, x, y, 15, title, EPD_DRAW_ALIGN_LEFT, UI_TACTILE_INK);
-        ui_text_fixed_ink_vc(fb, x + 1, y, 15, title, EPD_DRAW_ALIGN_LEFT, UI_TACTILE_INK);
-        tw = ui_text_fixed_width_px(15, title) + 12;
+        tw = ui_text_fixed_width_px(15, title) + 22;
     }
     int bw = 0;
     if (right_badge && right_badge[0]) {
         ui_text_fixed_ink_vc(fb, x + width, y, 14, right_badge, EPD_DRAW_ALIGN_RIGHT, UI_TACTILE_INK);
-        bw = ui_text_fixed_width_px(14, right_badge) + 12;
+        bw = ui_text_fixed_width_px(14, right_badge) + 20;
     }
     int rule_w = width - tw - bw;
     if (rule_w > 12) {

@@ -58,5 +58,6 @@ sim/zonhand-sim/build/
 graphify-out/.graphify_*
 server/ink-space-worker/node_modules/
 server/ink-space-worker/.wrangler/
+server/ink-space-worker/.wrangler_local/
 *.log
 

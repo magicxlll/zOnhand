@@ -9,11 +9,17 @@ QA_DIR="$SIM_DIR/build/qa"
 SD_DIR="$SIM_DIR/storage/sdcard"
 GW_PORT=8787
 GW_PID=""
+INK_PORT=8788
+INK_PID=""
 
 cleanup() {
     if [ -n "$GW_PID" ] && kill -0 "$GW_PID" >/dev/null 2>&1; then
         kill "$GW_PID" >/dev/null 2>&1 || true
         wait "$GW_PID" 2>/dev/null || true
+    fi
+    if [ -n "$INK_PID" ] && kill -0 "$INK_PID" >/dev/null 2>&1; then
+        kill "$INK_PID" >/dev/null 2>&1 || true
+        wait "$INK_PID" 2>/dev/null || true
     fi
 }
 trap cleanup EXIT
@@ -85,11 +91,24 @@ for _ in $(seq 1 30); do
 done
 curl -fsS "http://127.0.0.1:$GW_PORT/api/eink/health" >/dev/null || { cat "$QA_DIR/gateway.log"; exit 1; }
 
+echo "==> [2b/5] Starting local Không Gian Mực Worker on 127.0.0.1:$INK_PORT..."
+SEED_DEMO=1 INK_SPACE_MEMORY=1 INK_SPACE_DISABLE_COOLDOWN=1 PORT="$INK_PORT" \
+    node "$ROOT/server/ink-space-worker/local_server.mjs" >"$QA_DIR/ink_worker.log" 2>&1 &
+INK_PID=$!
+
+for _ in $(seq 1 30); do
+    if curl -fsS "http://127.0.0.1:$INK_PORT/v1/health" >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.2
+done
+curl -fsS "http://127.0.0.1:$INK_PORT/v1/health" >/dev/null || { cat "$QA_DIR/ink_worker.log"; exit 1; }
+
 echo "==> [3/5] Building zonhand_sim..."
 make -C "$SIM_DIR" -j"$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
 
 echo "==> [4/5] Running zonhand_sim --test..."
-rm -rf "$QA_DIR/nvs" && mkdir -p "$QA_DIR/nvs"
+rm -rf "$QA_DIR/nvs" "$SD_DIR/.zonhand/ink_space" && mkdir -p "$QA_DIR/nvs"
 (
     cd "$SIM_DIR"
     ZONHAND_NVS_DIR="$QA_DIR/nvs" \
@@ -125,6 +144,15 @@ expected_bmps = [
     "18_tactile_files.bmp",
     "19_tactile_tts.bmp",
     "20_tactile_ai.bmp",
+    "21_ink_space_feed.bmp",
+    "22_ink_space_detail.bmp",
+    "23_ink_space_compose.bmp",
+    "24_ink_space_identity.bmp",
+    "25_reader_toolbar_ink.bmp",
+    "26_reader_share_book.bmp",
+    "27_reader_share_quote.bmp",
+    "28_tactile_ink_feed.bmp",
+    "29_tactile_ink_detail.bmp",
 ]
 for name in expected_bmps:
     p = qa / name

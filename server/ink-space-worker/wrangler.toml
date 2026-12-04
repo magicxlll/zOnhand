@@ -1,0 +1,20 @@
+name = "zonhand-ink-space"
+main = "src/worker.js"
+compatibility_date = "2026-10-01"
+
+[vars]
+DEFAULT_RETENTION_DAYS = "180"
+MAX_POST_LEN = "280"
+FEED_LIMIT = "8"
+DAILY_POST_CAP = "5"
+AUTO_HIDE_REPORT_THRESHOLD = "3"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "zonhand_ink_space"
+database_id = "00000000-0000-4000-8000-000000000001"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "COVERS"
+bucket_name = "zonhand-ink-covers"
