@@ -89,6 +89,7 @@ VENDOR_SRCS := $(VENDOR_ROOT)/app/app_registry.c \
                $(VENDOR_ROOT)/apps/app_ai_assistant.c \
                $(VENDOR_ROOT)/net/zhub_client.c \
                $(VENDOR_ROOT)/net/zai_client.c \
+               $(VENDOR_ROOT)/net/zquote_daily.c \
                $(VENDOR_ROOT)/net/ztts_engine.c \
                $(VENDOR_ROOT)/ui/ui_kit.c \
                $(VENDOR_ROOT)/ui/ui_text_edit.c \

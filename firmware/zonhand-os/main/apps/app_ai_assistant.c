@@ -213,18 +213,19 @@ static void ai_render(app_ctx_t *ctx, uint8_t *fb) {
     /* Header */
     ui_text_fixed_vc(fb, 114, 113, 36, "Trợ lý AI", EPD_DRAW_ALIGN_LEFT, false);
     zai_provider_t prov = zai_get_provider();
-    ui_muse_draw_pill_btn(fb, provider_badge_rect(),
-                          prov == ZAI_PROVIDER_GROQ ? "GROQ" : "GEMINI", UI_MUSE_ICON_NONE, false);
-    ui_muse_draw_pill_btn(fb, key_btn_rect(),
-                          zai_has_api_key(prov) ? "Key ✓" : "Key !",
-                          UI_MUSE_ICON_NONE, !zai_has_api_key(prov));
+    ui_press_draw_btn(fb, provider_badge_rect(),
+                      prov == ZAI_PROVIDER_GROQ ? "GROQ" : "GEMINI", UI_MUSE_ICON_NONE, false);
+    ui_press_draw_btn(fb, key_btn_rect(),
+                      zai_has_api_key(prov) ? "Key✓" : "Key!",
+                      UI_MUSE_ICON_NONE, !zai_has_api_key(prov));
+    ui_press_draw_double_rule(fb, 36, 148, 612);
 
-    /* Context Excerpt Card */
+    /* Context Excerpt Folio */
     EpdRect ctx_box = { 36, 166, UI_LOCK_WIDTH - 72, 146 };
-    ui_muse_draw_card(fb, ctx_box, 22, UI_MUSE_SURFACE, UI_MUSE_BORDER);
+    ui_press_draw_folio_card(fb, ctx_box, UI_PRESS_WASH, UI_PRESS_BORDER);
     ui_text_fixed_ink_vc(fb, ctx_box.x + 18, ctx_box.y + 24, 16, "NGỮ CẢNH SÁCH",
-                         EPD_DRAW_ALIGN_LEFT, UI_MUSE_INK_MUTED);
-    ui_muse_draw_wave_motif(fb, ctx_box.x + ctx_box.width - 44, ctx_box.y + 24, 42, 3, UI_MUSE_INK_MUTED);
+                         EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+    ui_press_draw_quote_glyph(fb, ctx_box.x + ctx_box.width - 42, ctx_box.y + 18, UI_PRESS_MUTED);
     if (s_excerpt[0]) {
         char preview[180];
         snprintf(preview, sizeof(preview), "%.179s", s_excerpt);
@@ -236,10 +237,10 @@ static void ai_render(app_ctx_t *ctx, uint8_t *fb) {
     } else {
         ui_text_fixed_ink_vc(fb, ctx_box.x + 18, ctx_box.y + 88, 20,
                              "Chưa có đoạn trích — chọn [Hỏi tự do...] bên dưới",
-                             EPD_DRAW_ALIGN_LEFT, UI_MUSE_INK_MUTED);
+                             EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     }
 
-    /* 4 Action Pills */
+    /* 4 Press Action Buttons */
     static const char *labels[4] = {
         "Dịch Tiếng Việt",
         "Giải thích",
@@ -247,12 +248,12 @@ static void ai_render(app_ctx_t *ctx, uint8_t *fb) {
         "Hỏi tự do...",
     };
     for (int i = 0; i < 4; ++i) {
-        ui_muse_draw_pill_btn(fb, action_btn_rect(i), labels[i], UI_MUSE_ICON_NONE, i == 3);
+        ui_press_draw_btn(fb, action_btn_rect(i), labels[i], UI_MUSE_ICON_NONE, i == 3);
     }
 
-    /* Reply Area */
+    /* Reply Folio */
     EpdRect reply_box = { 36, 464, UI_LOCK_WIDTH - 72, 526 };
-    ui_muse_draw_card(fb, reply_box, 24, UI_MUSE_PAPER, UI_MUSE_BORDER);
+    ui_press_draw_folio_card(fb, reply_box, UI_PRESS_PAPER, UI_PRESS_BORDER);
     if (s_line_count > 0 && s_lines) {
         int pages = (s_line_count + AI_LINES_PER_PG - 1) / AI_LINES_PER_PG;
         if (s_page >= pages) s_page = pages - 1;
@@ -275,7 +276,7 @@ static void ai_render(app_ctx_t *ctx, uint8_t *fb) {
         snprintf(pg_lbl, sizeof(pg_lbl), "Trang %d/%d", s_page + 1, pages);
         ui_pager_draw_at(fb, pg_lbl, s_page, pages, false, UI_PAGER_NONE, 1006);
     } else {
-        ui_muse_draw_wave_motif(fb, 342, reply_box.y + 168, 60, 4, UI_MUSE_INK_MUTED);
+        ui_press_draw_diamond_mark(fb, 342, reply_box.y + 172, 7, UI_PRESS_CHARCOAL);
         ui_text_fixed_vc(fb, 342, reply_box.y + 224, 24,
                          "Chọn tác vụ để hỏi AI (Gemini / Groq)",
                          EPD_DRAW_ALIGN_CENTER, false);

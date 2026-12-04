@@ -643,15 +643,15 @@ static void comic_render(app_ctx_t *ctx, uint8_t *fb) {
         return;
     }
 
-    /* CBZ Library Browser View (BookMuse Edition) */
+    /* CBZ Library Browser View (Editorial Press Edition) */
     ui_nav_status(fb);
     ui_nav_back(fb, 36, 79);
     ui_text_fixed_vc(fb, 114, 113, 34, "Truyện Tranh CBZ", EPD_DRAW_ALIGN_LEFT, false);
-    ui_muse_draw_wave_motif(fb, 470, 113, 44, 3, UI_MUSE_INK_MUTED);
-    ui_muse_draw_pill_btn(fb, (EpdRect){ 538, 88, 110, 44 }, "16-GRAY", UI_MUSE_ICON_NONE, false);
+    ui_press_draw_btn(fb, (EpdRect){ 538, 88, 110, 44 }, "16-GRAY", UI_MUSE_ICON_NONE, false);
+    ui_press_draw_double_rule(fb, 36, 150, 612);
 
     if (s_cbz_file_count == 0) {
-        ui_muse_draw_card(fb, (EpdRect){ 36, 184, COMIC_W - 72, 200 }, 24, UI_MUSE_SURFACE, UI_MUSE_BORDER);
+        ui_press_draw_folio_card(fb, (EpdRect){ 36, 184, COMIC_W - 72, 200 }, UI_PRESS_WASH, UI_PRESS_BORDER);
         ui_text_vc(fb, 342, 260, 28, "Chưa có tệp .cbz trên thẻ nhớ", EPD_DRAW_ALIGN_CENTER, false);
         ui_text_vc(fb, 342, 312, 21, "Chép .cbz vào /sdcard/comics hoặc đọc từ Z-Truyện", EPD_DRAW_ALIGN_CENTER, false);
     } else {
@@ -659,11 +659,11 @@ static void comic_render(app_ctx_t *ctx, uint8_t *fb) {
             int idx = s_cbz_list_page * COMIC_ROWS_PER_PAGE + r;
             if (idx >= s_cbz_file_count) break;
             EpdRect card = { 36, 184 + r * 112, COMIC_W - 72, 96 };
-            ui_muse_draw_card(fb, card, 22, UI_MUSE_SURFACE, UI_MUSE_BORDER);
-            ui_muse_draw_pill_btn(fb, (EpdRect){ card.x + 16, card.y + 28, 76, 40 }, "CBZ", UI_MUSE_ICON_NONE, true);
+            ui_press_draw_folio_card(fb, card, UI_PRESS_PAPER, UI_PRESS_BORDER);
+            ui_press_draw_btn(fb, (EpdRect){ card.x + 16, card.y + 28, 76, 40 }, "CBZ", UI_MUSE_ICON_NONE, true);
             ui_text_box(fb, (EpdRect){ card.x + 106, card.y + 18, card.width - 150, 60 },
                         25, s_cbz_files[idx].name, EPD_DRAW_ALIGN_LEFT, false);
-            ui_muse_draw_arrow_right(fb, card.x + card.width - 54, card.y + 48, 30, UI_MUSE_INK_CHARCOAL);
+            ui_muse_draw_arrow_right(fb, card.x + card.width - 54, card.y + 48, 30, UI_PRESS_CHARCOAL);
         }
         int pages = (s_cbz_file_count + COMIC_ROWS_PER_PAGE - 1) / COMIC_ROWS_PER_PAGE;
         char pg_lbl[32];

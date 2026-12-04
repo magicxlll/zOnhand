@@ -94,6 +94,7 @@ kiiko_board_sources(kiiko_selected_sources "${CMAKE_CURRENT_LIST_DIR}" "app_main
         "ui/ui_zen_theme.c"
         "net/zhub_client.c"
         "net/zai_client.c"
+        "net/zquote_daily.c"
         "net/ztts_engine.c"
         "apps/app_book.c"
         "apps/book_toc.c"

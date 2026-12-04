@@ -1050,7 +1050,7 @@ static void back_header(uint8_t *fb, const char *title) {
 #endif
     // 左侧保留Back命中区，右侧保留完成/在线字体入口。/ Reserve Back on the left and Done/online-font actions on the right.
     ui_text_box(fb,(EpdRect){108,70,width,88},34,title,EPD_DRAW_ALIGN_CENTER,false);
-    settings_divider(fb, 174, 36, 612);
+    ui_press_draw_double_rule(fb, 36, 172, 612);
 }
 
 static void setting_icon(uint8_t *fb, int index, int cx, int cy) {
@@ -1599,18 +1599,19 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             int value = 100 + i * 10;
             EpdRect box = {36, 298 + i * 116, 612, 90};
             bool active = app_settings_system_contrast() == value;
-            settings_card(fb, box, 20, active ? 0xd0 : UI_GRAY_WHITE, 0x70);
+            settings_card(fb, box, UI_PRESS_RADIUS_LG, UI_PRESS_PAPER, active ? 0x00 : 0x40);
+            if (active) ui_draw_round_rect(fb, ui_inset_rect(box, 1), UI_PRESS_RADIUS_LG - 1, 0x00);
             ui_text_box(fb,(EpdRect){64,box.y+10,370,70},28,names[i],EPD_DRAW_ALIGN_LEFT,false);
             char shown[16]; snprintf(shown, sizeof(shown), "%d%%", value);
             ui_text_box(fb,(EpdRect){460,box.y+10,110,70},22,shown,EPD_DRAW_ALIGN_RIGHT,false);
             if (active) epd_fill_circle(605, box.y + 45, 8, UI_GRAY_BLACK, fb);
         }
-        settings_card(fb, (EpdRect){36, 902, 612, 86}, 20, UI_GRAY_WHITE, 0x70);
+        settings_card(fb, (EpdRect){36, 902, 612, 86}, UI_PRESS_RADIUS_LG, UI_PRESS_PAPER, 0x40);
         char zen_lbl[64];
         snprintf(zen_lbl, sizeof(zen_lbl), "Độ đậm chữ Zen: %+d (-5..+5)", (int)app_settings_zen_contrast());
-        ui_draw_button(fb, (EpdRect){48, 916, 120, 58}, "- Giảm", false);
+        ui_press_draw_btn(fb, (EpdRect){48, 916, 120, 58}, "- Giảm", UI_MUSE_ICON_NONE, false);
         ui_text_vc(fb, 342, 945, 21, zen_lbl, EPD_DRAW_ALIGN_CENTER, false);
-        ui_draw_button(fb, (EpdRect){516, 916, 120, 58}, "+ Đậm", false);
+        ui_press_draw_btn(fb, (EpdRect){516, 916, 120, 58}, "+ Đậm", UI_MUSE_ICON_NONE, false);
         settings_navigation(fb);
         return;
     }
@@ -2116,19 +2117,19 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
     }
     const int profile_y=180-s_main_scroll, profile_h=settings_profile_height();
     if (s_settings_group < 0 && profile_y+profile_h>160) {
-        settings_card(fb,(EpdRect){36,profile_y,612,profile_h},24,UI_GRAY_WHITE,0x40);
+        settings_card(fb,(EpdRect){36,profile_y,612,profile_h},UI_PRESS_RADIUS_LG,UI_PRESS_PAPER,0x40);
         int avatar_y=profile_y+(profile_h-82)/2;
         bool avatar_ok=s_avatar_ready;
-        if (avatar_ok) ui_wallpaper_draw_avatar(fb,s_avatar_pixels,(EpdRect){57,avatar_y,82,82},41);
+        if (avatar_ok) ui_wallpaper_draw_avatar(fb,s_avatar_pixels,(EpdRect){57,avatar_y,82,82},UI_PRESS_RADIUS_LG);
 #if KIIKO_BOARD_METALIO47
         if (app_settings_main_fast_refresh() && avatar_ok) ui_image_bw_rect(fb,(EpdRect){57,avatar_y,82,82});
 #endif
         const char *raw_dev = app_settings_device_name();
         const char *shown_dev = (!raw_dev[0] || !strcmp(raw_dev, "dpReader")) ? "zOnhand" : raw_dev;
         if (!avatar_ok) {
-            ui_fill_round_rect(fb,(EpdRect){57,avatar_y,82,82},41,0x20);
+            ui_fill_round_rect(fb,(EpdRect){57,avatar_y,82,82},UI_PRESS_RADIUS_LG,0x20);
             char mono[2] = { shown_dev[0] >= 'a' && shown_dev[0] <= 'z' ? (char)(shown_dev[0] - 32) : shown_dev[0], 0 };
-            ui_text_fixed_vc(fb,98,avatar_y+41,46,mono,EPD_DRAW_ALIGN_CENTER,true);
+            ui_text_fixed_vc(fb,98,avatar_y+41,44,mono,EPD_DRAW_ALIGN_CENTER,true);
         }
         char name[64];snprintf(name,sizeof(name),"%s",shown_dev);
         int width=520-164;
@@ -2136,8 +2137,8 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             size_t n=strlen(name)-1;while(n&&((unsigned char)name[n]&0xc0)==0x80)--n;name[n]=0;
         }
         settings_center_line(fb,160,profile_y+38,30,name,EPD_DRAW_ALIGN_LEFT,false);
-        ui_text_fixed_ink_vc(fb,160,profile_y+72,18,"zOnhand OS · Metalio 4 Plus",EPD_DRAW_ALIGN_LEFT,0x60);
-        ui_muse_draw_pill_btn(fb,(EpdRect){524,profile_y+31,104,44},"Sửa",UI_MUSE_ICON_NONE,false);
+        ui_text_fixed_ink_vc(fb,160,profile_y+72,18,"zOnhand OS · Metalio 4 Plus",EPD_DRAW_ALIGN_LEFT,0x40);
+        ui_press_draw_btn(fb,(EpdRect){524,profile_y+31,104,44},"Sửa",UI_MUSE_ICON_NONE,false);
     }
     if (s_settings_group < 0) {
         const int icons[] = {0, 2, 5, 1, 12};
@@ -2151,8 +2152,8 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         for (int i=0; i<5; ++i) {
             int y=SETTINGS_PARENT_Y+i*SETTINGS_PARENT_ROW_H-s_main_scroll;
             if(y+SETTINGS_PARENT_ROW_H<=160 || y>=settings_viewport_end())continue;
-            settings_card(fb,(EpdRect){36,y,612,SETTINGS_PARENT_ROW_H-12},24,UI_GRAY_WHITE,0x40);
-            ui_muse_draw_ring_clipped(fb, 76, y+62, 26, 2, 68, 0x40);
+            settings_card(fb,(EpdRect){36,y,612,SETTINGS_PARENT_ROW_H-12},UI_PRESS_RADIUS_LG,UI_PRESS_PAPER,0x40);
+            ui_draw_round_rect(fb,(EpdRect){50,y+36,52,52},UI_PRESS_RADIUS_MD,0x40);
             setting_icon(fb,icons[i],76,y+62);
             ui_text_box(fb,(EpdRect){118,y+12,470,52},26,settings_group_titles[i],EPD_DRAW_ALIGN_LEFT,false);
             ui_text_box(fb,(EpdRect){118,y+68,470,42},19,summaries[i],EPD_DRAW_ALIGN_LEFT,false);
@@ -2250,12 +2251,12 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
     ui_fill_rect_fast((EpdRect){0,0,UI_LOCK_WIDTH,160},UI_GRAY_WHITE,fb);
     ui_nav_status(fb);
     if(s_settings_group < 0) {
-        if (s_main_scroll < 60 && !s_notice[0]) {
-            ui_muse_fill_circle_clipped(fb, 594, 44 - s_main_scroll, 86, 68, UI_MUSE_INK_CHARCOAL);
-            ui_muse_draw_ring_clipped(fb, 470, 108 - s_main_scroll, 34, 2, 68, 0x40);
-            ui_muse_draw_wave_motif(fb, 366, 112 - s_main_scroll, 52, 4, 0x40);
+        ui_text_fixed_ink_vc(fb, 36, 84, 15, "HỆ THỐNG ZONHAND OS", EPD_DRAW_ALIGN_LEFT, 0x40);
+        ui_text_fixed_vc(fb, 36, 122, 42, "Cài đặt", EPD_DRAW_ALIGN_LEFT, false);
+        if (!s_notice[0]) {
+            ui_text_fixed_ink_vc(fb, 648, 126, 16, "v2.0.0-zn", EPD_DRAW_ALIGN_RIGHT, 0x40);
         }
-        ui_text_box(fb,(EpdRect){36,78,240,76},52,"Cài đặt",EPD_DRAW_ALIGN_LEFT,false);
+        ui_press_draw_double_rule(fb, 36, 152, 612);
     }
     else back_header(fb,settings_group_titles[s_settings_group]);
     if(s_notice[0] && s_settings_group<0)ui_text_box(fb,(EpdRect){300,86,348,64},20,s_notice,EPD_DRAW_ALIGN_LEFT,false);

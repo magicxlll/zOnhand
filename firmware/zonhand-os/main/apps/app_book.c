@@ -796,12 +796,12 @@ static void draw_shelf_guard(uint8_t *fb,EpdRect rect,int slot) {
 }
 static EpdRect row_rect(int row) {
     if (s_view == SHELF && app_settings_shelf_style() == 5)
-        return (EpdRect){36, 480 + row * 166, 612, 166};
+        return (EpdRect){36, 442 + row * 166, 612, 166};
     if (s_view != BULK) {
         int col = row % 3, line = row / 3;
         int cell = (ui_content_width() - 2 * UI_GAP) / 3;
         if (s_view == SHELF) {
-            return (EpdRect){UI_MARGIN + col * (cell + UI_GAP), 484 + line * 252, cell, 240};
+            return (EpdRect){UI_MARGIN + col * (cell + UI_GAP), 442 + line * 256, cell, 240};
         }
         return (EpdRect){UI_MARGIN + col * (cell + UI_GAP), 224 + line * 282, cell, 260};
     }
@@ -814,10 +814,10 @@ static EpdRect shelf_cover_image(int row) {
     return (EpdRect){62, card.y + 13, 108, 140};
 }
 static EpdRect shelf_source_tile_rect(int i) {
-    return (EpdRect){36 + i * 124, 216, 114, 96};
+    return (EpdRect){36 + i * 124, 170, 114, 92};
 }
 static EpdRect shelf_bento_rect(int i) {
-    return (EpdRect){36 + i * 208, 326, 196, 94};
+    return (EpdRect){36 + i * 204, 280, 204, 82};
 }
 static unsigned s_cover_generation;
 #if KIIKO_BOARD_METALIO47
@@ -1230,12 +1230,9 @@ cover_raster_done:;
     } else {
         char title[80]; copy_text(title, sizeof(title), name);
         char *dot = strrchr(title, '.'); if (dot) *dot = 0;
-        ui_muse_draw_geometric_cover(fb, image, title, NULL, ui_muse_hash_str(name));
+        ui_press_draw_book_cover(fb, image, title, NULL, ui_muse_hash_str(name));
     }
-    ui_draw_round_rect(fb, image, 12, UI_MUSE_BORDER);
-    if (!favorite && s_view == SHELF && image.width >= 120) {
-        ui_muse_draw_dots_badge(fb, image.x + 24, image.y + 24, 15);
-    }
+    ui_draw_round_rect(fb, image, UI_PRESS_RADIUS_SM, UI_PRESS_BORDER);
     if (favorite && image.width >= 28 && image.height >= 42) {
         draw_shelf_favorite_icon(fb, image.x + 10, image.y + 8, 24, 31,
                                  artwork && ((app_settings_main_fast_refresh() && s_view == SHELF && fast_cover_matches(row, image))
@@ -1326,13 +1323,13 @@ static int leaves(void) {
     int rows = s_view == BULK ? BOOK_BULK_ROWS : shelf_rows();
     return count ? 1 + (count - 1) / rows : 1;
 }
-static EpdRect shelf_manage_rect(void) { return (EpdRect){518, 88, 52, 52}; }
-static EpdRect shelf_import_rect(void) { return (EpdRect){586, 88, 52, 52}; }
+static EpdRect shelf_manage_rect(void) { return (EpdRect){526, 86, 52, 52}; }
+static EpdRect shelf_import_rect(void) { return (EpdRect){592, 86, 52, 52}; }
 static void draw_shelf_header_button(uint8_t *fb, EpdRect r, bool importing) {
     bool pressed = s_pressed_control == (importing ? 115 : 114);
-    ui_muse_draw_circle_btn(fb, r.x + r.width / 2, r.y + r.height / 2, r.width / 2,
-                            importing ? UI_MUSE_ICON_PLUS : UI_ICON_SLIDERS_HORIZONTAL,
-                            importing ? !pressed : pressed);
+    ui_press_draw_icon_stamp(fb, r,
+                             importing ? UI_MUSE_ICON_PLUS : UI_ICON_SLIDERS_HORIZONTAL,
+                             importing ? !pressed : pressed);
 }
 static EpdRect shelf_page_arrow_rect(int direction) {
     return ui_pager_rect(direction<0?UI_PAGER_PREVIOUS:UI_PAGER_NEXT);
@@ -4406,37 +4403,40 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
         return;
     }
     ui_clear_page(fb);
-    ui_fill_rect_fast((EpdRect){0,0,UI_LOCK_WIDTH,UI_NAV_TOP},UI_MUSE_PAPER,fb);
+    ui_fill_rect_fast((EpdRect){0,0,UI_LOCK_WIDTH,UI_NAV_TOP},UI_PRESS_PAPER,fb);
     ui_nav_status(fb);
 
-    /* BookMuse Library Macrostructure: Clipped Circle (bottom y=110) + Orbital Ring + Wave Motif */
-    ui_muse_fill_circle_clipped(fb, 96, 18, 92, 68, UI_MUSE_INK_CHARCOAL);
-    ui_muse_draw_ring_clipped(fb, 250, 96, 36, 2, 68, UI_MUSE_BORDER);
-    ui_muse_draw_wave_motif(fb, 412, 114, 52, 4, UI_MUSE_INK_MUTED);
-
+    /* Bespoke Editorial Press Masthead */
+    ui_text_fixed_ink_vc(fb, 36, 86, 15, "TỦ SÁCH CÁ NHÂN · ZONHAND", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     char category_title[BOOK_STORE_PATH_MAX];
     copy_text(category_title,sizeof(category_title),s_category_selected ? shelf_category_name(s_category_selected) : "Thư viện");
-    fit_text(category_title,44,360);
-    ui_text_fixed_vc(fb, 36, 178, 44, category_title, EPD_DRAW_ALIGN_LEFT, false);
-    int title_width=ui_text_fixed_width_px(44,category_title);
-    ui_draw_icon(fb,36+title_width+24,178,24,
-                 s_category_menu ? UI_ICON_CHEVRON_UP : UI_ICON_CHEVRON_DOWN,UI_GRAY_BLACK);
+    fit_text(category_title,40,360);
+    ui_text_fixed_vc(fb, 36, 122, 40, category_title, EPD_DRAW_ALIGN_LEFT, false);
+    int title_width=ui_text_fixed_width_px(40,category_title);
+    ui_draw_icon(fb,36+title_width+24,122,22,
+                 s_category_menu ? UI_ICON_CHEVRON_UP : UI_ICON_CHEVRON_DOWN,UI_PRESS_INK);
     draw_shelf_header_button(fb, shelf_manage_rect(), false);
     draw_shelf_header_button(fb, shelf_import_rect(), true);
+    ui_press_draw_double_rule(fb, 36, 152, 612);
 
-    /* 5-Tile BookMuse Quick Source Strip */
+    /* 5-Tile Architectural Source Strip */
     static const ui_icon_t src_icons[5] = {
         UI_ICON_FOLDER, UI_ICON_BOOK_OPEN, UI_ICON_LIST, UI_ICON_DOWNLOAD, UI_ICON_WIFI
     };
     static const char *const src_names[5] = { "Tệp", "Z-Truyện", "OPDS", "Drive", "Truyền" };
     for (int i = 0; i < 5; ++i) {
         EpdRect tile = shelf_source_tile_rect(i);
-        ui_muse_draw_card(fb, tile, 20, UI_MUSE_PAPER, UI_MUSE_BORDER);
-        ui_draw_icon(fb, tile.x + tile.width / 2, tile.y + 34, 28, src_icons[i], UI_MUSE_INK_CHARCOAL);
-        ui_text_fixed_vc(fb, tile.x + tile.width / 2, tile.y + 72, 16, src_names[i], EPD_DRAW_ALIGN_CENTER, false);
+        ui_press_draw_folio_card(fb, tile, UI_PRESS_PAPER, UI_PRESS_BORDER);
+        ui_draw_icon(fb, tile.x + tile.width / 2, tile.y + 32, 26, src_icons[i], UI_PRESS_INK);
+        ui_text_fixed_vc(fb, tile.x + tile.width / 2, tile.y + 68, 16, src_names[i], EPD_DRAW_ALIGN_CENTER, false);
     }
 
-    /* 3-Tile BookMuse Bento Stat Row */
+    /* Z-Truyen Style 3-Column Unboxed Hairline Telemetry Strip */
+    ui_fill_rect_fast((EpdRect){ 36, 280, 612, 1 }, UI_PRESS_BORDER, fb);
+    ui_fill_rect_fast((EpdRect){ 36, 362, 612, 1 }, UI_PRESS_BORDER, fb);
+    ui_fill_rect_fast((EpdRect){ 240, 292, 1, 58 }, UI_PRESS_RULE_LIGHT, fb);
+    ui_fill_rect_fast((EpdRect){ 444, 292, 1, 58 }, UI_PRESS_RULE_LIGHT, fb);
+
     int fav_count = 0;
     for (int fi = 0; fi < s_visible_count; ++fi) {
         if (s_shelf[fi].favorite) ++fav_count;
@@ -4444,24 +4444,23 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     char cnt_str[16], fav_str[16];
     snprintf(cnt_str, sizeof(cnt_str), "%d", s_visible_count);
     snprintf(fav_str, sizeof(fav_str), "%d", fav_count);
-    const char *b_titles[3] = { "Sách", "Yêu thích", "Sách nói" };
+    const char *b_titles[3] = { "TỔNG SÁCH", "YÊU THÍCH", "SÁCH NÓI" };
     const char *b_vals[3] = { cnt_str, fav_str, "TTS ›" };
     const ui_icon_t b_icons[3] = { UI_ICON_BOOK_OPEN, UI_ICON_BOOKMARK, UI_ICON_RADIO_TOWER };
     for (int i = 0; i < 3; ++i) {
         EpdRect bcard = shelf_bento_rect(i);
-        ui_muse_draw_card(fb, bcard, 20, UI_MUSE_SURFACE, UI_MUSE_BORDER);
-        ui_draw_icon(fb, bcard.x + 26, bcard.y + 26, 22, b_icons[i], UI_MUSE_INK_CHARCOAL);
-        ui_text_fixed_ink_vc(fb, bcard.x + 48, bcard.y + 26, 18, b_titles[i], EPD_DRAW_ALIGN_LEFT, UI_MUSE_INK_MUTED);
-        ui_text_fixed_vc(fb, bcard.x + 20, bcard.y + 64, i == 2 ? 24 : 32, b_vals[i], EPD_DRAW_ALIGN_LEFT, false);
+        ui_draw_icon(fb, bcard.x + 22, bcard.y + 24, 20, b_icons[i], UI_PRESS_MUTED);
+        ui_text_fixed_ink_vc(fb, bcard.x + 42, bcard.y + 24, 15, b_titles[i], EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+        ui_text_fixed_vc(fb, bcard.x + 14, bcard.y + 56, i == 2 ? 24 : 30, b_vals[i], EPD_DRAW_ALIGN_LEFT, false);
     }
 
-    ui_text_fixed_vc(fb, 36, 452, 26, "Gần đây", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text_fixed_vc(fb, 36, 404, 24, "Sách gần đây", EPD_DRAW_ALIGN_LEFT, false);
 
     if (s_message[0] || s_shelf_warning[0])
         ui_text(fb, UI_MARGIN, 988, 17, s_message[0] ? s_message : s_shelf_warning,
                 EPD_DRAW_ALIGN_LEFT, false);
     if (app_settings_shelf_style() == 5) {
-        ui_muse_draw_card(fb, (EpdRect){36,480,612,498}, 22, UI_MUSE_PAPER, UI_MUSE_BORDER);
+        ui_press_draw_folio_card(fb, (EpdRect){36,442,612,498}, UI_PRESS_PAPER, UI_PRESS_BORDER);
     }
     for (int row = 0; row < shelf_rows(); ++row) {
         int i = ctx->leaf * shelf_rows() + row;
@@ -4475,7 +4474,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     }
     draw_shelf_furniture(fb);
     if(app_settings_main_refresh_mode()==APP_MAIN_REFRESH_NORMAL){
-        const EpdRect artwork={0,480,UI_LOCK_WIDTH,512};
+        const EpdRect artwork={0,440,UI_LOCK_WIDTH,552};
 #if KIIKO_BOARD_METALIO47
         display_main_transition_cover_bands(&artwork,1);
 #else
@@ -8500,7 +8499,7 @@ static app_redraw_t gesture_event(app_ctx_t* ctx, const ui_gesture_event_t* ev) 
     bool indent_handled=false;
     app_redraw_t indent_redraw=reader_indent_gesture(ctx,ev,&indent_handled);
     if(indent_handled)return indent_redraw;
-    if (s_view==SHELF && (s_category_menu || ui_rect_hit((EpdRect){24,140,388,68},ev->x0,ev->y0)))
+    if (s_view==SHELF && (s_category_menu || ui_rect_hit((EpdRect){24,88,388,68},ev->x0,ev->y0)))
         return shelf_category_gesture(ctx,ev);
     if (s_view == READING && (s_reader_panel == READER_PANEL_BACKGROUND ||
         s_reader_panel == READER_PANEL_BACKGROUND_PREVIEW) &&

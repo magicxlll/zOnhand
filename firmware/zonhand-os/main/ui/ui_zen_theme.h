@@ -36,7 +36,7 @@ extern "C" {
 #define UI_ZEN_INK_SECONDARY 0x40u
 #define UI_ZEN_INK_BLACK     0x00u
 
-/* Locked BookMuse E-Ink 16-Grayscale Design Tokens (design.md) */
+/* Locked BookMuse Legacy E-Ink Tokens (preserved for compile compatibility) */
 #define UI_MUSE_PAPER        0xFFu
 #define UI_MUSE_SURFACE      0xF0u
 #define UI_MUSE_SURFACE_ALT  0xE0u
@@ -45,6 +45,21 @@ extern "C" {
 #define UI_MUSE_INK_MUTED    0x60u
 #define UI_MUSE_INK_CHARCOAL 0x20u
 #define UI_MUSE_INK_BLACK    0x00u
+
+/* Locked zOnhand Editorial Press Bespoke Tokens (design.md v2.1) */
+#define UI_PRESS_PAPER       0xFFu
+#define UI_PRESS_WASH        0xF0u
+#define UI_PRESS_SURFACE     0xF0u
+#define UI_PRESS_TRACK       0xD0u
+#define UI_PRESS_RULE_LIGHT  0xC0u
+#define UI_PRESS_MUTED       0x60u
+#define UI_PRESS_BORDER      0x40u
+#define UI_PRESS_CHARCOAL    0x20u
+#define UI_PRESS_INK         0x00u
+
+#define UI_PRESS_RADIUS_SM   6
+#define UI_PRESS_RADIUS_MD   8
+#define UI_PRESS_RADIUS_LG   10
 
 #define UI_MUSE_ICON_PLUS    (-1)
 #define UI_MUSE_ICON_SEARCH  (-2)
@@ -107,6 +122,41 @@ uint32_t ui_muse_hash_str(const char *s);
 
 /// Procedural minimalist Bauhaus editorial book cover (4 distinct geometric compositions).
 void ui_muse_draw_geometric_cover(uint8_t *fb, EpdRect box, const char *title, const char *meta, uint32_t seed);
+
+/* ---- zOnhand Editorial Press Bespoke Primitives (design.md v2.1) ---- */
+
+/// Signature double press horizontal rule (2px solid ink + 3px gap + 1px muted hairline).
+void ui_press_draw_double_rule(uint8_t *fb, int x, int y, int width);
+
+/// Editorial broadsheet masthead: vertical eyebrow + bold roman title + optional right metadata + double rule.
+void ui_press_draw_masthead(uint8_t *fb, const char *eyebrow, const char *title, const char *right_meta, int rule_y);
+
+/// Crisp architectural folio container (r=10px flat fill + sharp 1px border surviving monochrome binarize).
+void ui_press_draw_folio_card(uint8_t *fb, EpdRect rect, uint8_t fill_gray, uint8_t border_gray);
+
+/// Crisp corner register ticks around Hero Cover banners.
+void ui_press_draw_corner_ticks(uint8_t *fb, EpdRect rect, int len, uint8_t gray);
+
+/// Rectangular architectural press CTA button (r=8px, centered icon+label or label).
+void ui_press_draw_btn(uint8_t *fb, EpdRect rect, const char *label, int icon_id, bool solid_dark);
+
+/// Square architectural icon stamp (r=8px, supports UI_MUSE_ICON_PLUS/SEARCH or ui_icon_t).
+void ui_press_draw_icon_stamp(uint8_t *fb, EpdRect rect, int icon_id, bool solid_dark);
+
+/// Flat horizontal press switcher bar with crisp top/bottom rules and inverted active segment.
+void ui_press_draw_tab_strip(uint8_t *fb, EpdRect bar, const char *const labels[], int count, int active_idx);
+
+/// Architectural search bar (r=8px, 0xF0 wash, 1px 0x40 border, magnifying glass).
+void ui_press_draw_search_field(uint8_t *fb, EpdRect rect, const char *text, bool is_placeholder);
+
+/// Engraved editorial opening quotation mark glyph (vector commas, zero emoji).
+void ui_press_draw_quote_glyph(uint8_t *fb, int x, int y, uint8_t gray);
+
+/// Press colophon diamond mark framed by horizontal hairlines (-- <> --).
+void ui_press_draw_diamond_mark(uint8_t *fb, int cx, int cy, int r, uint8_t gray);
+
+/// Bespoke zOnhand architectural/woodblock book cover (4 clean variants, spine groove, zero dot badges).
+void ui_press_draw_book_cover(uint8_t *fb, EpdRect box, const char *title, const char *meta, uint32_t seed);
 
 #ifdef __cplusplus
 }

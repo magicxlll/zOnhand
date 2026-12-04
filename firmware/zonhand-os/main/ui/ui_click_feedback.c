@@ -114,7 +114,7 @@ bool ui_click_feedback_press(uint8_t *fb, int x, int y, EpdRect *area) {
             ? ui_nav_hit((uint16_t)(r.x + r.width / 2), (uint16_t)(r.y + r.height / 2))
             : -1;
         bool hit = s_controls[i].kind == UI_CLICK_NAV
-            ? (cur_tab >= 0 && cur_tab < 4 && cur_tab == ctrl_tab)
+            ? (cur_tab >= 0 && cur_tab == ctrl_tab)
             : x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
         if (!hit) continue;
         s_pixels = heap_caps_malloc((size_t)r.width * r.height, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -151,7 +151,7 @@ bool ui_click_feedback_press(uint8_t *fb, int x, int y, EpdRect *area) {
 // 还原单次放大/复位反馈；新点击优先，连点同一图标用轻微尺寸差避免被差分吞掉。
 // Restore one enlargement/settle; new contacts win and a small repeated-tap variation prevents identical-frame skips.
 void ui_click_feedback_nav_request(int tab) {
-    if(tab<0||tab>=4)return;
+    if (tab != 5 && (tab < 0 || tab >= 4)) return;
     bool accent=s_nav.tab==tab&&s_pixels ? !s_nav.accent : false;
     if(s_pixels) {
         if(s_active.kind==UI_CLICK_NAV)s_nav.dirty=nav_union(s_nav.dirty,changed_area(s_frame));
@@ -186,9 +186,14 @@ bool ui_click_feedback_nav_tick(uint8_t *fb,int64_t now_ms,EpdRect *area) {
             ui_nav_hit((uint16_t)(s_controls[i].area.x+s_controls[i].area.width/2),(uint16_t)(s_controls[i].area.y+s_controls[i].area.height/2))==s_nav.tab) {
             control=&s_controls[i];break;
         }
-        static const ui_icon_t tabs[]={UI_ICON_HOUSE,UI_ICON_LIBRARY_BIG,UI_ICON_FOLDER_OPEN,UI_ICON_SLIDERS_HORIZONTAL};
-        int center = 24 + 65 + s_nav.tab * 131;
-        s_active=control?*control:(click_control_t){(EpdRect){center-28,1112,56,56},UI_CLICK_NAV,tabs[s_nav.tab]};
+        static const ui_icon_t tabs[] = {
+            UI_ICON_HOUSE, UI_ICON_LIBRARY_BIG, UI_ICON_FOLDER_OPEN, UI_ICON_SLIDERS_HORIZONTAL
+        };
+        static const int slot_map[4] = { 0, 1, 3, 4 };
+        int slot = (s_nav.tab == 5) ? 2 : slot_map[s_nav.tab];
+        int center = 12 + 66 + slot * 132;
+        ui_icon_t fallback_icon = (s_nav.tab == 5) ? UI_ICON_BOOK_OPEN : tabs[s_nav.tab];
+        s_active = control ? *control : (click_control_t){(EpdRect){center - 28, 1114, 56, 56}, UI_CLICK_NAV, fallback_icon};
         EpdRect r=s_active.area;
         s_pixels=heap_caps_malloc((size_t)r.width*r.height,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
         if(!s_pixels) {

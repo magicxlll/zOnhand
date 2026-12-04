@@ -202,7 +202,7 @@ static void draw_wrapped_caption(uint8_t *fb, EpdRect box, const char *text) {
 }
 
 static void draw_button_box(uint8_t *fb, EpdRect r, const char *label, bool active, bool pressed) {
-    ui_muse_draw_pill_btn(fb, r, label, UI_MUSE_ICON_NONE, active || pressed);
+    ui_press_draw_btn(fb, r, label, UI_MUSE_ICON_NONE, active || pressed);
 }
 
 static void render(app_ctx_t *ctx, uint8_t *fb) {
@@ -211,11 +211,12 @@ static void render(app_ctx_t *ctx, uint8_t *fb) {
     ui_nav_status(fb);
     ui_nav_back(fb, 36, 79);
     ui_text_fixed_vc(fb, 114, 113, 36, "Đọc sách nói", EPD_DRAW_ALIGN_LEFT, false);
-    ui_muse_draw_wave_motif(fb, 594, 113, 52, 4, UI_MUSE_INK_MUTED);
+    ui_text_fixed_ink_vc(fb, 648, 113, 16, "3 TẦNG · AUDIO", EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
+    ui_press_draw_double_rule(fb, 36, 148, 612);
 
-    /* 1. BookMuse Hero Caption & Progress Card */
+    /* 1. Editorial Press Hero Caption & Progress Folio */
     EpdRect card = caption_card_rect();
-    ui_muse_draw_card(fb, card, 24, UI_MUSE_SURFACE, UI_MUSE_BORDER);
+    ui_press_draw_folio_card(fb, card, UI_PRESS_WASH, UI_PRESS_BORDER);
 
     char book[128] = {0};
     char line[256] = {0};
@@ -241,78 +242,76 @@ static void render(app_ctx_t *ctx, uint8_t *fb) {
     }
 
     EpdRect mini_cov = { card.x + 16, card.y + 16, 86, 128 };
-    ui_muse_draw_geometric_cover(fb, mini_cov, book, "TTS", ui_muse_hash_str(book));
+    ui_press_draw_book_cover(fb, mini_cov, book, "TTS", ui_muse_hash_str(book));
 
     int tx = card.x + 116;
     int tw = card.width - 134;
     ui_text_box(fb, (EpdRect){ tx, card.y + 14, tw - 120, 32 }, 23, book, EPD_DRAW_ALIGN_LEFT, false);
     ui_text_fixed_ink_vc(fb, card.x + card.width - 16, card.y + 30, 18, prog_str,
-                         EPD_DRAW_ALIGN_RIGHT, UI_MUSE_INK_MUTED);
+                         EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
     ui_zen_draw_hairline(fb, tx, card.y + 52, tw);
     draw_wrapped_caption(fb, (EpdRect){ tx, card.y + 60, tw, 110 }, line);
 
     /* Slim Progress Track */
     EpdRect track = { card.x + 18, card.y + 184, card.width - 36, 8 };
-    ui_fill_round_rect(fb, track, 4, UI_MUSE_BORDER_LIGHT);
+    ui_fill_round_rect(fb, track, 4, UI_PRESS_RULE_LIGHT);
     if (pct > 0) {
         int fw = (track.width * pct) / 100;
         if (fw < 8) fw = 8;
-        ui_fill_round_rect(fb, (EpdRect){ track.x, track.y, fw, track.height }, 4, UI_MUSE_INK_CHARCOAL);
+        ui_fill_round_rect(fb, (EpdRect){ track.x, track.y, fw, track.height }, 4, UI_PRESS_CHARCOAL);
     }
     ui_text_box(fb, (EpdRect){ card.x + 18, card.y + 200, card.width - 36, 28 }, 19,
                 status, EPD_DRAW_ALIGN_LEFT, false);
 
-    /* 2. Transport Controls (Pill Buttons) */
+    /* 2. Transport Controls (Editorial Press Buttons) */
     const char *play_lbl = ztts_is_playing() ? "Tạm dừng" : (ztts_is_paused() ? "Tiếp tục" : "Phát");
     draw_button_box(fb, transport_rect(0), "Trước", false, s_ui.pressed_id == HIT_PREV);
     draw_button_box(fb, transport_rect(1), play_lbl, ztts_is_active(), s_ui.pressed_id == HIT_PLAY_PAUSE);
     draw_button_box(fb, transport_rect(2), "Dừng", false, s_ui.pressed_id == HIT_STOP);
     draw_button_box(fb, transport_rect(3), "Sau", false, s_ui.pressed_id == HIT_NEXT);
 
-    /* 3. 2-Column Bento Speed & Volume Cards */
+    /* 3. 2-Column Folio Speed & Volume Cards */
     EpdRect sc = speed_card_rect();
-    ui_muse_draw_card(fb, sc, 20, UI_MUSE_SURFACE, UI_MUSE_BORDER);
-    ui_text_fixed_ink_vc(fb, sc.x + 16, sc.y + 22, 18, "Tốc độ đọc", EPD_DRAW_ALIGN_LEFT, UI_MUSE_INK_MUTED);
+    ui_press_draw_folio_card(fb, sc, UI_PRESS_WASH, UI_PRESS_BORDER);
+    ui_text_fixed_ink_vc(fb, sc.x + 16, sc.y + 22, 18, "Tốc độ đọc", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     char spd_txt[24];
     snprintf(spd_txt, sizeof(spd_txt), "%.1fx", (double)zonhand_audio_get_speed());
     ui_text_fixed_vc(fb, sc.x + sc.width / 2, sc.y + 85, 30, spd_txt, EPD_DRAW_ALIGN_CENTER, false);
     EpdRect sm = speed_btn_rect(false), sp = speed_btn_rect(true);
-    ui_muse_draw_circle_btn(fb, sm.x + sm.width / 2, sm.y + sm.height / 2, sm.width / 2, UI_MUSE_ICON_NONE, s_ui.pressed_id == HIT_SPD_MINUS);
-    ui_text_fixed_vc(fb, sm.x + sm.width / 2, sm.y + sm.height / 2, 28, "-", EPD_DRAW_ALIGN_CENTER, s_ui.pressed_id == HIT_SPD_MINUS);
-    ui_muse_draw_circle_btn(fb, sp.x + sp.width / 2, sp.y + sp.height / 2, sp.width / 2, UI_MUSE_ICON_PLUS, s_ui.pressed_id == HIT_SPD_PLUS);
+    ui_press_draw_btn(fb, sm, "-", UI_MUSE_ICON_NONE, s_ui.pressed_id == HIT_SPD_MINUS);
+    ui_press_draw_icon_stamp(fb, sp, UI_MUSE_ICON_PLUS, s_ui.pressed_id == HIT_SPD_PLUS);
 
     EpdRect vc = vol_card_rect();
-    ui_muse_draw_card(fb, vc, 20, UI_MUSE_SURFACE, UI_MUSE_BORDER);
+    ui_press_draw_folio_card(fb, vc, UI_PRESS_WASH, UI_PRESS_BORDER);
     int vol = zonhand_audio_get_volume();
     char vol_txt[16];
     snprintf(vol_txt, sizeof(vol_txt), "%d%%", vol);
-    ui_text_fixed_ink_vc(fb, vc.x + 16, vc.y + 22, 18, "Âm lượng", EPD_DRAW_ALIGN_LEFT, UI_MUSE_INK_MUTED);
+    ui_text_fixed_ink_vc(fb, vc.x + 16, vc.y + 22, 18, "Âm lượng", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     ui_text_fixed_vc(fb, vc.x + vc.width - 16, vc.y + 22, 18, vol_txt, EPD_DRAW_ALIGN_RIGHT, false);
     EpdRect vbar = vol_bar_rect();
-    ui_fill_round_rect(fb, vbar, 4, UI_MUSE_BORDER_LIGHT);
+    ui_fill_round_rect(fb, vbar, 4, UI_PRESS_RULE_LIGHT);
     if (vol > 0) {
         int vw = (vbar.width * vol) / 100;
-        if (vw > 0) ui_fill_round_rect(fb, (EpdRect){ vbar.x, vbar.y, vw, vbar.height }, 4, UI_MUSE_INK_CHARCOAL);
+        if (vw > 0) ui_fill_round_rect(fb, (EpdRect){ vbar.x, vbar.y, vw, vbar.height }, 4, UI_PRESS_CHARCOAL);
     }
     EpdRect vm = vol_btn_rect(false), vp = vol_btn_rect(true);
-    ui_muse_draw_circle_btn(fb, vm.x + vm.width / 2, vm.y + vm.height / 2, vm.width / 2, UI_MUSE_ICON_NONE, s_ui.pressed_id == HIT_VOL_MINUS);
-    ui_text_fixed_vc(fb, vm.x + vm.width / 2, vm.y + vm.height / 2, 28, "-", EPD_DRAW_ALIGN_CENTER, s_ui.pressed_id == HIT_VOL_MINUS);
-    ui_muse_draw_circle_btn(fb, vp.x + vp.width / 2, vp.y + vp.height / 2, vp.width / 2, UI_MUSE_ICON_PLUS, s_ui.pressed_id == HIT_VOL_PLUS);
+    ui_press_draw_btn(fb, vm, "-", UI_MUSE_ICON_NONE, s_ui.pressed_id == HIT_VOL_MINUS);
+    ui_press_draw_icon_stamp(fb, vp, UI_MUSE_ICON_PLUS, s_ui.pressed_id == HIT_VOL_PLUS);
     ui_text_fixed_vc(fb, vc.x + vc.width / 2, vc.y + 85, 24, vol_txt, EPD_DRAW_ALIGN_CENTER, false);
 
-    /* 4. TTS Tier Selector (BookMuse Pills) */
+    /* 4. TTS Tier Selector (Press Buttons) */
     ui_text_fixed_ink_vc(fb, TTS_UI_MARGIN, 638, 20, "Nguồn giọng đọc (3 tầng + Studio)",
-                         EPD_DRAW_ALIGN_LEFT, UI_MUSE_INK_MUTED);
+                         EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     ztts_mode_t cur_mode = ztts_get_mode();
     for (int m = 0; m < ZTTS_MODE_COUNT; ++m) {
         EpdRect mr = mode_chip_rect(m);
         bool on = (cur_mode == (ztts_mode_t)m);
-        ui_muse_draw_pill_btn(fb, mr, ztts_mode_name((ztts_mode_t)m), UI_MUSE_ICON_NONE, on);
+        ui_press_draw_btn(fb, mr, ztts_mode_name((ztts_mode_t)m), UI_MUSE_ICON_NONE, on);
     }
 
     /* 5. Output Route & BH1098G Bluetooth */
     ui_text_fixed_ink_vc(fb, TTS_UI_MARGIN, 808, 20, "Đầu ra âm thanh (BH1098G)",
-                         EPD_DRAW_ALIGN_LEFT, UI_MUSE_INK_MUTED);
+                         EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     zonhand_audio_route_t route = zonhand_audio_get_route();
     draw_button_box(fb, route_rect(0), "Loa máy", route == ZONHAND_AUDIO_ROUTE_SPEAKER,
                     s_ui.pressed_id == HIT_ROUTE_SPEAKER);
@@ -335,7 +334,7 @@ static void render(app_ctx_t *ctx, uint8_t *fb) {
         }
     } else {
         EpdRect info_box = { TTS_UI_MARGIN, 908, TTS_UI_CONTENT_W, 56 };
-        ui_muse_draw_card(fb, info_box, 18, UI_MUSE_SURFACE, UI_MUSE_BORDER);
+        ui_press_draw_folio_card(fb, info_box, UI_PRESS_WASH, UI_PRESS_BORDER);
         ui_text_box(fb, ui_inset_rect(info_box, 14), 20,
                     bt.status_text[0] ? bt.status_text : "Loa máy sẵn sàng · Chạm Quét BT để tìm tai nghe",
                     EPD_DRAW_ALIGN_LEFT, false);
