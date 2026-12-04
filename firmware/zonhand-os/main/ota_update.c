@@ -31,7 +31,7 @@
  */
 const __attribute__((section(".rodata_desc"))) esp_app_desc_t esp_app_desc = {
     .magic_word = ESP_APP_DESC_MAGIC_WORD,
-    .version = "2.0.0-zn",
+    .version = "3.0.0-ink",
     .project_name = "Kiikoread_Metalio_S31",
     .idf_ver = IDF_VER,
     .secure_version = 0,

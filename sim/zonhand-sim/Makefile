@@ -17,6 +17,12 @@ CFLAGS := -std=gnu11 -O2 -Wall -Wextra -Wno-unused-parameter -Wno-unused-functio
           -I$(VENDOR_ROOT)/book \
           -I$(VENDOR_ROOT)/net \
           -I$(VENDOR_ROOT)/factory \
+          -I$(VENDOR_ROOT)/ink \
+          -I$(VENDOR_ROOT)/ink/platform \
+          -I$(VENDOR_ROOT)/ink/renderer \
+          -I$(VENDOR_ROOT)/ink/core \
+          -I$(VENDOR_ROOT)/ink/ink_space \
+          -I$(VENDOR_ROOT)/ink/ui \
           -I$(VENDOR_FW)/boards/metalio47/src/main \
           -I$(VENDOR_FW)/components/jpegdec/src \
           -I$(VENDOR_FW)/components/metalio_hw/include \
@@ -87,6 +93,22 @@ VENDOR_SRCS := $(VENDOR_ROOT)/app/app_registry.c \
                $(VENDOR_ROOT)/apps/app_comic.c \
                $(VENDOR_ROOT)/apps/app_tts_player.c \
                $(VENDOR_ROOT)/apps/app_ai_assistant.c \
+               $(VENDOR_ROOT)/apps/app_ink_space.c \
+               $(VENDOR_ROOT)/ink/platform/z_display_port.c \
+               $(VENDOR_ROOT)/ink/platform/z_refresh_sched.c \
+               $(VENDOR_ROOT)/ink/renderer/z_renderer.c \
+               $(VENDOR_ROOT)/ink/renderer/z_font_service.c \
+               $(VENDOR_ROOT)/ink/renderer/z_primitives.c \
+               $(VENDOR_ROOT)/ink/core/z_content_pack.c \
+               $(VENDOR_ROOT)/ink/core/z_store.c \
+               $(VENDOR_ROOT)/ink/core/z_reading_engine.c \
+               $(VENDOR_ROOT)/ink/core/z_reward_engine.c \
+               $(VENDOR_ROOT)/ink/core/z_achievement.c \
+               $(VENDOR_ROOT)/ink/core/z_luck_engine.c \
+               $(VENDOR_ROOT)/ink/core/z_home_engine.c \
+               $(VENDOR_ROOT)/ink/ink_space/z_ink_space_model.c \
+               $(VENDOR_ROOT)/ink/ink_space/z_ink_space_api.c \
+               $(VENDOR_ROOT)/ink/ui/z_ink_home_views.c \
                $(VENDOR_ROOT)/net/zhub_client.c \
                $(VENDOR_ROOT)/net/zai_client.c \
                $(VENDOR_ROOT)/net/zquote_daily.c \

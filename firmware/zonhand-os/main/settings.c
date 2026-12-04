@@ -114,6 +114,11 @@ static bool reader_full_pages_valid(uint8_t pages) {
 #define NVS_KEY_ZEN_CONTRAST "zen_cnt"
 #define NVS_KEY_AUTO_FRONTLIGHT "auto_fl"
 #define NVS_KEY_UI_THEME "ui_theme"
+#define NVS_KEY_QUIET_MODE "ink_quiet"
+#define NVS_KEY_POWER_SAVER "ink_psave"
+#define NVS_KEY_REDUCED_MOTION "ink_rmot"
+#define NVS_KEY_INK_ALIAS_MODE "ink_amode"
+#define NVS_KEY_INK_ALIAS_NAME "ink_aname"
 #define FONT_PATH_MAX 160
 #define MEDIA_DIR_MAX 96
 
@@ -154,6 +159,11 @@ static uint8_t s_system_contrast = 100;
 static int8_t s_zen_contrast = 0;
 static bool s_auto_frontlight = false;
 static uint8_t s_ui_theme = APP_UI_THEME_INK_FOLIO;
+static bool s_quiet_mode = false;
+static bool s_power_saver = false;
+static bool s_reduced_motion = false;
+static uint8_t s_ink_alias_mode = 0;
+static char s_ink_display_name[76] = "Một người đọc";
 static uint8_t s_lock_style;
 static char s_wallpaper[288];
 static char s_bookmark[288];
@@ -354,6 +364,18 @@ void app_settings_init(void) {
     raw = 0;
     if (nvs_get_u8(h, NVS_KEY_UI_THEME, &raw) == ESP_OK && raw <= APP_UI_THEME_TACTILE_DECK)
         s_ui_theme = raw;
+    raw = 0;
+    if (nvs_get_u8(h, NVS_KEY_QUIET_MODE, &raw) == ESP_OK) s_quiet_mode = (raw == 1);
+    raw = 0;
+    if (nvs_get_u8(h, NVS_KEY_POWER_SAVER, &raw) == ESP_OK) s_power_saver = (raw == 1);
+    raw = 0;
+    if (nvs_get_u8(h, NVS_KEY_REDUCED_MOTION, &raw) == ESP_OK) s_reduced_motion = (raw == 1);
+    raw = 0;
+    if (nvs_get_u8(h, NVS_KEY_INK_ALIAS_MODE, &raw) == ESP_OK && raw <= 1) s_ink_alias_mode = raw;
+    size_t alias_len = sizeof(s_ink_display_name);
+    if (nvs_get_str(h, NVS_KEY_INK_ALIAS_NAME, s_ink_display_name, &alias_len) != ESP_OK || !s_ink_display_name[0]) {
+        strlcpy(s_ink_display_name, "Một người đọc", sizeof(s_ink_display_name));
+    }
     size_t dir_len=sizeof(s_books_dir);
     if(nvs_get_str(h,NVS_KEY_BOOKS_DIR,s_books_dir,&dir_len)!=ESP_OK||!valid_media_dir(s_books_dir))
         strlcpy(s_books_dir,"/sdcard/books",sizeof(s_books_dir));
@@ -1863,4 +1885,44 @@ void app_settings_set_ui_theme(app_ui_theme_t theme) {
     if (val == s_ui_theme) return;
     s_ui_theme = val;
     nvs_put_u8(NVS_KEY_UI_THEME, val);
+}
+
+bool app_settings_quiet_mode(void) { return s_quiet_mode; }
+void app_settings_set_quiet_mode(bool on) {
+    if (on == s_quiet_mode) return;
+    s_quiet_mode = on;
+    nvs_put_u8(NVS_KEY_QUIET_MODE, on ? 1 : 0);
+}
+
+bool app_settings_power_saver(void) { return s_power_saver; }
+void app_settings_set_power_saver(bool on) {
+    if (on == s_power_saver) return;
+    s_power_saver = on;
+    nvs_put_u8(NVS_KEY_POWER_SAVER, on ? 1 : 0);
+}
+
+bool app_settings_reduced_motion(void) { return s_reduced_motion; }
+void app_settings_set_reduced_motion(bool on) {
+    if (on == s_reduced_motion) return;
+    s_reduced_motion = on;
+    nvs_put_u8(NVS_KEY_REDUCED_MOTION, on ? 1 : 0);
+}
+
+uint8_t app_settings_ink_alias_mode(void) { return s_ink_alias_mode; }
+void app_settings_set_ink_alias_mode(uint8_t mode) {
+    uint8_t v = (mode > 0) ? 1 : 0;
+    if (v == s_ink_alias_mode) return;
+    s_ink_alias_mode = v;
+    nvs_put_u8(NVS_KEY_INK_ALIAS_MODE, v);
+}
+
+const char *app_settings_ink_display_name(void) { return s_ink_display_name; }
+void app_settings_set_ink_display_name(const char *name) {
+    const char *v = (name && name[0]) ? name : "Một người đọc";
+    strlcpy(s_ink_display_name, v, sizeof(s_ink_display_name));
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) return;
+    nvs_set_str(h, NVS_KEY_INK_ALIAS_NAME, s_ink_display_name);
+    nvs_commit(h);
+    nvs_close(h);
 }

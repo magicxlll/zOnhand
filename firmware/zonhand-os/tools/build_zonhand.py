@@ -15,7 +15,7 @@ import sys
 TOOLS_DIR = Path(__file__).resolve().parent
 FW_ROOT = TOOLS_DIR.parent
 REPO_ROOT = FW_ROOT.parents[1]
-VERSION = "2.0.0-zn"
+VERSION = "3.0.0-ink"
 
 ARTIFACTS = [
     ("app", "zOnhand_metalio47_firmware.bin", "0x10000"),

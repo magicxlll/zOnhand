@@ -1,67 +1,39 @@
-# zOnhand — trình máy ảo Metalio E-INK 4.7 Plus
+# zOnhand OS (`v3.0.0-ink`) — Firmware & Máy Ảo Metalio E-INK 4.7 Plus
 
-Mô phỏng phần cứng **Metalio E-INK 4 Plus** (ESP32-S31, e-paper 4.7" 684×1216) trên macOS để **test firmware trước khi flash máy thật**, xây trên source firmware gốc [CloudZao/Metalio-E-INK4-Plus](https://github.com/CloudZao/Metalio-E-INK4-Plus.git) (ESP-IDF v6.1, C/C++, LVGL, MIT). Kiến trúc: **SDL2 native + shim ESP-IDF host-sim** — đúng model [crosspoint-simulator](https://github.com/crosspoint-reader/crosspoint-simulator).
+Phiên bản `v3.0.0-ink` trên nhánh **`zOnhand_ink`** kế thừa trọn vẹn nền tảng chống brick + Zero-USB OTA (`dpReader31`, ESP32-S31, dual `5 MiB` `ota_0`/`ota_1`, `Kiikoread_Metalio_S31`) và toàn bộ tính năng lõi của zOnhand (**TTS 3 tầng + vtts offline**, **Z-Truyện + `.cbz`**, **Trợ lý AI BYOK**, **Đèn nền & Độ đậm chữ Zen**), đồng thời tái kiến trúc giao diện & kinh tế đọc theo đặc tả [`zEink/zOnhand-FW-SPEC.md`](zEink/zOnhand-FW-SPEC.md).
 
-## Đọc trước (thứ tự)
+## Điểm Mới Trên Nhánh `zOnhand_ink` (`v3.0.0-ink`)
 
-1. **`Project_memory.md`** — state ngắn, cập nhật sau mỗi debug (đọc trước hết).
-2. **`docs/spec-phase-1.md`** — spec + plan + tasks (T1–T13) + acceptance + blockers. **Nếu là agent tiếp tục dự án: bắt đầu ở đây.**
-3. **`.claude/rules/project-rules.md`** — rules bất di bất dịch (không sửa fw, không đoán GPIO, commit+push sau mỗi task).
-4. `docs/adr/0001-sdl2-native-sim.md` — quyết định kiến trúc + bằng chứng.
-5. `docs/ref/source-scan-2026-10-28.md` — evidence scan 4 nguồn (REA, reader-simulator, CloudZao, RickyOS).
+- **Kiến trúc Reader-First & Native Pixel `684×1216` (`main/ink/`):** Trình đọc sách không thực hiện network call hay ghi flash trong lúc đang đọc; thời gian đọc hợp lệ (`>= 8 phút`, tạm dừng sau `120s` rảnh, chống lùi đồng hồ) chỉ quyết toán một lần lúc thoát sách qua **`zStore`** (snapshot CRC32 + journal chống sập nguồn).
+- **Home, Tàng Thư 100 Vật Phẩm & Bàn Mực (`app_dashboard.c`, `ink/ui/z_ink_home_views.c`):** Broadsheet Home trên canvas `684×1216` với Hero sách đang đọc/ghim, dải đọc (`Chế độ Yên Tĩnh` ẩn toàn bộ số liệu thưởng), Phòng trưng bày **5 chủ đề × 20 món = 100 vật phẩm**, **6 Huy chương × 6 bậc**, **Bàn Mực (`60 Mực -> 1 Phiếu`)** kèm Pity `5` Hiếm+ & Pity `12` chọn `1 trong 3`.
+- **Không Gian Mực (`apps/app_ink_space.c` + `server/ink-space-worker/`):** Bảng tin cộng đồng sách ẩn danh (`drifting_alias` mặc định, cảnh báo rõ khi bật `fixed_alias`, **không** tìm người / profile / follow / DM), hàng chờ offline (`ink_outbox.bin`), chạy trên Cloudflare Worker + D1 + R2 (`local_server.mjs` SQLite trên máy ảo).
+- **Điều Hướng 5 Tab Chuẩn:** `Trang chủ | Thư viện | Mực | Z-Truyện | Hệ thống` (hỗ trợ mở `Kho Tệp` nhanh từ `Thư viện` và `Hệ thống -> 06 Bảo Trì`).
 
-## Layout repo
+## Khởi Chạy & Kiểm Thử Nhanh Trên macOS Simulator
 
-```
-vendor/cloudzao/            # source fw (không sửa)
-firmware-reference/         # RickyOS .bin + output REA
-sim/                        # (T1+) code simulator: shim ESP-IDF host + SDL2
-docs/                       # spec, adr, ref
-.claude/skills/             # simulator-build, rickycap-research, firmware-verify
-.claude/rules/             # project-rules.md
-Project_memory.md           # memory cục bộ (cập nhật liên tục)
-```
-
-## Hướng dẫn Khởi Chạy 1-Click trên macOS
-
-### Cách 1: Ứng Dụng Native macOS (Khuyến nghị cho người dùng cuối)
-- Mở trực tiếp ứng dụng **`zOnhand.app`** nằm ở thư mục gốc của dự án.
-- Giao diện Dark Studio trực quan:
-  - **Chọn Profile Firmware**: dpReader31 (Tiếng Việt v1.1.9-vn), CloudZao Metalio (AI Assistant & Checklist), hoặc Custom Firmware.
-  - **Kéo & Thả**: Kéo thả trực tiếp file `.bin` (Firmware), `.epub` / `.txt` (Sách), hoặc `.ttf` (Phông chữ) vào cửa sổ launcher để tự động phân tích và nạp vào Thẻ nhớ ảo SD (`storage/`).
-  - **Nhấn "🚀 KHỞI CHẠY MÁY ẢO"**: Mở máy ảo ngay lập tức.
-  - **Nhấn "📂 Thẻ SD"**: Mở thư mục thẻ nhớ ảo trực tiếp trong Finder.
-
-### Cách 2: Double-click Script Finder
-- Click đúp vào file **`Mo_May_Ao.command`** trong Finder để chọn nhanh menu khởi chạy.
-
-### Cách 3: Dòng lệnh Terminal (Dành cho Developer)
 ```bash
-./sim/run.sh         # Khởi chạy máy ảo trực tiếp
-./sim/run.sh --test  # Chạy bộ kiểm thử tự động toàn diện (PASS 100%)
+# Chạy máy ảo SDL2 tương tác trực tiếp (kèm bàn phím & nút cứng Metalio)
+./sim/run.sh
+
+# Chạy toàn bộ test C host + Live Ink Space server (35+ assertions + 6 PNGs)
+bash firmware/zonhand-os/tools/run_ink_tests.sh
+
+# Chạy Worker Cloudflare tests & benchmark 500 tài khoản (100 DAU / 500 DAU)
+node --test server/ink-space-worker/test/ink_space.test.mjs
+node server/ink-space-worker/test/load_500.mjs
+
+# Chạy bộ E2E Simulator + Z-Hub (8787) + Ink Space (8788) + 16 screenshots + WAV audio
+bash sim/test_zonhand.sh
+
+# Build & kiểm định firmware ESP32-S31 thật (yêu cầu ESP-IDF v6.1)
+. "$HOME/esp/esp-idf/export.sh" >/dev/null
+python3 firmware/zonhand-os/tools/build_zonhand.py
+python3 firmware/zonhand-os/tools/verify_zonhand_release.py
 ```
 
-## Các Phím Tắt Điều Khiển Máy Ảo
-- **Phím Chuột**: Chạm trực tiếp vào màn hình hoặc bấm vào các nút vật lý trên thân máy 3D.
-- **Nút Cứng Thân Máy**:
-  - `P` / `Esc`: Nút Nguồn (Giữ >1.5s mở Menu Nguồn / Sleep).
-  - `Up` / `Down` hoặc `K` / `J`: Nút Tăng / Giảm Âm Lượng (Lật trang tới / lui khi đọc sách).
-  - `A` / `M`: Nút AI (Giữ >800ms mở AI Voice Q&A).
-  - `H` / `Esc` / `B`: Phím Home cảm ứng (Luôn quay về Trang chủ).
-  - `[` / `]`: Phím cảm ứng Lật trang Lui / Tới ở cằm dưới.
-- **Tính Năng Phần Cứng Mô Phỏng (~85%)**:
-  - `F`: Bật / Tắt Đèn nền quang học 2 kênh (Cool Daylight & Warm Amber Candlelight).
-  - `G`: Bật / Tắt Mô phỏng vật lý hạt mực điện tử E-Ink (Lưu ảnh vi hạt Ghosting & Chu kỳ làm tươi toàn phần Anti-fade Waveform).
-  - `R`: Cảm biến trọng lực SC7A20H (Đổi hướng đọc dọc / ngang).
-  - `T`: Bật / Tắt nhãn chú thích phím tắt trực tiếp trên thân máy.
-  - Xúc giác âm thanh click cơ học tức thì (<1ms) qua `AudioToolbox`.
+## Tài Liệu Liên Quan
 
-## Build / chạy
-
-- Sim: `cd sim/dpReader-sim && make -j4`
-- Test: `./sim/run.sh --test`
-
-
-## Git
-
-Backup: `https://github.com/magicxlll/zOnhand.git` (git HTTPS, token local trong `.git/.git-credentials-local` — không commit). Mỗi task = 1 commit + push.
+- [`Project_memory.md`](Project_memory.md) — Bộ nhớ & trạng thái phiên mới nhất.
+- [`docs/hardware-validation.md`](docs/hardware-validation.md) — Bảng kiểm `VERIFIED` vs `UNVERIFIED` phần cứng Metalio 4.7 Plus.
+- [`docs/ink-space-capacity.md`](docs/ink-space-capacity.md) — Đánh giá tải Cloudflare Free Tier cho 500 tài khoản thử nghiệm.
+- [`docs/LESSONS_LEARNED.md`](docs/LESSONS_LEARNED.md) & [`docs/ARCHITECTURE_DECISIONS.md`](docs/ARCHITECTURE_DECISIONS.md) — Bài học kỹ thuật & quyết định kiến trúc.

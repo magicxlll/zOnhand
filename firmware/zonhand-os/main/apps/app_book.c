@@ -212,6 +212,8 @@ static ui_online_fonts_t s_online_fonts;
 #include "ui_nav.h"
 #include "ui_click_feedback.h"
 #include "app_transfer_mode.h"
+#include "ink/core/z_reading_engine.h"
+#include "ink/core/z_store.h"
 
 // 阅读工具栏图标盒边长；行内图标在 1096..1216 的工具条里以 1138 为中心。
 // Reader toolbar icon box; the row centres on y=1138 inside the 1096..1216 bar.
@@ -4971,7 +4973,8 @@ static void track_ticket_stats(app_ctx_t* ctx) {
         s_session_read_ms += elapsed;
     }
     s_stats_last_ms = ctx->now_ms;
-    if (s_stats_pending_ms >= 30000) flush_ticket_stats();
+    /* Spec v3.0 Reader-First: ZERO flash/economy/sync commits during active reading ticks. */
+    z_reading_engine_on_tick((uint64_t)ctx->now_ms, !s_toolbar);
 }
 static void free_book(void) {
     reader_font_recovery_reset();
@@ -4984,6 +4987,13 @@ static void free_book(void) {
     s_chapter_jump_undo.valid = false;
     s_chapter_jump_digits[0] = 0;
     flush_ticket_stats();
+    if (z_reading_engine_is_reader_foreground()) {
+        time_t now_s = time(NULL);
+        uint64_t mono_ms = (uint64_t)(esp_timer_get_time() / 1000);
+        uint64_t wall_ms = (now_s > 1700000000) ? (uint64_t)now_s * 1000ULL : mono_ms;
+        uint32_t epoch_day = (now_s > 1700000000) ? (uint32_t)(now_s / 86400) : (uint32_t)(mono_ms / 86400000ULL + 20000ULL);
+        (void)z_reading_engine_complete_and_settle(mono_ms, epoch_day, wall_ms);
+    }
     e0470_page_turn_release();
     s_water_turn_pending = false;
     s_reader_turn_pending = s_reader_text_frame = false;
@@ -5479,6 +5489,14 @@ static bool open_book_impl(app_ctx_t* ctx, const char* path) {
     s_reader_image_refresh_pending = !app_settings_reader_hide_images() &&
         book_layout_page_image_count(s_page) > 0 && s_page_images;
     s_stats_last_ms = s_stats_activity_ms = ctx->now_ms;
+    {
+        time_t now_s = time(NULL);
+        uint32_t today_d = (now_s > 1700000000) ? (uint32_t)(now_s / 86400) : 0u;
+        uint32_t last_d = z_store_state()->last_read_day;
+        bool ret7 = (today_d > 0 && last_d > 0 && today_d > last_d && (today_d - last_d) >= 7);
+        z_reading_engine_open_book(s_path, s_book_title[0] ? s_book_title : filename,
+                                   (uint64_t)ctx->now_ms, ret7);
+    }
     s_reader_panel = READER_PANEL_NONE;
     s_clear_confirm = s_batch_confirm = false;
     s_session_read_ms = s_session_turns = 0;
@@ -6128,12 +6146,21 @@ static app_redraw_t turn_page(app_ctx_t* ctx, int dir) {
     bool from_image_frame = s_reader_image_frame;
 #endif
     bool changed = true;
-    if (dir > 0 && s_page + 1 < book_layout_page_count()) ++s_page;
+    bool chapter_advanced = false;
+    bool reached_book_end = false;
+    if (dir > 0 && s_page + 1 < book_layout_page_count()) {
+        ++s_page;
+        if (s_chapter + 1 == book_chapter_count() && s_page + 1 == book_layout_page_count()) {
+            reached_book_end = true;
+        }
+    }
     else if (dir < 0 && s_page) --s_page;
-    else if (dir > 0 && s_chapter + 1 < book_chapter_count()) { save_progress(); changed = load_chapter(ctx, s_chapter + 1, 0, false); }
+    else if (dir > 0 && s_chapter + 1 < book_chapter_count()) { save_progress(); changed = load_chapter(ctx, s_chapter + 1, 0, false); chapter_advanced = changed; }
     else if (dir < 0 && s_chapter) { save_progress(); changed = load_chapter(ctx, s_chapter - 1, 0, true); }
     else return reader_turn_chrome(ctx) ? APP_REDRAW_PAGE : APP_REDRAW_NONE;
     if (!changed) { set_reader_view(s_text ? TOC : SHELF); ctx->leaf = s_text ? s_chapter / BOOK_TOC_ROWS : 0; return APP_REDRAW_PAGE; }
+    if (chapter_advanced) z_reading_engine_on_chapter_done();
+    if (reached_book_end) z_reading_engine_on_book_done();
     skip_hidden_image_pages(ctx, dir);
     if (!s_text) { s_view = SHELF; return APP_REDRAW_PAGE; }
     // 先选择目标页，再关闭工具栏，保留正文排版与目标位置。
@@ -6144,6 +6171,7 @@ static app_redraw_t turn_page(app_ctx_t* ctx, int dir) {
     s_last_turn_ms = s_stats_activity_ms = ctx->now_ms;
     ++s_stats_pending_turns;
     ++s_session_turns;
+    z_reading_engine_on_activity((uint64_t)ctx->now_ms, true);
     uint8_t full_pages = app_settings_reader_full_pages();
     if (full_pages) ++s_turns;
     else s_turns = 0;
@@ -9314,6 +9342,7 @@ static void before_lock(app_ctx_t* ctx) {
     unlock_draw();
     // 锁屏票根始终以当前正在阅读的书为准；不要依赖书架最近项是否已经同步。
     if (s_text && s_path[0]) book_progress_set_last_path(s_path);
+    z_reading_engine_on_tick((uint64_t)(esp_timer_get_time() / 1000), false);
     flush_ticket_stats();
     s_stats_last_ms = 0;
 }

@@ -9,11 +9,17 @@ QA_DIR="$SIM_DIR/build/qa"
 SD_DIR="$SIM_DIR/storage/sdcard"
 GW_PORT=8787
 GW_PID=""
+INK_PORT=8788
+INK_PID=""
 
 cleanup() {
     if [ -n "$GW_PID" ] && kill -0 "$GW_PID" >/dev/null 2>&1; then
         kill "$GW_PID" >/dev/null 2>&1 || true
         wait "$GW_PID" 2>/dev/null || true
+    fi
+    if [ -n "$INK_PID" ] && kill -0 "$INK_PID" >/dev/null 2>&1; then
+        kill "$INK_PID" >/dev/null 2>&1 || true
+        wait "$INK_PID" 2>/dev/null || true
     fi
 }
 trap cleanup EXIT
@@ -23,7 +29,7 @@ mkdir -p "$QA_DIR" "$SD_DIR/books" "$SD_DIR/comics" "$SD_DIR/voices" "$SD_DIR/pi
 rm -f "$QA_DIR"/*.bmp "$QA_DIR"/*.png "$QA_DIR"/tts_capture.wav
 
 # Copy real ESP32-S31 release binary if present for pico_ota_inspect() check
-FW_BIN="$ROOT/releases/v2.0.0-zn/zOnhand_metalio47_firmware.bin"
+FW_BIN="$ROOT/releases/v3.0.0-ink/zOnhand_metalio47_firmware.bin"
 [ -f "$FW_BIN" ] || { echo "FAIL: Missing $FW_BIN (build release first)"; exit 1; }
 cp "$FW_BIN" "$SD_DIR/zOnhand_metalio47_firmware.bin"
 
@@ -85,6 +91,31 @@ for _ in $(seq 1 30); do
 done
 curl -fsS "http://127.0.0.1:$GW_PORT/api/eink/health" >/dev/null || { cat "$QA_DIR/gateway.log"; exit 1; }
 
+echo "==> [2b/5] Starting local Ink Space Worker on 127.0.0.1:$INK_PORT..."
+PORT="$INK_PORT" INK_SPACE_MEMORY=1 INK_SPACE_DISABLE_COOLDOWN=1 \
+    node "$ROOT/server/ink-space-worker/local_server.mjs" >"$QA_DIR/ink_space.log" 2>&1 &
+INK_PID=$!
+
+for _ in $(seq 1 30); do
+    if curl -fsS "http://127.0.0.1:$INK_PORT/health" >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.2
+done
+curl -fsS "http://127.0.0.1:$INK_PORT/health" >/dev/null || { cat "$QA_DIR/ink_space.log"; exit 1; }
+
+# Seed 2 community posts so Ink Space Feed displays live content on open
+SEED_TOK="$(curl -fsS -X POST "http://127.0.0.1:$INK_PORT/v1/bootstrap" -H 'content-type: application/json' \
+    -d '{"installation_secret":"sim_seed_device_001","display_name":"Hạc Giấy"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
+curl -fsS -X POST "http://127.0.0.1:$INK_PORT/v1/posts" \
+    -H "authorization: Bearer $SEED_TOK" -H "idempotency-key: sim_seed_1" \
+    -H 'content-type: application/json' \
+    -d '{"title":"Số Đỏ","author":"Vũ Trọng Phụng","category":"văn học","status":"finished","commentary":"Càng đọc trên màn hình mực càng thấm chất trào phúng.","display_name":"Hạc Giấy"}' >/dev/null
+curl -fsS -X POST "http://127.0.0.1:$INK_PORT/v1/posts" \
+    -H "authorization: Bearer $SEED_TOK" -H "idempotency-key: sim_seed_2" \
+    -H 'content-type: application/json' \
+    -d '{"title":"Tắt Đèn","author":"Ngô Tất Tố","category":"tiểu thuyết","status":"currently_reading","commentary":"Nhịp văn mộc mạc và rất hợp đọc buổi tối với đèn ấm.","display_name":"Lữ khách 12"}' >/dev/null
+
 echo "==> [3/5] Building zonhand_sim..."
 make -C "$SIM_DIR" -j"$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
 
@@ -95,6 +126,7 @@ rm -rf "$QA_DIR/nvs" && mkdir -p "$QA_DIR/nvs"
     ZONHAND_NVS_DIR="$QA_DIR/nvs" \
     ZONHAND_SIM_AUDIO_OUT="$QA_DIR/tts_capture.wav" \
     ZONHAND_SIM_NO_SDL_AUDIO=1 \
+    ZONHAND_INK_SPACE_URL="http://127.0.0.1:$INK_PORT" \
     ./zonhand_sim --test
 )
 
@@ -113,18 +145,14 @@ expected_bmps = [
     "06_settings_zen.bmp",
     "07_library.bmp",
     "08_files.bmp",
-    "09_settings_root.bmp",
-    "10_blind_bag.bmp",
-    "11_gacha_reveal.bmp",
+    "09_ink_space_feed.bmp",
+    "09b_ink_space_compose.bmp",
+    "10_luck_sealed.bmp",
+    "10b_luck_reveal.bmp",
+    "11_gallery_items.bmp",
     "12_achievements.bmp",
     "13_recap.bmp",
-    "14_theme_picker.bmp",
-    "15_tactile_home.bmp",
-    "16_tactile_settings.bmp",
-    "17_tactile_library.bmp",
-    "18_tactile_files.bmp",
-    "19_tactile_tts.bmp",
-    "20_tactile_ai.bmp",
+    "14_settings_root.bmp",
 ]
 for name in expected_bmps:
     p = qa / name

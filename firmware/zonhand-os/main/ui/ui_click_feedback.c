@@ -190,16 +190,14 @@ bool ui_click_feedback_nav_tick(uint8_t *fb,int64_t now_ms,EpdRect *area) {
             ui_nav_hit((uint16_t)(s_controls[i].area.x+s_controls[i].area.width/2),(uint16_t)(s_controls[i].area.y+s_controls[i].area.height/2))==s_nav.tab) {
             control=&s_controls[i];break;
         }
-        static const ui_icon_t tabs[] = {
-            UI_ICON_PH_HOUSE_FILL,
-            UI_ICON_PH_BOOKS_FILL,
-            UI_ICON_PH_FOLDER_OPEN_FILL,
-            UI_ICON_PH_FADERS_HORIZONTAL_FILL
-        };
-        static const int slot_map[4] = { 0, 1, 3, 4 };
-        int slot = (s_nav.tab == 5) ? 2 : slot_map[s_nav.tab];
+        int slot = 0;
+        ui_icon_t fallback_icon = UI_ICON_PH_HOUSE_FILL;
+        if (s_nav.tab == 1) { slot = 1; fallback_icon = UI_ICON_PH_BOOKS_FILL; }
+        else if (s_nav.tab == 9) { slot = 2; fallback_icon = UI_ICON_PH_BOOKMARK_SIMPLE_FILL; }
+        else if (s_nav.tab == 5) { slot = 3; fallback_icon = UI_ICON_PH_COMPASS_FILL; }
+        else if (s_nav.tab == 3) { slot = 4; fallback_icon = UI_ICON_PH_FADERS_HORIZONTAL_FILL; }
+        else if (s_nav.tab == 2) { slot = 3; fallback_icon = UI_ICON_PH_FOLDER_OPEN_FILL; }
         int center = 12 + 66 + slot * 132;
-        ui_icon_t fallback_icon = (s_nav.tab == 5) ? UI_ICON_PH_COMPASS_FILL : tabs[s_nav.tab];
         s_active = control ? *control : (click_control_t){(EpdRect){center - 28, 1114, 56, 56}, UI_CLICK_NAV, fallback_icon};
         EpdRect r=s_active.area;
         s_pixels=heap_caps_malloc((size_t)r.width*r.height,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);

@@ -357,3 +357,15 @@ typedef enum {
 
 app_ui_theme_t app_settings_ui_theme(void);
 void app_settings_set_ui_theme(app_ui_theme_t theme);
+
+/* ---- zOnhand_ink modes & Ink Space alias settings ---- */
+bool app_settings_quiet_mode(void);
+void app_settings_set_quiet_mode(bool on);
+bool app_settings_power_saver(void);
+void app_settings_set_power_saver(bool on);
+bool app_settings_reduced_motion(void);
+void app_settings_set_reduced_motion(bool on);
+uint8_t app_settings_ink_alias_mode(void); /* 0 = drifting_alias (default), 1 = fixed_alias */
+void app_settings_set_ink_alias_mode(uint8_t mode);
+const char *app_settings_ink_display_name(void);
+void app_settings_set_ink_display_name(const char *name);

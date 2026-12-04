@@ -30,6 +30,8 @@
 #include "esp_system.h"
 #include "esp_heap_caps.h"
 #include "kiiko_board_config.h"
+#include "ink/core/z_store.h"
+#include "ink/ink_space/z_ink_space_api.h"
 #include "read_pico_sd.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -131,15 +133,15 @@ static void draw_startup_frame(uint8_t *framebuffer) {
     ui_clear_page(framebuffer);
     const int cx = epd_rotated_display_width() / 2;
     const int cy = epd_rotated_display_height() / 2;
-    static const char *const wordmark[] = {"d", "p", "R", "e", "a", "d", "e", "r"};
-    static const char *const caption[] = {"Đ", "a", "n", "g", " ", "k", "h", "ở", "i", " ", "đ", "ộ", "n", "g", ".", ".", "."};
+    static const char *const wordmark[] = {"z", "O", "n", "h", "a", "n", "d"};
+    static const char *const caption[] = {"T", "h", "ế", " ", "g", "i", "ớ", "i", " ", "s", "á", "c", "h", ".", ".", "."};
     const struct {
         const char *text;
         const char *const *letters;
         int count, px, tracking, gray, center_y;
     } lines[] = {
-        {"dpReader", wordmark, 8, 72, 2, 0, cy - 50},
-        {"Đang khởi động...", caption, 17, 24, 2, 7, cy + 20},
+        {"zOnhand", wordmark, 7, 72, 2, 0, cy - 50},
+        {"Thế giới sách...", caption, 16, 24, 2, 7, cy + 20},
     };
     // 以实际字宽居中，疏朗品牌字距与浅灰提示形成层次，不引入新的字体或位图。
     // Center measured advances; tracked branding and a muted caption add hierarchy without new fonts or bitmaps.
@@ -258,6 +260,17 @@ void app_main(void) {
     // 硬件、显示、触摸与必要的出厂设置均成功后确认新槽。
     // Confirm a new slot only after hardware, display, touch, and required setup succeed.
     pico_ota_confirm_running();
+
+    {
+        book_store_root_t roots[BOOK_STORE_ROOT_MAX];
+        int rcount = 0;
+        (void)book_store_roots(roots, &rcount);
+        if (book_store_flash_ready()) {
+            z_store_set_root_dir("/flash/.zonhand_ink");
+        }
+        (void)z_store_init_and_recover();
+        z_ink_space_api_init();
+    }
 
     app_lock_boot_gate(&hl, hw.touch, hw.sensor);
     rp_boot_mark("lock");

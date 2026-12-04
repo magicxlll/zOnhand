@@ -112,7 +112,7 @@ static ui_online_fonts_t s_online_fonts;
 
 static void fit_value(char *value, int width);
 static void settings_card(uint8_t *fb, EpdRect rect, int radius, uint8_t fill, uint8_t edge);
-static char s_notice[96];
+static char s_notice[192];
 static char s_kosync_notice[96];
 static char s_opds_notice[96];
 typedef enum { SETTINGS_MAIN, SETTINGS_WIFI, SETTINGS_WIFI_TIMEOUT, SETTINGS_BLE_TIMEOUT, SETTINGS_TIME,
@@ -426,12 +426,12 @@ static int settings_main_row_height(void) {
 #endif
 #define SETTINGS_G1_ROWS 5
 #define SETTINGS_G2_ROWS 6
-#define SETTINGS_G3_ROWS 5
+#define SETTINGS_G3_ROWS 9
 #define SETTINGS_G4_ROWS 1
 #if KIIKO_BOARD_METALIO47
-#define SETTINGS_G5_ROWS 6
+#define SETTINGS_G5_ROWS 7
 #else
-#define SETTINGS_G5_ROWS 5
+#define SETTINGS_G5_ROWS 6
 #endif
 #define SETTINGS_GROUP_Y 240
 static int settings_menu_scroll_max(void) {
@@ -2253,7 +2253,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             "Tiết kiệm pin · Khóa · Giờ",
             "Wi-Fi · BLE · KOSync · OPDS",
             "Giao diện · Tủ sách · Màn khóa",
-            "Nút AI · Âm lượng · 3 phím cằm",
+            "Nút AI · Âm lượng · 3 phím cảm ứng",
             "Cập nhật OS · Thẻ nhớ · Sao lưu"
         };
         static const ui_icon_t deck_icons[6] = {
@@ -2303,7 +2303,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             ui_text_box(fb, (EpdRect){ tel.x + 18, tel.y + 18, tel.width - 36, 82 }, 20, s_notice, EPD_DRAW_ALIGN_LEFT, false);
         } else {
             ui_text_fixed_ink_vc(fb, tel.x + 18, tel.y + 22, 14, "TRẠNG THÁI THIẾT BỊ", EPD_DRAW_ALIGN_LEFT, 0x40);
-            ui_text_fixed_ink_vc(fb, tel.x + tel.width - 18, tel.y + 22, 14, "v2.0.0-zn · Metalio 4.7", EPD_DRAW_ALIGN_RIGHT, 0x40);
+            ui_text_fixed_ink_vc(fb, tel.x + tel.width - 18, tel.y + 22, 14, "v3.0.0-ink · Metalio 4.7", EPD_DRAW_ALIGN_RIGHT, 0x40);
             ui_fill_rect_fast((EpdRect){ tel.x + 18, tel.y + 38, tel.width - 36, 1 }, 0x40, fb);
             char line1[160], line2[128];
             snprintf(line1, sizeof(line1), "Mạng: %s  ·  Phông: %s", wifi_st, font_st);
@@ -2315,11 +2315,8 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             ui_text_fixed_vc(fb, tel.x + 18, tel.y + 94, 19, line2, EPD_DRAW_ALIGN_LEFT, false);
         }
 
-        ui_press_draw_action_btn(fb, (EpdRect){ 36, 1002, 298, 62 }, "Tẩy bóng mờ", UI_ICON_TB_REFRESH, false);
-        if (!tactile) {
-            ui_fill_rect_fast((EpdRect){ 342, 1014, 1, 38 }, 0x40, fb);
-        }
-        ui_press_draw_action_btn(fb, (EpdRect){ 350, 1002, 298, 62 }, "Cập nhật OS", UI_ICON_TB_CLOUD_DOWNLOAD, true);
+        ui_press_draw_btn(fb, (EpdRect){ 36, 1002, 298, 56 }, "Tẩy bóng mờ", UI_ICON_TB_REFRESH, false);
+        ui_press_draw_btn(fb, (EpdRect){ 350, 1002, 298, 56 }, "Cập nhật OS", UI_ICON_TB_CLOUD_DOWNLOAD, true);
     }
 
     char font_name[96], contrast[24], idle[24], signature[96];
@@ -2402,16 +2399,21 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
     snprintf(signature, sizeof(signature), "%s", app_settings_status_signature()[0] ? app_settings_status_signature() : "Chưa đặt");
     const char *g3_labels[] = {
         "Giao diện & Chủ đề", "Hồ sơ chủ máy & Ảnh đại diện", "Bố cục hiển thị Tủ Sách",
-        "Giao diện Màn hình khóa", "Chữ ký trên Thanh trạng thái"
+        "Giao diện Màn hình khóa", "Chữ ký trên Thanh trạng thái",
+        "Chế độ Yên Tĩnh", "Tiết kiệm Pin (Không animation)", "Giảm chuyển động (1 khung mở)", "Bút danh Không gian Mực"
     };
     const char *g3_values[] = {
         app_settings_ui_theme() == APP_UI_THEME_TACTILE_DECK ? "Phím Nổi" : "Mực Giấy",
         "Tùy chỉnh",
         app_settings_shelf_style()==5 ? "Danh sách" : app_settings_shelf_style()==1 ? "Kệ tối giản" : "Lưới bìa",
         app_settings_lock_style()==3 ? "Khung trong suốt" : app_settings_lock_style()==2 ? "Ghép bìa" : app_settings_lock_style()==1 ? "Hình nền" : "Phiếu đọc sách",
-        signature
+        signature,
+        app_settings_quiet_mode() ? "Bật" : "Tắt",
+        app_settings_power_saver() ? "Bật" : "Tắt",
+        app_settings_reduced_motion() ? "Bật" : "Tắt",
+        app_settings_ink_alias_mode() == 1 ? "Cố định (Công khai)" : "Trôi theo mùa (An toàn)"
     };
-    const int g3_icons[] = { 23, 10, 4, 5, 2 };
+    const int g3_icons[] = { 23, 10, 4, 5, 2, 9, 9, 11, 10 };
     setting_group(fb, 3, SETTINGS_GROUP_Y - 49, "Cá Nhân Hóa & Bố Cục", SETTINGS_GROUP_Y,
                   g3_icons, g3_labels, g3_values, SETTINGS_G3_ROWS);
 
@@ -2425,17 +2427,17 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
     const char *g5_labels[] = {
         "Cập nhật zOnhand OS", "Kiểm tra & Cứu hộ Thẻ nhớ",
         "Sao lưu & Khôi phục thiết lập", "Xuất nhật ký chẩn đoán",
-        "Chế độ Nạp ROM (BOOT USB)", "Đặt lại xuất xưởng"
+        "Chế độ Nạp ROM (BOOT USB)", "Mở Kho Tệp (Quản lý File)", "Đặt lại xuất xưởng"
     };
-    const char *g5_values[] = { "OTA / Thẻ nhớ", "Thẻ TF & Phông", "Cấu hình", "Xuất log", "Cổng USB", "Đặt lại" };
-    const int g5_icons[] = { 12, 8, 8, 21, 13, 22 };
+    const char *g5_values[] = { "OTA / Thẻ nhớ", "Thẻ TF & Phông", "Cấu hình", "Xuất log", "Cổng USB", "Mở", "Đặt lại" };
+    const int g5_icons[] = { 12, 8, 8, 21, 13, 4, 22 };
 #else
     const char *g5_labels[] = {
         "Cập nhật zOnhand OS", "Sao lưu & Khôi phục thiết lập",
-        "Xuất nhật ký chẩn đoán", "Chế độ Nạp ROM (BOOT USB)", "Đặt lại xuất xưởng"
+        "Xuất nhật ký chẩn đoán", "Chế độ Nạp ROM (BOOT USB)", "Mở Kho Tệp (Quản lý File)", "Đặt lại xuất xưởng"
     };
-    const char *g5_values[] = { "OTA / Thẻ nhớ", "Cấu hình", "Xuất log", "Cổng USB", "Đặt lại" };
-    const int g5_icons[] = { 12, 8, 21, 13, 22 };
+    const char *g5_values[] = { "OTA / Thẻ nhớ", "Cấu hình", "Xuất log", "Cổng USB", "Mở", "Đặt lại" };
+    const int g5_icons[] = { 12, 8, 21, 13, 4, 22 };
 #endif
     setting_group(fb, 5, SETTINGS_GROUP_Y - 49, "Bảo Trì, Lưu Trữ & Firmware", SETTINGS_GROUP_Y,
                   g5_icons, g5_labels, g5_values, SETTINGS_G5_ROWS);
@@ -3768,7 +3770,20 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
         else if (row == 1) s_page = SETTINGS_PROFILE;
         else if (row == 2) { s_page = SETTINGS_SHELF_STYLE; s_style_scroll = 0; }
         else if (row == 3) s_page = SETTINGS_LOCK_STYLE;
-        else profile_editor_open(true);
+        else if (row == 4) profile_editor_open(true);
+        else if (row == 5) (void)app_settings_set_quiet_mode(!app_settings_quiet_mode());
+        else if (row == 6) (void)app_settings_set_power_saver(!app_settings_power_saver());
+        else if (row == 7) (void)app_settings_set_reduced_motion(!app_settings_reduced_motion());
+        else {
+            uint8_t next_mode = app_settings_ink_alias_mode() == 1 ? 0 : 1;
+            (void)app_settings_set_ink_alias_mode(next_mode);
+            if (next_mode == 1) {
+                snprintf(s_notice, sizeof(s_notice),
+                         "Chữ này sẽ gắn cố định với các câu bạn gửi lên Không gian Mực và giúp người khác nhận ra bạn giữa các mùa.");
+            } else {
+                s_notice[0] = 0;
+            }
+        }
         return APP_REDRAW_PAGE;
     }
     if (s_settings_group == 4 && y >= SETTINGS_GROUP_Y && y < SETTINGS_GROUP_Y + SETTINGS_G4_ROWS * SETTINGS_ROW_H) {
@@ -3790,6 +3805,10 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
             s_boot_notice[0] = 0;
 #endif
             s_page = SETTINGS_BOOT;
+        } else if (row == 4) {
+            extern const app_desc_t app_files;
+            ctx->request_app = &app_files;
+            return APP_REDRAW_NONE;
         } else {
             s_page = SETTINGS_FACTORY_RESET;
             s_reset_confirm = s_reset_pending = false;

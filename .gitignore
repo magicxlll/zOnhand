@@ -56,6 +56,7 @@ sim/dpReader-sim/storage/
 sim/zonhand-sim/storage/
 sim/zonhand-sim/build/
 graphify-out/.graphify_*
+graphify-out/20*/
 server/ink-space-worker/node_modules/
 server/ink-space-worker/.wrangler/
 *.log

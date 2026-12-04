@@ -18,6 +18,7 @@ extern const app_desc_t app_ztruyen;
 extern const app_desc_t app_comic;
 extern const app_desc_t app_tts_player;
 extern const app_desc_t app_ai_assistant;
+extern const app_desc_t app_ink_space;
 
 // 正式产品页面清单；工厂测试与历史示例不进入用户导航。
 // Production page registry; factory diagnostics and legacy examples are not user-navigable.
@@ -31,6 +32,7 @@ static const app_desc_t* const s_apps[] = {
     &app_comic,
     &app_tts_player,
     &app_ai_assistant,
+    &app_ink_space,
 };
 
 #define APP_COUNT ((int)(sizeof(s_apps) / sizeof(s_apps[0])))

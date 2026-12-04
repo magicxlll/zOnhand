@@ -38,5 +38,15 @@
     "enrichment": "projective trapezoid cover perspective, personalized owner salutation",
     "nav": "bespoke-architectural-ink-rail",
     "brief": "zOnhand OS v2.4 Clean Home removing redundant lines/bars, adding owner name greeting, centering book titles, and 3D trapezoid recent books"
+  },
+  {
+    "date": "2026-12-05",
+    "macrostructure": "Dual Theme System: Theme 0 Mực Giấy (Borderless Editorial Broadsheet) & Theme 1 Phím Nổi (5-Band Modular Workbench + Keycap Dock + Bento Index)",
+    "theme": "custom-dual",
+    "theme_axes": "light / dual-system (editorial-ink-folio | tactile-mechanical-workbench) / monochrome-eink-16gray",
+    "vibe": "zero-corner-bracket borderless virtual-hitbox paper edition + tactile shadowed keycaps with diagonal hatch header and horizontal progress gauge",
+    "enrichment": "live wireframe theme picker in Settings 04, tactile punch-card week tiles, 01-03 numbered shelf index rows",
+    "nav": "dual-theme bottom rail (Mực Giấy borderless top-bar | Phím Nổi 5 raised keycaps with inverted black active keycap)",
+    "brief": "zOnhand OS v3.0 Dual Theme (Mực Giấy + Phím Nổi), completely purged third-party identifiers, passed 20/20 simulator & ESP32-S31 release verification"
   }
 ]

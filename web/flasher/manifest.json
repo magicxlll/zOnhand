@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "zOnhand OS",
-  "version": "2.0.0-zn",
+  "version": "3.0.0-ink",
   "project_name": "Kiikoread_Metalio_S31",
   "board": "Metalio-EINK4-Plus-S31",
   "chip": "ESP32-S31",
@@ -14,15 +14,15 @@
       "file": "zOnhand_metalio47_firmware.bin",
       "path": "./releases/zOnhand_metalio47_firmware.bin",
       "offset": "0x10000",
-      "size": 4607904,
-      "sha256": "12949fa7351584117e945c4b01a769fc092fbda7c8bd702538678e3a88f3d76f"
+      "size": 4671552,
+      "sha256": "43e1722a4e55f302ddb3bc89e43782548d1d2a3404fecbe5c35c971bcc483aeb"
     },
     "full": {
       "file": "zOnhand_metalio47_full.bin",
       "path": "./releases/zOnhand_metalio47_full.bin",
       "offset": "0x0",
-      "size": 4673440,
-      "sha256": "ab45e74a1ea82a26fb04a8f01144471c51beab4610fe7887aba050c2781c9ed9"
+      "size": 4737088,
+      "sha256": "1b485f8a68a082a7c04548fc872b8a18ec255345abe7059ade57e79f79c3eddf"
     },
     "bootloader": {
       "file": "bootloader.bin",
