@@ -332,43 +332,45 @@ def build_html_preview(
     }}
     header {{
       background: var(--card);
-      border-bottom: 3px solid var(--border);
-      padding: 20px 28px;
-      position: sticky;
-      top: 0;
-      z-index: 20;
+      border-bottom: 2px solid var(--border);
+      padding: 12px 18px;
+      position: static;
     }}
     .wrap {{ max-width: 1380px; margin: 0 auto; }}
-    h1 {{ margin: 0 0 6px 0; font-size: 22px; letter-spacing: -0.01em; }}
-    .sub {{ color: var(--muted); font-size: 13.5px; margin-bottom: 12px; }}
+    h1 {{ margin: 0 0 4px 0; font-size: 18px; letter-spacing: -0.01em; }}
+    .sub {{ color: var(--muted); font-size: 12px; margin-bottom: 8px; }}
     .kpis {{
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 10px;
-      margin: 12px 0 14px 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 6px 0 10px 0;
     }}
     .kpi {{
       background: var(--paper);
-      border: 1.5px solid var(--border);
-      padding: 8px 12px;
-      border-radius: 6px;
+      border: 1px solid var(--border);
+      padding: 4px 9px;
+      border-radius: 5px;
+      display: flex;
+      gap: 6px;
+      align-items: baseline;
+      font-size: 12px;
     }}
-    .kpi .k {{ font-size: 11px; text-transform: uppercase; color: var(--muted); font-weight: 700; }}
-    .kpi .v {{ font-size: 17px; font-weight: 800; }}
+    .kpi .k {{ font-size: 10.5px; text-transform: uppercase; color: var(--muted); font-weight: 700; }}
+    .kpi .v {{ font-size: 12.5px; font-weight: 800; }}
     .controls {{
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
       align-items: center;
-      margin-top: 8px;
+      margin-top: 6px;
     }}
     .btn {{
       border: 1.5px solid var(--border);
       background: var(--card);
       color: var(--ink);
-      padding: 6px 11px;
+      padding: 4px 9px;
       border-radius: 5px;
-      font-size: 12.5px;
+      font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
     }}
@@ -376,20 +378,46 @@ def build_html_preview(
       background: var(--ink);
       color: #ffffff;
     }}
-    .sep {{ width: 1px; height: 24px; background: var(--line); margin: 0 4px; }}
+    .sep {{ width: 1px; height: 20px; background: var(--line); margin: 0 2px; }}
     input[type=search] {{
       border: 1.5px solid var(--border);
-      padding: 6px 10px;
+      padding: 4px 9px;
       border-radius: 5px;
-      font-size: 13px;
-      min-width: 220px;
+      font-size: 12px;
+      min-width: 180px;
+      flex: 1 1 180px;
+      max-width: 280px;
       background: #ffffff;
     }}
-    main {{ padding: 20px 28px 60px; }}
+    main {{ padding: 14px 18px 48px; }}
+    .result-bar {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }}
     .grid {{
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(238px, 1fr));
-      gap: 14px;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+    }}
+    @media (max-width: 720px) {{
+      .grid {{
+        grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+        gap: 10px;
+      }}
+    }}
+    .empty-state {{
+      grid-column: 1 / -1;
+      background: var(--card);
+      border: 1.5px dashed var(--border);
+      border-radius: 8px;
+      padding: 24px;
+      text-align: center;
     }}
     .card {{
       background: var(--card);
@@ -510,6 +538,7 @@ def build_html_preview(
   </div>
 </header>
 <main class="wrap">
+  <div id="result-bar" class="result-bar"></div>
   <div id="badge-grid" class="grid"></div>
   <div id="sheets-view" class="sheets-grid" style="display:none">{sheet_cards_html}</div>
 </main>
@@ -597,12 +626,24 @@ function renderArt(item) {{
   return `<img class="pixelated" src="${{item.img_2bpp64}}" width="64" height="64"/>`;
 }}
 
+function resetFilters() {{
+  curTheme = "ALL";
+  curRarity = "ALL";
+  query = "";
+  document.getElementById("q").value = "";
+  document.querySelectorAll(".rar-btn").forEach(b => b.classList.toggle("active", b.dataset.r === "ALL"));
+  renderTabs();
+  renderGrid();
+}}
+
 function renderGrid() {{
   const g = document.getElementById("badge-grid");
   const sv = document.getElementById("sheets-view");
+  const rb = document.getElementById("result-bar");
   if (curTheme === "SHEETS") {{
     g.style.display = "none";
     sv.style.display = "flex";
+    rb.innerHTML = `<span>Đang xem <strong>${{7}} bảng Contact Sheet PNG</strong> (Vector + 2bpp + 1bpp)</span>`;
     return;
   }}
   g.style.display = "grid";
@@ -618,6 +659,18 @@ function renderGrid() {{
     }}
     return true;
   }});
+
+  const hasFilter = (curTheme !== "ALL" || curRarity !== "ALL" || q.length > 0);
+  rb.innerHTML = `<span>Đang hiển thị <strong>${{filtered.length}} / ${{ITEMS.length}}</strong> mẫu · Bấm vào thẻ để xem DesignBrief</span>` +
+    (hasFilter ? `<button class="btn" onclick="resetFilters()">Xem tất cả (108)</button>` : "");
+
+  if (filtered.length === 0) {{
+    g.innerHTML = `<div class="empty-state">
+      <div style="font-weight:700;margin-bottom:8px;">Không có huy hiệu nào khớp bộ lọc hiện tại.</div>
+      <button class="btn active" onclick="resetFilters()">Xem lại tất cả 108 mẫu</button>
+    </div>`;
+    return;
+  }}
 
   g.innerHTML = filtered.map(item => {{
     const surfCls = curSurf === "tactile" ? "tactile" : (curSurf === "dark" ? "dark-surface" : "");
