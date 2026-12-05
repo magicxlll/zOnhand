@@ -30,6 +30,7 @@ static struct {
     bool initialized;
     bool open;
     bool paused;
+    bool pa_active;
     int source_rate_hz;
     int channels;
     zonhand_audio_route_t route;
@@ -100,6 +101,10 @@ static void load_prefs_once(void) {
 #endif
 }
 
+void zonhand_audio_preload_prefs(void) {
+    load_prefs_once();
+}
+
 static void save_pref_u8(const char *key, uint8_t val) {
 #ifndef ZONHAND_NO_NVS
     nvs_handle_t h = 0;
@@ -127,6 +132,13 @@ static inline int16_t float_to_s16(float v) {
     return (int16_t)(v * 32767.0f);
 }
 
+static void ensure_pa_live(void) {
+    if (!s_pipe.paused && s_pipe.route == ZONHAND_AUDIO_ROUTE_SPEAKER && !s_pipe.pa_active) {
+        (void)bh1098g_set_pa(true);
+        s_pipe.pa_active = true;
+    }
+}
+
 static void drain_sonic_to_sink(void) {
     if (!s_pipe.sonic) return;
     int vol = (s_pipe.route == ZONHAND_AUDIO_ROUTE_BT_HEADSET) ? s_pipe.vol_bt : s_pipe.vol_speaker;
@@ -137,6 +149,7 @@ static void drain_sonic_to_sink(void) {
     for (;;) {
         int got = sonicReadShortFromStream(s_pipe.sonic, s_pipe.mono_buf, AUDIO_CHUNK_FRAMES);
         if (got <= 0) break;
+        ensure_pa_live();
         if (vol < 100) {
             for (int i = 0; i < got; ++i) {
                 int32_t scaled = (int32_t)(((int64_t)s_pipe.mono_buf[i] * scale_q16) >> 16);
@@ -171,9 +184,6 @@ esp_err_t zonhand_audio_open(int source_rate_hz, int channels) {
     if (s_pipe.open && s_pipe.source_rate_hz == source_rate_hz && s_pipe.channels == channels) {
         s_pipe.paused = false;
         s_pipe.idle_since_ms = 0;
-        if (s_pipe.route == ZONHAND_AUDIO_ROUTE_SPEAKER) {
-            (void)bh1098g_set_pa(true);
-        }
         return ESP_OK;
     }
 
@@ -183,6 +193,8 @@ esp_err_t zonhand_audio_open(int source_rate_hz, int channels) {
             sonicDestroyStream(s_pipe.sonic);
             s_pipe.sonic = NULL;
         }
+        (void)bh1098g_set_pa(false);
+        s_pipe.pa_active = false;
     }
 
     s_pipe.source_rate_hz = source_rate_hz;
@@ -192,17 +204,19 @@ esp_err_t zonhand_audio_open(int source_rate_hz, int channels) {
     esp_err_t err = rebuild_sonic(source_rate_hz);
     if (err != ESP_OK) return err;
 
+    /* BH1098G is the I2S BCLK/WS clock master: put it into active mode BEFORE starting I2S0 Slave */
+    bh1098g_mode_t want_mode = (s_pipe.route == ZONHAND_AUDIO_ROUTE_BT_HEADSET)
+                               ? BH1098G_MODE_BT_HEADSET : BH1098G_MODE_SPEAKER;
+    (void)bh1098g_set_mode(want_mode);
+    (void)bh1098g_set_pa(false);
+    s_pipe.pa_active = false;
+
     err = zonhand_audio_sink_open(ZONHAND_AUDIO_OUTPUT_RATE_HZ);
     if (err != ESP_OK) {
         sonicDestroyStream(s_pipe.sonic);
         s_pipe.sonic = NULL;
         return err;
     }
-
-    bh1098g_mode_t want_mode = (s_pipe.route == ZONHAND_AUDIO_ROUTE_BT_HEADSET)
-                               ? BH1098G_MODE_BT_HEADSET : BH1098G_MODE_SPEAKER;
-    (void)bh1098g_set_mode(want_mode);
-    (void)bh1098g_set_pa(s_pipe.route == ZONHAND_AUDIO_ROUTE_SPEAKER);
 
     s_pipe.open = true;
     s_pipe.paused = false;
@@ -221,9 +235,40 @@ void zonhand_audio_close(void) {
     }
     zonhand_audio_sink_close();
     (void)bh1098g_set_pa(false);
+    s_pipe.pa_active = false;
     s_pipe.open = false;
     s_pipe.paused = false;
     s_pipe.idle_since_ms = esp_timer_get_time() / 1000LL;
+}
+
+esp_err_t zonhand_audio_play_test_chime(void) {
+    esp_err_t err = zonhand_audio_open(ZONHAND_AUDIO_OUTPUT_RATE_HZ, 1);
+    if (err != ESP_OK) return err;
+
+    /* Two gentle harmonic chimes: C5 (523.25 Hz) + G5 (783.99 Hz), ~0.55 s total */
+    const int rate = ZONHAND_AUDIO_OUTPUT_RATE_HZ;
+    const int total = (rate * 55) / 100;
+    int16_t buf[128];
+    int pos = 0;
+    while (pos < total) {
+        int n = total - pos;
+        if (n > 128) n = 128;
+        for (int i = 0; i < n; ++i) {
+            int idx = pos + i;
+            float t = (float)idx / (float)rate;
+            bool second = (idx >= total / 2);
+            float local_t = second ? (float)(idx - total / 2) / (float)(total / 2)
+                                   : (float)idx / (float)(total / 2);
+            float env = sinf((float)M_PI * local_t);
+            float freq = second ? 783.99f : 523.25f;
+            float val = sinf(2.0f * (float)M_PI * freq * t) * env * 0.42f;
+            buf[i] = float_to_s16(val);
+        }
+        (void)zonhand_audio_write_pcm(buf, (size_t)n);
+        pos += n;
+    }
+    zonhand_audio_flush();
+    return ESP_OK;
 }
 
 int zonhand_audio_write_pcm(const int16_t *samples, size_t frame_count) {
@@ -352,11 +397,13 @@ void zonhand_audio_set_paused(bool paused) {
     s_pipe.paused = paused;
     if (paused) {
         (void)bh1098g_set_pa(false);
+        s_pipe.pa_active = false;
         s_pipe.idle_since_ms = esp_timer_get_time() / 1000LL;
     } else {
         s_pipe.idle_since_ms = 0;
         if (s_pipe.open && s_pipe.route == ZONHAND_AUDIO_ROUTE_SPEAKER) {
             (void)bh1098g_set_pa(true);
+            s_pipe.pa_active = true;
         }
     }
 }

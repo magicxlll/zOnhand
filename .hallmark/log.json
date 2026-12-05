@@ -1,5 +1,15 @@
 [
   {
+    "date": "2026-12-06",
+    "macrostructure": "4.7-inch 297 PPI Ergonomic Scale (>=1.5x Type & Icons) + Gamma-0.52 Crisp Stroke Rendering + Articulated Study Desk Lamp + Offline-Safe Ink & 3-Tier TTS",
+    "theme": "dual (Mực Giấy Editorial Broadsheet + Phím Nổi Tactile Mechanical Deck)",
+    "theme_axes": "light / dual-theme monochrome 16-gray E-Ink",
+    "vibe": "bold crisp high-legibility 4.7-inch bibliophile broadsheet & tactile hardware keycaps",
+    "enrichment": "FreeType UI outline emboldening + E-Ink gamma 0.52 coverage + thickened Lucide/Phosphor/Tabler vector strokes + articulated study desk lamp silhouette",
+    "nav": "bespoke-architectural-ink-rail (52px Phosphor Desk Lamp/Library/Discover/Ink/Settings icons + 24px bold labels inside 1096..1216 bounds)",
+    "brief": "zOnhand v0.0.9 real-device polish: 1.5x+ ergonomic scale, crisp anti-aliasing, Mực offline netif crash guard, complete BH1098G/I2S+Google TTS, and study desk lamp icon"
+  },
+  {
     "date": "2026-12-05",
     "macrostructure": "Book-Centric Slow Reading Square + Reader Share Book/Quote Modal",
     "theme": "dual (Mực Giấy Editorial Broadsheet + Phím Nổi Tactile Mechanical Deck)",

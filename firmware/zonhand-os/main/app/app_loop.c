@@ -102,6 +102,7 @@
 #else
 #endif
 #include "local_latency_probe.h"
+#include "../net/ztts_engine.h"
 
 #define TAG "app_loop"
 
@@ -1674,7 +1675,7 @@ void app_loop_run(const app_loop_config_t* config) {
         read_pico_transfer_status_t transfer;
         read_pico_transfer_get_status(&transfer);
         const bool wifi_running = (transfer.state != READ_PICO_TRANSFER_STOPPED);
-        const bool wifi_transferring = (transfer.state == READ_PICO_TRANSFER_UPLOADING || pico_online_busy() || app_download_active());
+        const bool wifi_transferring = (transfer.state == READ_PICO_TRANSFER_UPLOADING || pico_online_busy() || app_download_active() || ztts_is_active());
         if (wifi_running) {
             if (wifi_transferring) {
                 last_wifi_active_ms = ctx.now_ms;

@@ -26,8 +26,14 @@ typedef enum {
     ZONHAND_AUDIO_ROUTE_BT_HEADSET = 1,
 } zonhand_audio_route_t;
 
+/** Preload audio preferences from NVS on a safe internal-RAM task before spawning PSRAM workers. */
+void zonhand_audio_preload_prefs(void);
+
 /** Open audio pipeline & hardware output lazily at source_rate_hz / channels (1 or 2). */
 esp_err_t zonhand_audio_open(int source_rate_hz, int channels);
+
+/** Play a short synthesized 2-tone speaker/BT test chime (100% offline, works without Wi-Fi). */
+esp_err_t zonhand_audio_play_test_chime(void);
 
 /** Flush pending resampler/sonic samples and release I2S/SDL audio stream. */
 void zonhand_audio_close(void);

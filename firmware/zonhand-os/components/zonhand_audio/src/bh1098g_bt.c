@@ -166,11 +166,13 @@ static void rx_worker(void *arg) {
         if (n <= 0) continue;
         for (int i = 0; i < n; ++i) {
             uint8_t c = chunk[i];
-            if (c == '\n') {
-                line[pos] = '\0';
-                handle_line(line);
-                pos = 0;
-            } else if (c != '\r' && c >= 32 && c < 127) {
+            if (c == '\n' || c == '\r') {
+                if (pos > 0) {
+                    line[pos] = '\0';
+                    handle_line(line);
+                    pos = 0;
+                }
+            } else if (c >= 32 && c < 127) {
                 if (pos + 1 < sizeof(line)) {
                     line[pos++] = (char)c;
                 } else {
@@ -309,6 +311,26 @@ esp_err_t bh1098g_set_pa(bool enable) {
     return err;
 }
 
+static void bh1098g_power_cycle_reset(void) {
+    ESP_LOGW(TAG, "Power-cycling BH1098G rail (P14) to reset AT state");
+    (void)metalio_io_set(BH1098G_IO_PA_EN, false);
+    (void)metalio_io_set(BH1098G_IO_BT_PA_PWR, false);
+    lock_bt();
+    s_bt.pa_enabled = false;
+    s_bt.powered = false;
+    s_bt.mode = BH1098G_MODE_OFF;
+    unlock_bt();
+    vTaskDelay(pdMS_TO_TICKS(2000));
+    (void)metalio_io_set(BH1098G_IO_BT_PA_PWR, true);
+    lock_bt();
+    s_bt.powered = true;
+    s_bt.power_on_ms = now_ms();
+    s_bt.last_mode_ms = 0;
+    unlock_bt();
+    vTaskDelay(pdMS_TO_TICKS(BH1098G_BOOT_SETTLE_MS));
+    uart_flush_input(BH_UART_PORT);
+}
+
 esp_err_t bh1098g_set_mode(bh1098g_mode_t mode) {
     if (mode == BH1098G_MODE_OFF) {
         bh1098g_deinit();
@@ -332,6 +354,9 @@ esp_err_t bh1098g_set_mode(bh1098g_mode_t mode) {
     wait_mode_gap();
 
     for (int attempt = 0; attempt < 2; ++attempt) {
+        if (attempt == 1) {
+            bh1098g_power_cycle_reset();
+        }
         lock_bt();
         s_bt.ack_mode1 = false;
         s_bt.ack_mode2 = false;
@@ -370,13 +395,12 @@ esp_err_t bh1098g_set_mode(bh1098g_mode_t mode) {
             if (failed) break;
             vTaskDelay(pdMS_TO_TICKS(20));
         }
-        vTaskDelay(pdMS_TO_TICKS(BH1098G_MODE_GAP_MS));
     }
 
     lock_bt();
     s_bt.mode = mode; /* Best-effort fallback if chip skipped verbose ACK */
     unlock_bt();
-    ESP_LOGW(TAG, "Mode %d ACK timeout; continuing", (int)mode);
+    ESP_LOGW(TAG, "Mode %d ACK timeout after power-cycle; continuing", (int)mode);
     return ESP_ERR_TIMEOUT;
 }
 

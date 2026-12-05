@@ -548,13 +548,13 @@ void vTaskDelay(uint32_t ticks) {
                 schedule_injected_tap(571, 178, 2); /* Tab 3: Kho Gói */
             } else if (s_test_frame == 136) {
                 sim_save_screen_bmp("build/qa/32_pack_store.bmp");
-                schedule_injected_tap(568, 333, 2); /* [Tải về] Pack 0: books.genres.v1 */
+                schedule_injected_tap(568, 356, 2); /* [Tải về] Pack 0: books.genres.v1 */
             } else if (s_test_frame == 156) {
                 if (zpack_mounted_count() < 1u) {
                     fprintf(stderr, "[Test] FAIL: expected >=1 mounted .zpk pack after Z-Hub download\n");
                     exit(1);
                 }
-                schedule_injected_tap(487, 333, 2); /* [Xem] Pack 0 -> Tab 2 Mở rộng */
+                schedule_injected_tap(486, 356, 2); /* [Xem] Pack 0 -> Tab 2 Mở rộng */
             } else if (s_test_frame == 168) {
                 sim_save_screen_bmp("build/qa/33_ext_tang_thu.bmp");
                 schedule_injected_tap(78, 1150, 2); /* Slot 0: Home */
@@ -630,13 +630,13 @@ void vTaskDelay(uint32_t ticks) {
                 schedule_injected_tap(100, 1600, 2); /* UI_KEY_2 -> READER_PANEL_TOOLS */
             } else if (s_test_frame == 628) {
                 sim_save_screen_bmp("build/qa/25_reader_toolbar_ink.bmp");
-                schedule_injected_tap(558, 1056, 2); /* Toolbar: Chia sẻ Mực */
+                schedule_injected_tap(558, 1043, 2); /* Toolbar: Chia sẻ Mực */
             } else if (s_test_frame == 644) {
                 sim_save_screen_bmp("build/qa/26_reader_share_book.bmp");
                 schedule_injected_tap(495, 555, 2); /* Tab 1: Trích dẫn hay */
             } else if (s_test_frame == 660) {
                 sim_save_screen_bmp("build/qa/27_reader_share_quote.bmp");
-                schedule_injected_tap(500, 1045, 2); /* Enqueue quote post offline */
+                schedule_injected_tap(500, 1056, 2); /* Enqueue quote post offline */
             } else if (s_test_frame == 676) {
                 const zink_outbox_queue_t *ob = zink_space_outbox();
                 if (!ob || ob->count == 0) {
@@ -645,9 +645,9 @@ void vTaskDelay(uint32_t ticks) {
                 }
                 schedule_injected_tap(100, 1600, 2); /* Reopen READER_PANEL_TOOLS */
             } else if (s_test_frame == 692) {
-                schedule_injected_tap(558, 1056, 2); /* Open READER_PANEL_SHARE_INK */
+                schedule_injected_tap(558, 1043, 2); /* Open READER_PANEL_SHARE_INK */
             } else if (s_test_frame == 708) {
-                schedule_injected_tap(184, 1033, 2); /* Biên tập & Xem trước -> exits Reader into app_ink_space */
+                schedule_injected_tap(184, 1056, 2); /* Biên tập & Xem trước -> exits Reader into app_ink_space */
             } else if (s_test_frame == 724) {
                 printf("[Test] 7. Switching to Theme #2 (Phím Nổi) via Settings -> 04 Diện Mạo & Kệ...\n");
                 schedule_injected_tap(606, 1150, 2); /* Slot 4: Settings Root */
@@ -706,13 +706,13 @@ void vTaskDelay(uint32_t ticks) {
             } else if (s_test_frame == 1012) {
                 schedule_injected_tap(418, 178, 2); /* Tab 2: Tàng Thư */
             } else if (s_test_frame == 1026) {
-                schedule_injected_tap(470, 221, 2); /* Switch back to [Lõi 100] */
+                schedule_injected_tap(455, 235, 2); /* Switch back to [Lõi 100] */
             } else if (s_test_frame == 1040) {
                 sim_save_screen_bmp("build/qa/31_tactile_tang_thu.bmp");
                 schedule_injected_tap(571, 178, 2); /* Tab 3: Kho Gói (Phím Nổi) */
             } else if (s_test_frame == 1054) {
                 sim_save_screen_bmp("build/qa/34_tactile_pack_store.bmp");
-                schedule_injected_tap(487, 333, 2); /* [Xem] installed Pack 0 (Phím Nổi) */
+                schedule_injected_tap(486, 356, 2); /* [Xem] installed Pack 0 (Phím Nổi) */
             } else if (s_test_frame == 1068) {
                 sim_save_screen_bmp("build/qa/35_tactile_ext_tang_thu.bmp");
                 printf("[Test] 8. Restoring Theme 0 (Mực Giấy) & testing Comic (.cbz)...\n");

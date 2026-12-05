@@ -184,7 +184,7 @@ int ui_pager_target(int action,int page,int pages) {
     return page;
 }
 void ui_pager_draw_at(uint8_t *fb,const char *label,int page,int pages,bool key_mode,int pressed,int top) {
-    ui_text_box(fb,(EpdRect){212,top,260,50},21,label,EPD_DRAW_ALIGN_CENTER,false);
+    ui_text_box(fb,(EpdRect){204,top,276,50},25,label,EPD_DRAW_ALIGN_CENTER,false);
     for(int action=UI_PAGER_FIRST;action<=UI_PAGER_LAST;++action){
         EpdRect r=ui_pager_rect_at(action,top);
         bool previous=action==UI_PAGER_FIRST||action==UI_PAGER_PREVIOUS;

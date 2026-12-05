@@ -123,7 +123,7 @@ static bool activate(const char* path) {
 
 bool app_font_activate_system(void) {
     s_reading = false;
-    ttf_set_stroke_adjust(0);
+    ttf_set_stroke_adjust_fine(4);
     ttf_set_antialias(true);
     const char* chosen = app_settings_system_font_path();
     char fallback[TTF_FONT_PATH_MAX];
@@ -188,7 +188,7 @@ void app_font_end_lock(const app_lock_font_t *saved) {
         (void)ttf_font_open_builtin();
 #else
 #endif
-    ttf_set_stroke_adjust_fine(s_reading ? app_settings_book_weight_fine() : 0);
+    ttf_set_stroke_adjust_fine(s_reading ? app_settings_book_weight_fine() : 4);
     ttf_set_antialias(!s_reading || app_settings_book_antialias());
     const char *chosen = app_settings_system_font_path();
     ui_text_set_system_font(!s_reading && font_allowed() && chosen[0] &&

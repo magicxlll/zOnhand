@@ -23,12 +23,21 @@
 #include "../net/zai_client.h"
 #include "../ui/ui_zen_theme.h"
 
+#if defined(ESP_PLATFORM) && !defined(ZONHAND_SIM)
+#include "esp_attr.h"
+#endif
+#ifndef EXT_RAM_BSS_ATTR
+#define EXT_RAM_BSS_ATTR
+#endif
+
 #define AI_EXCERPT_MAX   4096
 #define AI_REPLY_MAX     16384
 #define AI_MAX_LINES     512
 #define AI_LINES_PER_PG  11
 #define AI_TEXT_W        (UI_LOCK_WIDTH - 96)
-#define AI_BODY_PX       24
+#define AI_BODY_PX       28
+
+static EXT_RAM_BSS_ATTR char s_ai_prompt[AI_EXCERPT_MAX + 320];
 
 typedef enum {
     AI_VIEW_MAIN = 0,
@@ -159,31 +168,30 @@ static void run_ai_prompt(const char *sys_prompt, const char *user_prompt) {
 
 static void execute_preset(int preset_idx) {
     const char *sys = "Bạn là trợ lý đọc sách ngắn gọn, súc tích bằng tiếng Việt cho màn hình E-Ink.";
-    char prompt[AI_EXCERPT_MAX + 256];
     const char *ctx_txt = s_excerpt[0] ? s_excerpt : "(Không có đoạn trích sách đi kèm)";
 
     if (preset_idx == 0) {
-        snprintf(prompt, sizeof(prompt),
+        snprintf(s_ai_prompt, sizeof(s_ai_prompt),
                  "Dịch đoạn văn sau sang Tiếng Việt tự nhiên, giữ nguyên văn phong:\n\n%s", ctx_txt);
     } else if (preset_idx == 1) {
-        snprintf(prompt, sizeof(prompt),
+        snprintf(s_ai_prompt, sizeof(s_ai_prompt),
                  "Giải thích ngắn gọn ý nghĩa, thuật ngữ và bối cảnh của đoạn sau:\n\n%s", ctx_txt);
     } else {
-        snprintf(prompt, sizeof(prompt),
+        snprintf(s_ai_prompt, sizeof(s_ai_prompt),
                  "Tóm tắt các ý chính của đoạn văn sau trong 3-5 gạch đầu dòng:\n\n%s", ctx_txt);
     }
-    run_ai_prompt(sys, prompt);
+    run_ai_prompt(sys, s_ai_prompt);
 }
 
 /* ---- Layout Geometry (AI Chat Bento) ---- */
-static EpdRect provider_badge_rect(void) { return (EpdRect){ 406, 90, 146, 44 }; }
-static EpdRect key_btn_rect(void)        { return (EpdRect){ 560, 90, 88, 44 }; }
+static EpdRect provider_badge_rect(void) { return (EpdRect){ 406, 86, 146, 50 }; }
+static EpdRect key_btn_rect(void)        { return (EpdRect){ 560, 86, 88, 50 }; }
 static EpdRect action_btn_rect(int idx) {
     /* 2x2 pill grid below excerpt */
     int col = idx % 2;
     int row = idx / 2;
     int w = (UI_LOCK_WIDTH - 72 - 12) / 2;
-    return (EpdRect){ 36 + col * (w + 12), 326 + row * 62, w, 52 };
+    return (EpdRect){ 36 + col * (w + 12), 322 + row * 64, w, 54 };
 }
 
 /* ---- Rendering ---- */
@@ -195,36 +203,36 @@ static void ai_render(app_ctx_t *ctx, uint8_t *fb) {
 
     if (s_view == AI_VIEW_ASK_KB || s_view == AI_VIEW_KEY_KB) {
         bool is_key = (s_view == AI_VIEW_KEY_KB);
-        ui_text_vc(fb, 342, 107, 30, is_key ? "Nhập API Key (BYOK)" : "Hỏi Tự Do AI",
+        ui_text_vc(fb, 342, 107, 34, is_key ? "Nhập API Key" : "Hỏi Tự Do AI",
                    EPD_DRAW_ALIGN_CENTER, false);
-        ui_zen_draw_pebble_badge(fb, (EpdRect){ 528, 86, 120, 42 }, "Gửi / Lưu", true);
+        ui_zen_draw_pebble_badge(fb, (EpdRect){ 512, 84, 136, 48 }, "Gửi / Lưu", true);
         ui_zen_draw_hairline(fb, 36, 162, UI_LOCK_WIDTH - 72);
 
         const char *hint = is_key
             ? (zai_get_provider() == ZAI_PROVIDER_GROQ ? "Nhập Groq API Key (gsk_...):" : "Nhập Gemini API Key (AIza...):")
             : "Nhập câu hỏi về đoạn văn đang đọc:";
-        ui_text(fb, 36, 206, 24, hint, EPD_DRAW_ALIGN_LEFT, false);
-        ui_text_input_draw(fb, &s_kb_edit, kb_field_rect(), 29, is_key, NULL);
+        ui_text(fb, 36, 206, 26, hint, EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_input_draw(fb, &s_kb_edit, kb_field_rect(), 30, is_key, NULL);
         ui_keyboard_draw(fb, UI_SYSTEM_KEYBOARD_TOP);
         ui_nav_draw(fb, -1);
         return;
     }
 
     /* Header */
-    ui_draw_icon(fb, 126, 113, 24, UI_ICON_TB_SPARKLES, UI_PRESS_INK);
-    ui_text_fixed_vc(fb, 148, 113, 32, "Trợ Lý Đọc AI", EPD_DRAW_ALIGN_LEFT, false);
+    ui_draw_icon(fb, 128, 113, UI_ICON_SZ_MD, UI_ICON_TB_SPARKLES, UI_PRESS_INK);
+    ui_text_fixed_vc(fb, 152, 113, UI_TYPE_TITLE - 4, "Trợ Lý AI", EPD_DRAW_ALIGN_LEFT, false);
     zai_provider_t prov = zai_get_provider();
     ui_press_draw_action_btn(fb, provider_badge_rect(),
                              prov == ZAI_PROVIDER_GROQ ? "GROQ" : "GEMINI", UI_PRESS_ICON_NONE, false);
     ui_press_draw_action_btn(fb, key_btn_rect(),
                              zai_has_api_key(prov) ? "Key✓" : "Key!",
                              UI_PRESS_ICON_NONE, !zai_has_api_key(prov));
-    ui_press_draw_double_rule(fb, 36, 148, 612);
+    ui_press_draw_double_rule(fb, 36, 146, 612);
 
     /* Context Excerpt Folio */
-    EpdRect ctx_box = { 36, 166, UI_LOCK_WIDTH - 72, 146 };
+    EpdRect ctx_box = { 36, 162, UI_LOCK_WIDTH - 72, 148 };
     ui_press_draw_folio_card(fb, ctx_box, UI_PRESS_WASH, UI_PRESS_BORDER);
-    ui_text_fixed_ink_vc(fb, ctx_box.x + 18, ctx_box.y + 24, 16, "NGỮ CẢNH SÁCH",
+    ui_text_fixed_ink_vc(fb, ctx_box.x + 18, ctx_box.y + 24, UI_TYPE_MICRO, "NGỮ CẢNH SÁCH",
                          EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     ui_press_draw_quote_glyph(fb, ctx_box.x + ctx_box.width - 42, ctx_box.y + 18, UI_PRESS_MUTED);
     if (s_excerpt[0]) {
@@ -233,11 +241,11 @@ static void ai_render(app_ctx_t *ctx, uint8_t *fb) {
         for (size_t i = 0; preview[i]; ++i) {
             if (preview[i] == '\n' || preview[i] == '\r') preview[i] = ' ';
         }
-        ui_text_box(fb, (EpdRect){ ctx_box.x + 18, ctx_box.y + 48, ctx_box.width - 36, 84 },
-                    21, preview, EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_box(fb, (EpdRect){ ctx_box.x + 18, ctx_box.y + 46, ctx_box.width - 36, 92 },
+                    25, preview, EPD_DRAW_ALIGN_LEFT, false);
     } else {
-        ui_text_fixed_ink_vc(fb, ctx_box.x + 18, ctx_box.y + 88, 20,
-                             "Chưa có đoạn trích — chọn [Hỏi tự do...] bên dưới",
+        ui_text_fixed_ink_vc(fb, ctx_box.x + 18, ctx_box.y + 90, 24,
+                             "Chưa có trích đoạn · Chọn [Hỏi tự do...]",
                              EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     }
 
@@ -253,7 +261,7 @@ static void ai_render(app_ctx_t *ctx, uint8_t *fb) {
     }
 
     /* Reply Folio */
-    EpdRect reply_box = { 36, 464, UI_LOCK_WIDTH - 72, 526 };
+    EpdRect reply_box = { 36, 460, UI_LOCK_WIDTH - 72, 534 };
     ui_press_draw_folio_card(fb, reply_box, UI_PRESS_PAPER, UI_PRESS_BORDER);
     if (s_line_count > 0 && s_lines) {
         int pages = (s_line_count + AI_LINES_PER_PG - 1) / AI_LINES_PER_PG;
@@ -269,7 +277,7 @@ static void ai_render(app_ctx_t *ctx, uint8_t *fb) {
             memcpy(line_buf, s_reply + s_lines[li].start, n);
             line_buf[n] = '\0';
             if (line_buf[0]) {
-                ui_text_fixed(fb, reply_box.x + 18, reply_box.y + 18 + i * 38,
+                ui_text_fixed(fb, reply_box.x + 18, reply_box.y + 18 + i * 42,
                               AI_BODY_PX, line_buf, EPD_DRAW_ALIGN_LEFT, false);
             }
         }
@@ -277,19 +285,19 @@ static void ai_render(app_ctx_t *ctx, uint8_t *fb) {
         snprintf(pg_lbl, sizeof(pg_lbl), "Trang %d/%d", s_page + 1, pages);
         ui_pager_draw_at(fb, pg_lbl, s_page, pages, false, UI_PAGER_NONE, 1006);
     } else {
-        ui_press_draw_diamond_mark(fb, 342, reply_box.y + 172, 7, UI_PRESS_CHARCOAL);
-        ui_text_fixed_vc(fb, 342, reply_box.y + 224, 24,
+        ui_press_draw_diamond_mark(fb, 342, reply_box.y + 172, 9, UI_PRESS_CHARCOAL);
+        ui_text_fixed_vc(fb, 342, reply_box.y + 228, 28,
                          "Chọn tác vụ để hỏi AI (Gemini / Groq)",
                          EPD_DRAW_ALIGN_CENTER, false);
         if (s_status[0]) {
-            ui_text_box(fb, (EpdRect){ reply_box.x + 20, reply_box.y + 264, reply_box.width - 40, 80 },
-                        22, s_status, EPD_DRAW_ALIGN_CENTER, false);
+            ui_text_box(fb, (EpdRect){ reply_box.x + 20, reply_box.y + 272, reply_box.width - 40, 84 },
+                        25, s_status, EPD_DRAW_ALIGN_CENTER, false);
         }
     }
 
     if (s_status[0] && s_line_count > 0) {
-        ui_text_box(fb, (EpdRect){ 44, reply_box.y + reply_box.height - 42, reply_box.width - 16, 34 },
-                    20, s_status, EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_box(fb, (EpdRect){ 44, reply_box.y + reply_box.height - 42, reply_box.width - 16, 36 },
+                    22, s_status, EPD_DRAW_ALIGN_LEFT, false);
     }
 
     ui_nav_draw(fb, -1);
@@ -333,15 +341,14 @@ static app_redraw_t commit_keyboard(void) {
             snprintf(s_status, sizeof(s_status), "Lưu API Key thất bại");
         }
     } else if (s_kb_buf[0]) {
-        char prompt[AI_EXCERPT_MAX + 320];
         if (s_excerpt[0]) {
-            snprintf(prompt, sizeof(prompt),
+            snprintf(s_ai_prompt, sizeof(s_ai_prompt),
                      "Ngữ cảnh đoạn sách:\n%s\n\nCâu hỏi của người đọc:\n%s",
                      s_excerpt, s_kb_buf);
         } else {
-            snprintf(prompt, sizeof(prompt), "%s", s_kb_buf);
+            snprintf(s_ai_prompt, sizeof(s_ai_prompt), "%s", s_kb_buf);
         }
-        run_ai_prompt("Bạn là trợ lý đọc sách thông minh, trả lời ngắn gọn bằng Tiếng Việt.", prompt);
+        run_ai_prompt("Bạn là trợ lý đọc sách thông minh, trả lời ngắn gọn bằng Tiếng Việt.", s_ai_prompt);
     }
     return APP_REDRAW_PAGE;
 }

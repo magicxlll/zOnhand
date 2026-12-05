@@ -534,8 +534,8 @@ static void render_actions(uint8_t *fb) {
     ui_text(fb, 102, 462+offset, 28, name, EPD_DRAW_ALIGN_LEFT, false);
     char detail[48]; file_detail(detail, sizeof(detail), &s_selected);
     ui_text(fb, 102, 507+offset, 20, detail, EPD_DRAW_ALIGN_LEFT, false);
-    char path[128]; copy_utf8(path, sizeof(path), s_selected.path); fit_name(path, 19, 585);
-    ui_text(fb, 50, 552+offset, 19, path, EPD_DRAW_ALIGN_LEFT, false);
+    char path[128]; copy_utf8(path, sizeof(path), s_selected.path); fit_name(path, 20, 585);
+    ui_text(fb, 50, 550+offset, 20, path, EPD_DRAW_ALIGN_LEFT, false);
     file_rule(fb, 42, 590+offset, 600);
     if (s_message[0]) ui_text(fb, 50, 608+offset, 20, s_message, EPD_DRAW_ALIGN_LEFT, false);
     if (s_delete_confirm) {
@@ -634,10 +634,10 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             file_icon(fb, 48, y + 20, s_files[index].is_dir);
             ui_text(fb, 101, y + 11, 23, name, EPD_DRAW_ALIGN_LEFT, false);
             char detail[32]; file_detail(detail, sizeof(detail), &s_files[index]);
-            ui_text(fb, 101, y + 49, 19, detail, EPD_DRAW_ALIGN_LEFT, false);
+            ui_text(fb, 101, y + 48, 20, detail, EPD_DRAW_ALIGN_LEFT, false);
             const char *tag = !strcmp(s_files[index].path, app_settings_books_dir()) ? "Thư mục sách" :
                               !strcmp(s_files[index].path, app_settings_fonts_dir()) ? "Thư mục phông" : NULL;
-            if (tag) ui_text(fb, 588, y + 35, 18, tag, EPD_DRAW_ALIGN_RIGHT, false);
+            if (tag) ui_text(fb, 588, y + 34, 20, tag, EPD_DRAW_ALIGN_RIGHT, false);
             ui_text(fb, 640, y + 30, 22, "›", EPD_DRAW_ALIGN_RIGHT, false);
             file_rule(fb, 101, y + 82, 547);
         }
@@ -650,8 +650,8 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         }
     } else {
         /* Bespoke Editorial Press Masthead + Rectangular Sort Stamp */
-        ui_text_fixed_ink_vc(fb, 36, 86, 15, "KHO LƯU TRỮ · ZONHAND OS", EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
-        ui_text_fixed_vc(fb, 36, 122, 40, "Kho Tệp", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_fixed_ink_vc(fb, 36, 80, 20, "KHO LƯU TRỮ · ZONHAND", EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
+        ui_text_fixed_vc(fb, 36, 120, 42, "Kho Tệp", EPD_DRAW_ALIGN_LEFT, false);
         ui_press_draw_action_btn(fb, (EpdRect){542, 90, 106, 44}, "TÊN ↑", UI_PRESS_ICON_NONE, false);
         ui_press_draw_double_rule(fb, 36, 154, 612);
 
@@ -670,7 +670,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             snprintf(usage, sizeof(usage), "Vui lòng kiểm tra thẻ nhớ");
         }
         ui_text_fixed_vc(fb, 624, storage.y + 26, 20, total, EPD_DRAW_ALIGN_RIGHT, false);
-        ui_text_fixed_vc(fb, 58, storage.y + 56, 18, usage, EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_fixed_vc(fb, 58, storage.y + 56, 20, usage, EPD_DRAW_ALIGN_LEFT, false);
         /* Monochrome-safe capacity track (<= 0x60 stays crisp black under 0x80 threshold) */
         EpdRect capacity = {58, storage.y + 82, 566, 10};
         ui_draw_round_rect(fb, capacity, 2, 0x40);
@@ -695,9 +695,9 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
                 }
                 ui_fill_rect_fast((EpdRect){card.x, card.y + card.height - 1, card.width, 1}, 0x40, fb);
             }
-            ui_draw_icon(fb, card.x + card.width / 2, card.y + 26, 24, m_icons[i], UI_PRESS_INK);
-            ui_text_box(fb,(EpdRect){card.x+12,card.y+42,card.width-24,28},19,methods[i],EPD_DRAW_ALIGN_CENTER,false);
-            ui_text_box(fb,(EpdRect){card.x+12,card.y+70,card.width-24,24},16,details[i],EPD_DRAW_ALIGN_CENTER,false);
+            ui_draw_icon(fb, card.x + card.width / 2, card.y + 24, 32, m_icons[i], UI_PRESS_INK);
+            ui_text_box(fb,(EpdRect){card.x+8,card.y+44,card.width-16,28},21,methods[i],EPD_DRAW_ALIGN_CENTER,false);
+            ui_text_box(fb,(EpdRect){card.x+8,card.y+72,card.width-16,26},20,details[i],EPD_DRAW_ALIGN_CENTER,false);
         }
 
         char summary[48]; snprintf(summary, sizeof(summary), "Thư mục gốc · %d mục", s_count);
@@ -723,7 +723,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             char detail[32]; file_detail(detail, sizeof(detail), &s_files[index]);
             if (s_files[index].is_dir) ui_text_vc(fb, 628, y + 50, 24, "›", EPD_DRAW_ALIGN_RIGHT, false);
             else {
-                ui_text(fb, 101, y + 59, 19, detail, EPD_DRAW_ALIGN_LEFT, false);
+                ui_text(fb, 101, y + 58, 20, detail, EPD_DRAW_ALIGN_LEFT, false);
                 ui_text_vc(fb, 624, y + 48, 22, "›", EPD_DRAW_ALIGN_RIGHT, false);
             }
         }

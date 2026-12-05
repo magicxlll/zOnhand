@@ -51,7 +51,9 @@ static const char *TAG = "ztts";
 #define ZTTS_NVS_NS            "zonhand_tts"
 #define ZTTS_MAX_SENTENCES     256
 #define ZTTS_MP3_INBUF_BYTES   (16 * 1024)
-#define ZTTS_HTTP_TIMEOUT_MS   15000
+#define ZTTS_HTTP_TIMEOUT_MS   6000
+#define ZTTS_GOOGLE_TIMEOUT_MS 12000
+#define ZTTS_WIFI_WAIT_MS      12000
 #define ZTTS_VTTS_MAX_FILE     (32 * 1024 * 1024)
 
 typedef struct {
@@ -563,6 +565,169 @@ static esp_err_t stream_edge_neural_sentence(const char *sentence) {
     mp3_stream_deinit(mp3);
     free(mp3);
     free(body);
+    return res;
+}
+
+static size_t google_url_encode(const char *src, char *dst, size_t dst_cap) {
+    static const char hex[] = "0123456789ABCDEF";
+    size_t j = 0;
+    for (const unsigned char *p = (const unsigned char *)src; *p && j + 4 < dst_cap; ++p) {
+        unsigned char c = *p;
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+            (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' || c == '~') {
+            dst[j++] = (char)c;
+        } else if (c == ' ') {
+            dst[j++] = '+';
+        } else {
+            dst[j++] = '%';
+            dst[j++] = hex[(c >> 4) & 0x0Fu];
+            dst[j++] = hex[c & 0x0Fu];
+        }
+    }
+    dst[j] = '\0';
+    return j;
+}
+
+static esp_err_t stream_google_tts_chunk(const char *chunk, const char *tl) {
+    size_t chunk_len = strlen(chunk);
+    if (chunk_len == 0) return ESP_OK;
+
+    size_t enc_cap = chunk_len * 3 + 16;
+    char *encoded = (char *)ztts_alloc_psram(enc_cap);
+    size_t url_cap = enc_cap + 128;
+    char *url = (char *)ztts_alloc_psram(url_cap);
+    mp3_stream_t *mp3 = (mp3_stream_t *)ztts_alloc_psram(sizeof(*mp3));
+    if (!encoded || !url || !mp3 || !mp3_stream_init(mp3)) {
+        free(encoded);
+        free(url);
+        free(mp3);
+        return ESP_ERR_NO_MEM;
+    }
+
+    (void)google_url_encode(chunk, encoded, enc_cap);
+    snprintf(url, url_cap,
+             "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=%s&q=%s",
+             tl, encoded);
+    free(encoded);
+
+    esp_err_t res = ESP_FAIL;
+#ifdef ZONHAND_SIM
+    CURL *curl = curl_easy_init();
+    if (curl) {
+        curl_easy_setopt(curl, CURLOPT_URL, url);
+        curl_easy_setopt(curl, CURLOPT_USERAGENT, "Mozilla/5.0");
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curl_mp3_cb);
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, mp3);
+        curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+        curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, (long)ZTTS_GOOGLE_TIMEOUT_MS);
+        CURLcode rc = curl_easy_perform(curl);
+        long status = 0;
+        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
+        curl_easy_cleanup(curl);
+        if (rc == CURLE_OK && status == 200) {
+            mp3_stream_drain(mp3, true);
+            res = ESP_OK;
+        } else if (mp3->aborted) {
+            res = ESP_OK;
+        } else {
+            ESP_LOGW(TAG, "Google TTS HTTP rc=%d status=%ld", (int)rc, status);
+        }
+    }
+#else
+    if (!wifi_available_for_tts()) {
+        mp3_stream_deinit(mp3);
+        free(mp3);
+        free(url);
+        return ESP_ERR_INVALID_STATE;
+    }
+    esp_http_client_config_t cfg = {
+        .url = url,
+        .method = HTTP_METHOD_GET,
+        .user_agent = "Mozilla/5.0",
+        .timeout_ms = ZTTS_GOOGLE_TIMEOUT_MS,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .buffer_size = 2048,
+        .buffer_size_tx = 1024,
+    };
+    esp_http_client_handle_t client = esp_http_client_init(&cfg);
+    if (client) {
+        esp_err_t err = esp_http_client_open(client, 0);
+        if (err == ESP_OK) {
+            (void)esp_http_client_fetch_headers(client);
+            int status = esp_http_client_get_status_code(client);
+            if (status == 200) {
+                uint8_t *rx = heap_caps_malloc(2048, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+                if (rx) {
+                    for (;;) {
+                        int n = esp_http_client_read(client, (char *)rx, 2048);
+                        if (n <= 0) break;
+                        if (!mp3_stream_feed(mp3, rx, (size_t)n)) break;
+                    }
+                    heap_caps_free(rx);
+                    if (!mp3->aborted) mp3_stream_drain(mp3, true);
+                    res = ESP_OK;
+                } else {
+                    res = ESP_ERR_NO_MEM;
+                }
+            } else {
+                ESP_LOGW(TAG, "Google TTS status=%d", status);
+            }
+        } else {
+            ESP_LOGW(TAG, "Google TTS connect err=%s", esp_err_to_name(err));
+        }
+        esp_http_client_close(client);
+        esp_http_client_cleanup(client);
+    }
+#endif
+
+    mp3_stream_deinit(mp3);
+    free(mp3);
+    free(url);
+    return res;
+}
+
+static esp_err_t stream_google_tts_sentence(const char *sentence) {
+    if (!sentence || !sentence[0]) return ESP_OK;
+    char voice[64];
+    lock_tts();
+    snprintf(voice, sizeof(voice), "%s", s_tts.voice);
+    unlock_tts();
+    const char *tl = (strncmp(voice, "en", 2) == 0) ? "en" : "vi";
+
+    /* Split long sentences into <= 160 Unicode codepoint chunks */
+    char *chunk = (char *)ztts_alloc_psram(512);
+    if (!chunk) return ESP_ERR_NO_MEM;
+
+    esp_err_t res = ESP_OK;
+    const char *p = sentence;
+    while (*p && !s_tts.stop_req && s_tts.skip_delta == 0) {
+        while (*p == ' ' || *p == '\t') ++p;
+        if (!*p) break;
+
+        size_t chars = 0, bytes = 0, last_break = 0;
+        const char *q = p;
+        while (*q && chars < 160) {
+            unsigned char lead = (unsigned char)*q;
+            size_t cb = lead < 0x80 ? 1 : ((lead & 0xE0) == 0xC0) ? 2 : ((lead & 0xF0) == 0xE0) ? 3 : 4;
+            if (bytes + cb >= 480 || strnlen(q, cb) < cb) break;
+            if (*q == ' ' || *q == ',' || *q == ';') {
+                last_break = bytes + cb;
+            }
+            bytes += cb;
+            q += cb;
+            chars++;
+        }
+        if (*q && last_break > 24) {
+            bytes = last_break;
+        }
+        memcpy(chunk, p, bytes);
+        chunk[bytes] = '\0';
+        res = stream_google_tts_chunk(chunk, tl);
+        if (res != ESP_OK) break;
+        p += bytes;
+    }
+
+    free(chunk);
     return res;
 }
 
@@ -1111,20 +1276,55 @@ static void studio_worker(void *arg) {
 
 typedef struct {
     bool use_vtts;
+    bool wait_wifi;
+    bool test_chime;
     char vtts_path[256];
 } tts_worker_cfg_t;
 
 static void tts_worker(void *arg) {
     tts_worker_cfg_t *cfg = (tts_worker_cfg_t *)arg;
     bool use_vtts = cfg->use_vtts;
+    bool wait_wifi = cfg->wait_wifi;
+    bool test_chime = cfg->test_chime;
     char vtts_path[256];
     snprintf(vtts_path, sizeof(vtts_path), "%s", cfg->vtts_path);
     free(cfg);
+
+    if (test_chime) {
+        notify_state(ZTTS_STATE_LOADING, 0, "Đang kiểm tra loa & Bluetooth...",
+                     "Đang khởi động âm thanh...");
+        esp_err_t cerr = zonhand_audio_play_test_chime();
+        if (cerr == ESP_OK) {
+            notify_state(ZTTS_STATE_IDLE, 0, "Đã phát âm báo thử loa thành công",
+                         "Âm thanh phần cứng hoạt động bình thường");
+        } else {
+            notify_state(ZTTS_STATE_ERROR, -1, "",
+                         "Không mở được bộ giải mã âm thanh BH1098G");
+        }
+        zonhand_audio_close();
+        s_tts.running = false;
+        vTaskDelete(NULL);
+        return;
+    }
+
+    notify_state(ZTTS_STATE_LOADING, 0,
+                 wait_wifi ? "Đang kết nối Wi-Fi..." : "Đang khởi động âm thanh...",
+                 wait_wifi ? "Đang kết nối Wi-Fi..." : "Đang khởi động âm thanh...");
+    (void)zonhand_audio_open(use_vtts ? 22050 : 24000, 1);
+
+    if (wait_wifi && !use_vtts) {
+        int elapsed = 0;
+        while (!s_tts.stop_req && !wifi_available_for_tts() && elapsed < ZTTS_WIFI_WAIT_MS) {
+            sleep_ms(200);
+            elapsed += 200;
+        }
+    }
 
 #if ZTTS_HAVE_VTTS
     vtts_session_t *vs = (vtts_session_t *)ztts_alloc_psram(sizeof(*vs));
     if (!vs) {
         notify_state(ZTTS_STATE_ERROR, -1, "", "Thiếu PSRAM khởi tạo VTTS");
+        zonhand_audio_close();
         s_tts.running = false;
         vTaskDelete(NULL);
         return;
@@ -1134,6 +1334,7 @@ static void tts_worker(void *arg) {
         if (!vtts_session_load(vs, vtts_path)) {
             free(vs);
             notify_state(ZTTS_STATE_ERROR, -1, "", "Lỗi nạp gói giọng offline (.vtts)");
+            zonhand_audio_close();
             s_tts.running = false;
             vTaskDelete(NULL);
             return;
@@ -1186,10 +1387,18 @@ static void tts_worker(void *arg) {
 #endif
         } else if (mode == ZTTS_MODE_EDGE_ONLINE) {
             s_tts.active_tier = ZTTS_MODE_EDGE_ONLINE;
-            notify_state(ZTTS_STATE_PLAYING, idx, sentence, "Đang đọc Edge Neural (Z-Hub)");
-            if (stream_edge_neural_sentence(sentence) != ESP_OK && !s_tts.stop_req && s_tts.skip_delta == 0) {
-                notify_state(ZTTS_STATE_ERROR, idx, sentence, "Không kết nối được Z-Hub TTS");
-                break;
+            notify_state(ZTTS_STATE_PLAYING, idx, sentence, "Đang đọc trực tuyến (Edge / Google TTS)");
+            esp_err_t err = stream_edge_neural_sentence(sentence);
+            if (err != ESP_OK && !s_tts.stop_req && s_tts.skip_delta == 0) {
+                err = stream_google_tts_sentence(sentence);
+                if (err == ESP_OK) {
+                    notify_state(ZTTS_STATE_PLAYING, idx, sentence, "Đang đọc trực tuyến (Google TTS)");
+                } else {
+                    notify_state(ZTTS_STATE_ERROR, idx, sentence,
+                                 wifi_available_for_tts() ? "Không kết nối được máy chủ TTS"
+                                                          : "Chưa có kết nối Wi-Fi");
+                    break;
+                }
             }
         } else if (mode == ZTTS_MODE_GEMINI_TTS) {
             s_tts.active_tier = ZTTS_MODE_GEMINI_TTS;
@@ -1204,6 +1413,10 @@ static void tts_worker(void *arg) {
                 s_tts.active_tier = ZTTS_MODE_EDGE_ONLINE;
                 notify_state(ZTTS_STATE_PLAYING, idx, sentence, "Đang đọc Edge Neural (Z-Hub)");
                 err = stream_edge_neural_sentence(sentence);
+                if (err != ESP_OK && !s_tts.stop_req && s_tts.skip_delta == 0) {
+                    notify_state(ZTTS_STATE_PLAYING, idx, sentence, "Đang đọc trực tuyến (Google TTS)");
+                    err = stream_google_tts_sentence(sentence);
+                }
                 if (err != ESP_OK && s_tts.gemini_key[0] && !s_tts.stop_req && s_tts.skip_delta == 0) {
                     s_tts.active_tier = ZTTS_MODE_GEMINI_TTS;
                     notify_state(ZTTS_STATE_PLAYING, idx, sentence, "Chuyển sang Gemini TTS...");
@@ -1235,7 +1448,8 @@ static void tts_worker(void *arg) {
 #endif
                 if (err != ESP_OK) {
                     notify_state(ZTTS_STATE_ERROR, idx, sentence,
-                                 "Chưa có mạng và chưa có gói giọng offline");
+                                 wifi_available_for_tts() ? "Lỗi kết nối dịch vụ TTS"
+                                                          : "Chưa kết nối Wi-Fi và chưa có giọng .vtts");
                     break;
                 }
             }
@@ -1260,6 +1474,42 @@ static void tts_worker(void *arg) {
 
 /* ---- Public API ---- */
 
+esp_err_t ztts_play_test_chime(ztts_event_cb_t callback) {
+    prefs_load_once();
+    zonhand_audio_preload_prefs();
+    ztts_stop();
+
+    lock_tts();
+    snprintf(s_tts.title, sizeof(s_tts.title), "Thử nghiệm âm thanh");
+    s_tts.cb = callback;
+    s_tts.cb_user = NULL;
+    s_tts.stop_req = false;
+    s_tts.paused = false;
+    s_tts.skip_delta = 0;
+    s_tts.progress_pct = 0;
+    unlock_tts();
+
+    tts_worker_cfg_t *cfg = calloc(1, sizeof(tts_worker_cfg_t));
+    if (!cfg) return ESP_ERR_NO_MEM;
+    cfg->test_chime = true;
+
+    s_tts.running = true;
+    BaseType_t ok;
+#ifndef ZONHAND_SIM
+    ok = xTaskCreatePinnedToCoreWithCaps(
+        tts_worker, "ztts_chime", 16384, cfg, 4, NULL, 0,
+        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+#else
+    ok = xTaskCreatePinnedToCore(tts_worker, "ztts_chime", 16384, cfg, 4, NULL, 0);
+#endif
+    if (ok != pdPASS) {
+        free(cfg);
+        s_tts.running = false;
+        return ESP_ERR_NO_MEM;
+    }
+    return ESP_OK;
+}
+
 esp_err_t ztts_speak_text(const char *title, const char *text, ztts_event_cb_t callback) {
     return ztts_speak_text_ex(title, text, callback, NULL);
 }
@@ -1267,6 +1517,7 @@ esp_err_t ztts_speak_text(const char *title, const char *text, ztts_event_cb_t c
 esp_err_t ztts_speak_text_ex(const char *title, const char *text,
                              ztts_event_cb_t callback, void *user) {
     prefs_load_once();
+    zonhand_audio_preload_prefs();
     ztts_stop();
 
     if (s_tts.mode == ZTTS_MODE_STUDIO_SYNC) {
@@ -1308,15 +1559,28 @@ esp_err_t ztts_speak_text_ex(const char *title, const char *text,
             return ESP_ERR_NOT_FOUND;
         }
         cfg->use_vtts = true;
-    } else if (s_tts.mode == ZTTS_MODE_AUTO && !wifi_available_for_tts() && has_vtts_file) {
-        cfg->use_vtts = true;
-    }
-
-    /* Pre-open audio on caller task so NVS preferences load outside the Core 1 PSRAM-stack task */
-    if (cfg->use_vtts) {
-        (void)zonhand_audio_open(22050, 1);
-    } else {
-        (void)zonhand_audio_open(24000, 1);
+    } else if (!wifi_available_for_tts()) {
+#ifndef ZONHAND_SIM
+        char ssid[33] = {0};
+        bool configured = false;
+        if (read_pico_transfer_get_saved_wifi(ssid, &configured) == ESP_OK && configured) {
+            if (read_pico_transfer_preempt_for_network() == ESP_OK) {
+                cfg->wait_wifi = true;
+            }
+        }
+        if (!cfg->wait_wifi && s_tts.mode == ZTTS_MODE_AUTO && has_vtts_file) {
+            cfg->use_vtts = true;
+        } else if (!cfg->wait_wifi && !has_vtts_file) {
+            free(cfg);
+            notify_state(ZTTS_STATE_ERROR, -1, "",
+                         "Chưa lưu Wi-Fi · Vào Cài Đặt > Wi-Fi hoặc chép giọng .vtts");
+            return ESP_ERR_INVALID_STATE;
+        }
+#else
+        if (s_tts.mode == ZTTS_MODE_AUTO && has_vtts_file) {
+            cfg->use_vtts = true;
+        }
+#endif
     }
 
     s_tts.running = true;
@@ -1337,7 +1601,6 @@ esp_err_t ztts_speak_text_ex(const char *title, const char *text,
     if (ok != pdPASS) {
         free(cfg);
         s_tts.running = false;
-        zonhand_audio_close();
         notify_state(ZTTS_STATE_ERROR, -1, "", "Không khởi tạo được luồng đọc TTS");
         return ESP_ERR_NO_MEM;
     }
@@ -1347,6 +1610,7 @@ esp_err_t ztts_speak_text_ex(const char *title, const char *text,
 esp_err_t ztts_play_studio(const char *mp3_path, const char *sync_json_path,
                            ztts_event_cb_t callback) {
     prefs_load_once();
+    zonhand_audio_preload_prefs();
     ztts_stop();
     if (!mp3_path || !mp3_path[0]) return ESP_ERR_INVALID_ARG;
 

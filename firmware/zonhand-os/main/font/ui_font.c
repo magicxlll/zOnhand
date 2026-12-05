@@ -111,7 +111,7 @@ bool ui_font_has_text(const char *text) {
     return true;
 }
 
-static int clamp_px(int px) { return px < 8 ? 8 : px > 72 ? 72 : px; }
+static int clamp_px(int px) { return px < 8 ? 8 : px > 120 ? 120 : px; }
 static float scale_for(int px) { return stbtt_ScaleForPixelHeight(&s_font, (float)clamp_px(px)); }
 
 int ui_font_title_px(int preferred_px, const char *text) {
@@ -191,7 +191,8 @@ static ui_glyph_t *glyph(uint32_t cp, int px) {
     bool use_hint=false;
     if(!supplemental) {
         if(!s_hint_face)s_hint_face=ttf_mono_open(ui_font_read,NULL,(uint32_t)(builtin_ttf_end-builtin_ttf_start));
-        use_hint=s_hint_face&&ttf_gray_render_stroke(s_hint_face,cp,scale,-1,0,&hinted);
+        int ui_steps = (px <= 26) ? 5 : (px <= 40) ? 4 : 3;
+        use_hint=s_hint_face&&ttf_gray_render_stroke(s_hint_face,cp,scale,-1,ui_steps,&hinted);
         if(use_hint){x0=hinted.left;y0=-hinted.top;x1=x0+hinted.width;y1=y0+hinted.height;}
     }
 #endif

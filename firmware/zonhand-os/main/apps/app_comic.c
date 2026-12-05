@@ -636,9 +636,9 @@ static void comic_render(app_ctx_t *ctx, uint8_t *fb) {
             /* Subtle bottom-right micro page stamp */
             char micro[28];
             snprintf(micro, sizeof(micro), "%d/%d", s_cur_idx + 1, s_total_pages);
-            ui_fill_rect_fast((EpdRect){ COMIC_W - 104, COMIC_H - 40, 88, 28 }, UI_ZEN_PAPER_WHITE, fb);
-            ui_draw_control_frame(fb, (EpdRect){ COMIC_W - 104, COMIC_H - 40, 88, 28 }, 0, UI_ZEN_INK_BLACK);
-            ui_text_fixed_vc(fb, COMIC_W - 60, COMIC_H - 26, 18, micro, EPD_DRAW_ALIGN_CENTER, false);
+            ui_fill_rect_fast((EpdRect){ COMIC_W - 112, COMIC_H - 42, 96, 30 }, UI_ZEN_PAPER_WHITE, fb);
+            ui_draw_control_frame(fb, (EpdRect){ COMIC_W - 112, COMIC_H - 42, 96, 30 }, 0, UI_ZEN_INK_BLACK);
+            ui_text_fixed_vc(fb, COMIC_W - 64, COMIC_H - 27, 20, micro, EPD_DRAW_ALIGN_CENTER, false);
         }
         return;
     }

@@ -55,6 +55,9 @@ esp_err_t ztts_speak_text_ex(const char *title, const char *text,
 esp_err_t ztts_play_studio(const char *mp3_path, const char *sync_json_path,
                            ztts_event_cb_t callback);
 
+/** Play an offline 2-tone audio hardware test chime (Speaker / BT headset). */
+esp_err_t ztts_play_test_chime(ztts_event_cb_t callback);
+
 /** Stop playback and wait cleanly for any synthesis/streaming task to wind down. */
 void ztts_stop(void);
 

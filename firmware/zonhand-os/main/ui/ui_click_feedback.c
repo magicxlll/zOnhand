@@ -179,8 +179,8 @@ static void nav_pose(uint8_t *fb) {
     int cx=r.x+r.width/2,cy=r.y+r.height/2;
     uint8_t bg = s_pixels[0];
     uint8_t fg = (bg < 0x80u) ? UI_GRAY_WHITE : UI_GRAY_BLACK;
-    epd_fill_rect((EpdRect){cx-21,cy-21,42,42},bg,fb);
-    ui_draw_icon(fb,cx,cy+(s_nav.accent?0:1),s_nav.accent?36:38,s_active.icon,fg);
+    epd_fill_rect((EpdRect){cx-28,cy-28,56,56},bg,fb);
+    ui_draw_icon(fb,cx,cy+(s_nav.accent?0:1),s_nav.accent?54:56,s_active.icon,fg);
 }
 bool ui_click_feedback_nav_tick(uint8_t *fb,int64_t now_ms,EpdRect *area) {
     if(!ui_click_feedback_nav_pending()||fb!=s_frame)return false;
@@ -191,7 +191,7 @@ bool ui_click_feedback_nav_tick(uint8_t *fb,int64_t now_ms,EpdRect *area) {
             control=&s_controls[i];break;
         }
         static const ui_icon_t tabs[] = {
-            UI_ICON_PH_HOUSE_FILL,
+            UI_ICON_PH_LAMP_FILL,
             UI_ICON_PH_BOOKS_FILL,
             UI_ICON_PH_FOLDER_OPEN_FILL,
             UI_ICON_PH_FADERS_HORIZONTAL_FILL
@@ -201,7 +201,7 @@ bool ui_click_feedback_nav_tick(uint8_t *fb,int64_t now_ms,EpdRect *area) {
         int center = 12 + 66 + slot * 132;
         ui_icon_t fallback_icon = (s_nav.tab == 5) ? UI_ICON_PH_COMPASS_FILL :
                                   (s_nav.tab == 9) ? UI_ICON_PH_DROP_FILL : tabs[s_nav.tab];
-        s_active = control ? *control : (click_control_t){(EpdRect){center - 28, 1114, 56, 56}, UI_CLICK_NAV, fallback_icon};
+        s_active = control ? *control : (click_control_t){(EpdRect){center - 30, 1118, 60, 58}, UI_CLICK_NAV, fallback_icon};
         EpdRect r=s_active.area;
         s_pixels=heap_caps_malloc((size_t)r.width*r.height,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
         if(!s_pixels) {

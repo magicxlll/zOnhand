@@ -32,10 +32,11 @@
 
 // 底栏图标盒、返回键箭头、充电闪电的边长。
 // Box sizes for the bar icons, the back chevron and the charging bolt.
-#define UI_NAV_TAB_ICON_PX 44
+#define UI_NAV_TAB_ICON_PX 52
+#define UI_NAV_TAB_LABEL_PX 24
 #define UI_NAV_BACK_ICON_PX 48
-#define UI_NAV_BOLT_ICON_PX 26
-#define UI_NAV_NETWORK_ICON_PX 28
+#define UI_NAV_BOLT_ICON_PX 30
+#define UI_NAV_NETWORK_ICON_PX 36
 #define UI_STATUS_TIME_PX 40
 #define UI_STATUS_PERCENT_PX 40
 #define UI_STATUS_SIGNATURE_PX 40
@@ -217,9 +218,18 @@ static void icon(uint8_t *fb, int slot, int cx, int cy, bool active) {
     };
     if (slot < 0 || slot >= 5) return;
     ui_icon_t chosen = active ? tabs_fill[slot] : tabs_duotone[slot];
-    ui_click_feedback_register(fb, (EpdRect){cx - 28, cy - 26, 56, 56}, UI_CLICK_NAV, chosen);
+    ui_click_feedback_register(fb, (EpdRect){cx - 30, cy - 28, 60, 58}, UI_CLICK_NAV, chosen);
     uint8_t icon_gray = (active && ui_theme_is_tactile()) ? UI_TACTILE_PAPER : (active ? UI_PRESS_INK : UI_PRESS_CHARCOAL);
-    ui_draw_icon(fb, cx, cy, 34, chosen, icon_gray);
+    ui_draw_icon(fb, cx, cy, UI_NAV_TAB_ICON_PX, chosen, icon_gray);
+}
+
+static void draw_nav_label(uint8_t *fb, int cx, int cy, const char *text, bool active, uint8_t color) {
+    int px = UI_NAV_TAB_LABEL_PX;
+    while (px > 20 && ui_text_fixed_width_px(px, text) > 114) --px;
+    ui_text_fixed_ink_vc(fb, cx, cy, px, text, EPD_DRAW_ALIGN_CENTER, color);
+    if (active) {
+        ui_text_fixed_ink_vc(fb, cx + 1, cy, px, text, EPD_DRAW_ALIGN_CENTER, color);
+    }
 }
 
 void ui_nav_draw(uint8_t *fb, int active) {
@@ -237,18 +247,13 @@ void ui_nav_draw(uint8_t *fb, int active) {
         for (int slot = 0; slot < 5; ++slot) {
             int center = nav_slot_center_x(slot);
             bool is_active = (slot == active_slot);
-            EpdRect tile = {center - 58, 1106, 116, 98};
+            EpdRect tile = {center - 61, 1104, 122, 106};
             ui_tactile_draw_shadow_box(fb, tile, UI_TACTILE_RADIUS_MD,
                                        is_active ? UI_TACTILE_INK : UI_TACTILE_PAPER,
                                        is_active ? 1 : 2, is_active ? 1 : 2, false);
-            icon(fb, slot, center, 1138, is_active);
-            uint8_t lbl_gray = is_active ? UI_TACTILE_PAPER : UI_TACTILE_MUTED;
-            ui_text_fixed_ink_vc(fb, center, 1178, 16, k_rail_labels[slot],
-                                 EPD_DRAW_ALIGN_CENTER, lbl_gray);
-            if (is_active) {
-                ui_text_fixed_ink_vc(fb, center + 1, 1178, 16, k_rail_labels[slot],
-                                     EPD_DRAW_ALIGN_CENTER, lbl_gray);
-            }
+            icon(fb, slot, center, 1146, is_active);
+            uint8_t lbl_gray = is_active ? UI_TACTILE_PAPER : UI_PRESS_CHARCOAL;
+            draw_nav_label(fb, center, 1192, k_rail_labels[slot], is_active, lbl_gray);
         }
         return;
     }
@@ -257,22 +262,18 @@ void ui_nav_draw(uint8_t *fb, int active) {
     ui_press_draw_double_rule(fb, 24, 1096, 636);
 
     for (int d = 0; d < 4; ++d) {
-        ui_fill_rect_fast((EpdRect){144 + d * 132, 1122, 1, 66}, UI_PRESS_TRACK, fb);
+        ui_fill_rect_fast((EpdRect){144 + d * 132, 1122, 1, 74}, UI_PRESS_TRACK, fb);
     }
 
     for (int slot = 0; slot < 5; ++slot) {
         int center = nav_slot_center_x(slot);
         bool is_active = (slot == active_slot);
         if (is_active) {
-            ui_fill_rect_fast((EpdRect){center - 42, 1095, 84, 4}, UI_PRESS_INK, fb);
+            ui_fill_rect_fast((EpdRect){center - 44, 1095, 88, 4}, UI_PRESS_INK, fb);
         }
-        icon(fb, slot, center, 1140, is_active);
-        ui_text_fixed_ink_vc(fb, center, 1180, 16, k_rail_labels[slot],
-                             EPD_DRAW_ALIGN_CENTER, is_active ? UI_PRESS_INK : UI_PRESS_MUTED);
-        if (is_active) {
-            ui_text_fixed_ink_vc(fb, center + 1, 1180, 16, k_rail_labels[slot],
-                                 EPD_DRAW_ALIGN_CENTER, UI_PRESS_INK);
-        }
+        icon(fb, slot, center, 1146, is_active);
+        draw_nav_label(fb, center, 1192, k_rail_labels[slot], is_active,
+                       is_active ? UI_PRESS_INK : UI_PRESS_CHARCOAL);
     }
 }
 
@@ -364,7 +365,7 @@ void ui_nav_status(uint8_t *fb) {
         // 固定黑底与白色闪电描边，0%时也有完整对比，不依赖电量填充宽度。
         // A fixed black well and white bolt outline retain contrast even at0%, independent of the charge fill.
         ui_fill_round_rect(fb,(EpdRect){614,status_center_y-10,26,20},3,UI_GRAY_BLACK);
-        ui_draw_icon(fb, 627, status_center_y, 22, UI_ICON_ZAP, UI_GRAY_WHITE);
+        ui_draw_icon(fb, 627, status_center_y, UI_NAV_BOLT_ICON_PX, UI_ICON_ZAP, UI_GRAY_WHITE);
 
     }
     ui_text_fixed_vc(fb, 595, status_center_y, UI_STATUS_PERCENT_PX, percent, EPD_DRAW_ALIGN_RIGHT, false);

@@ -18,6 +18,15 @@
 #include <stdio.h>
 #include <string.h>
 
+#if defined(ESP_PLATFORM) && !defined(ZONHAND_SIM)
+#include "esp_attr.h"
+#endif
+#ifndef EXT_RAM_BSS_ATTR
+#define EXT_RAM_BSS_ATTR
+#endif
+
+static EXT_RAM_BSS_ATTR char s_tts_custom_text[8192];
+
 #define TTS_UI_MARGIN       36
 #define TTS_UI_CONTENT_W    (UI_LOCK_WIDTH - 2 * TTS_UI_MARGIN) /* 612 */
 #define TTS_MAX_BT_ROWS     2
@@ -38,6 +47,8 @@ enum {
     HIT_ROUTE_SPEAKER = 30,
     HIT_ROUTE_BT,
     HIT_BT_SCAN,
+    HIT_TEST_CHIME,
+    HIT_VOICE_CYCLE,
     HIT_BT_DEV_BASE = 40,    /* 40..41 */
 };
 
@@ -55,7 +66,6 @@ static struct {
     int64_t last_poll_ms;
 
     char custom_title[128];
-    char custom_text[1024];
 
     ztts_state_t last_tts_state;
     int last_sent_idx;
@@ -71,7 +81,7 @@ static struct {
 void app_tts_player_set_source(const char *title, const char *text, bool auto_start) {
     snprintf(s_ui.custom_title, sizeof(s_ui.custom_title), "%s",
              (title && title[0]) ? title : s_sample_title);
-    snprintf(s_ui.custom_text, sizeof(s_ui.custom_text), "%s",
+    snprintf(s_tts_custom_text, sizeof(s_tts_custom_text), "%s",
              (text && text[0]) ? text : s_sample_text);
     s_ui.pending_autostart = auto_start;
 }
@@ -87,67 +97,75 @@ static void on_ztts_event(ztts_state_t state, int sentence_idx, const char *capt
 /* ---- Shared Layout Geometry (Listen Bento) ---- */
 
 static EpdRect caption_card_rect(void) {
-    return (EpdRect){ TTS_UI_MARGIN, 162, TTS_UI_CONTENT_W, 240 };
+    return (EpdRect){ TTS_UI_MARGIN, 158, TTS_UI_CONTENT_W, 248 };
 }
 
 static EpdRect transport_rect(int idx) {
     int gap = 10;
     int w = (TTS_UI_CONTENT_W - 3 * gap) / 4;
-    return (EpdRect){ TTS_UI_MARGIN + idx * (w + gap), 416, w, 68 };
+    return (EpdRect){ TTS_UI_MARGIN + idx * (w + gap), 418, w, 66 };
 }
 
 static EpdRect speed_card_rect(void) {
-    return (EpdRect){ TTS_UI_MARGIN, 496, 298, 124 };
+    return (EpdRect){ TTS_UI_MARGIN, 496, 298, 126 };
 }
 
 static EpdRect vol_card_rect(void) {
-    return (EpdRect){ TTS_UI_MARGIN + 314, 496, 298, 124 };
+    return (EpdRect){ TTS_UI_MARGIN + 314, 496, 298, 126 };
 }
 
 static EpdRect speed_btn_rect(bool plus) {
     EpdRect sc = speed_card_rect();
-    return plus ? (EpdRect){ sc.x + sc.width - 62, sc.y + 62, 46, 46 }
-                : (EpdRect){ sc.x + 16, sc.y + 62, 46, 46 };
+    return plus ? (EpdRect){ sc.x + sc.width - 66, sc.y + 62, 50, 50 }
+                : (EpdRect){ sc.x + 16, sc.y + 62, 50, 50 };
 }
 
 static EpdRect vol_btn_rect(bool plus) {
     EpdRect vc = vol_card_rect();
-    return plus ? (EpdRect){ vc.x + vc.width - 62, vc.y + 62, 46, 46 }
-                : (EpdRect){ vc.x + 16, vc.y + 62, 46, 46 };
+    return plus ? (EpdRect){ vc.x + vc.width - 66, vc.y + 62, 50, 50 }
+                : (EpdRect){ vc.x + 16, vc.y + 62, 50, 50 };
 }
 
 static EpdRect vol_bar_rect(void) {
     EpdRect vc = vol_card_rect();
-    return (EpdRect){ vc.x + 16, vc.y + 40, vc.width - 32, 8 };
+    return (EpdRect){ vc.x + 16, vc.y + 42, vc.width - 32, 8 };
+}
+
+static EpdRect voice_pill_rect(void) {
+    return (EpdRect){ TTS_UI_MARGIN + 362, 630, 250, 34 };
 }
 
 static EpdRect mode_chip_rect(int mode_idx) {
     if (mode_idx < 3) {
         int gap = 10;
         int w = (TTS_UI_CONTENT_W - 2 * gap) / 3;
-        return (EpdRect){ TTS_UI_MARGIN + mode_idx * (w + gap), 662, w, 52 };
+        return (EpdRect){ TTS_UI_MARGIN + mode_idx * (w + gap), 668, w, 54 };
     }
     int gap = 12;
     int w = (TTS_UI_CONTENT_W - gap) / 2;
-    return (EpdRect){ TTS_UI_MARGIN + (mode_idx - 3) * (w + gap), 724, w, 52 };
+    return (EpdRect){ TTS_UI_MARGIN + (mode_idx - 3) * (w + gap), 730, w, 54 };
 }
 
 static EpdRect route_rect(int col) {
-    if (col == 0) return (EpdRect){ TTS_UI_MARGIN, 834, 218, 56 };
-    if (col == 1) return (EpdRect){ TTS_UI_MARGIN + 228, 834, 224, 56 };
-    return (EpdRect){ TTS_UI_MARGIN + 462, 834, 150, 56 };
+    if (col == 0) return (EpdRect){ TTS_UI_MARGIN, 832, 200, 58 };
+    if (col == 1) return (EpdRect){ TTS_UI_MARGIN + 210, 832, 226, 58 };
+    return (EpdRect){ TTS_UI_MARGIN + 446, 832, 166, 58 };
+}
+
+static EpdRect test_chime_rect(void) {
+    return (EpdRect){ TTS_UI_MARGIN + 446, 904, 166, 58 };
 }
 
 static EpdRect bt_dev_rect(int row) {
-    return (EpdRect){ TTS_UI_MARGIN, 908 + row * 68, TTS_UI_CONTENT_W, 56 };
+    return (EpdRect){ TTS_UI_MARGIN, 904 + row * 68, TTS_UI_CONTENT_W, 58 };
 }
 
 /* ---- UTF-8 Safe Wrapped Caption Painting ---- */
 
 static void draw_wrapped_caption(uint8_t *fb, EpdRect box, const char *text) {
     if (!text || !text[0]) return;
-    const int px = 26;
-    const int line_h = 34;
+    const int px = 28;
+    const int line_h = 36;
     const int max_lines = 3;
     const char *p = text;
 
@@ -209,15 +227,21 @@ static void draw_button_box(uint8_t *fb, EpdRect r, const char *label, bool acti
     }
 }
 
+static const char *voice_short_label(const char *voice) {
+    if (voice && strstr(voice, "NamMinh")) return "Giọng: Nam Minh ›";
+    if (voice && strncmp(voice, "en", 2) == 0) return "Giọng: Tiếng Anh ›";
+    return "Giọng: Hoài My ›";
+}
+
 static void render(app_ctx_t *ctx, uint8_t *fb) {
     (void)ctx;
     ui_clear_page(fb);
     ui_nav_status(fb);
     ui_nav_back(fb, 36, 79);
-    ui_draw_icon(fb, 126, 113, 24, UI_ICON_PH_HEADPHONES_DUOTONE, UI_PRESS_INK);
-    ui_text_fixed_vc(fb, 148, 113, 34, "Phòng Nghe TTS", EPD_DRAW_ALIGN_LEFT, false);
-    ui_text_fixed_ink_vc(fb, 648, 113, 15, "AUDIO · ZONHAND", EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
-    ui_press_draw_double_rule(fb, 36, 148, 612);
+    ui_draw_icon(fb, 128, 113, UI_ICON_SZ_MD, UI_ICON_PH_HEADPHONES_DUOTONE, UI_PRESS_INK);
+    ui_text_fixed_vc(fb, 154, 113, UI_TYPE_TITLE - 2, "Phòng Nghe TTS", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text_fixed_ink_vc(fb, 648, 113, UI_TYPE_MICRO, "AUDIO", EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
+    ui_press_draw_double_rule(fb, 36, 146, 612);
 
     /* 1. Editorial Press Hero Caption & Progress Folio */
     EpdRect card = caption_card_rect();
@@ -234,7 +258,7 @@ static void render(app_ctx_t *ctx, uint8_t *fb) {
     }
     if (!has_caption || !line[0]) {
         snprintf(line, sizeof(line), "%.*s", (int)(sizeof(line) - 1),
-                 s_ui.custom_text[0] ? s_ui.custom_text : "Nhấn Phát để bắt đầu đọc to văn bản.");
+                 s_tts_custom_text[0] ? s_tts_custom_text : "Nhấn Phát để bắt đầu đọc to văn bản.");
     }
 
     char prog_str[48];
@@ -246,22 +270,22 @@ static void render(app_ctx_t *ctx, uint8_t *fb) {
         snprintf(prog_str, sizeof(prog_str), "%s", ztts_mode_name(ztts_get_mode()));
     }
 
-    EpdRect mini_cov = { card.x + 16, card.y + 16, 86, 128 };
+    EpdRect mini_cov = { card.x + 14, card.y + 14, 92, 134 };
     ui_press_draw_book_cover(fb, mini_cov, book, "TTS", ui_press_hash_str(book));
 
-    int tx = card.x + 116;
+    int tx = card.x + 120;
     int tw = card.width - 134;
-    ui_text_box(fb, (EpdRect){ tx, card.y + 14, tw - 120, 32 }, 23, book, EPD_DRAW_ALIGN_LEFT, false);
-    ui_text_fixed_ink_vc(fb, card.x + card.width - 16, card.y + 30, 18, prog_str,
+    ui_text_box(fb, (EpdRect){ tx, card.y + 12, tw - 150, 36 }, UI_TYPE_BODY, book, EPD_DRAW_ALIGN_LEFT, false);
+    ui_text_fixed_ink_vc(fb, card.x + card.width - 14, card.y + 30, UI_TYPE_MICRO + 1, prog_str,
                          EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
     ui_zen_draw_hairline(fb, tx, card.y + 52, tw);
-    draw_wrapped_caption(fb, (EpdRect){ tx, card.y + 60, tw, 110 }, line);
+    draw_wrapped_caption(fb, (EpdRect){ tx, card.y + 60, tw, 114 }, line);
 
     /* Slim Progress Track */
     if (ui_theme_is_tactile()) {
-        ui_tactile_draw_progress_gauge(fb, (EpdRect){ card.x + 18, card.y + 182, card.width - 36, 12 }, (unsigned)pct);
+        ui_tactile_draw_progress_gauge(fb, (EpdRect){ card.x + 18, card.y + 186, card.width - 36, 12 }, (unsigned)pct);
     } else {
-        EpdRect track = { card.x + 18, card.y + 184, card.width - 36, 8 };
+        EpdRect track = { card.x + 18, card.y + 188, card.width - 36, 8 };
         ui_fill_round_rect(fb, track, 4, UI_PRESS_RULE_LIGHT);
         if (pct > 0) {
             int fw = (track.width * pct) / 100;
@@ -269,7 +293,7 @@ static void render(app_ctx_t *ctx, uint8_t *fb) {
             ui_fill_round_rect(fb, (EpdRect){ track.x, track.y, fw, track.height }, 4, UI_PRESS_CHARCOAL);
         }
     }
-    ui_text_box(fb, (EpdRect){ card.x + 18, card.y + 200, card.width - 36, 28 }, 19,
+    ui_text_box(fb, (EpdRect){ card.x + 18, card.y + 206, card.width - 36, 32 }, UI_TYPE_CAPTION - 1,
                 status, EPD_DRAW_ALIGN_LEFT, false);
 
     /* 2. Transport Controls (Editorial Press Buttons) */
@@ -282,10 +306,10 @@ static void render(app_ctx_t *ctx, uint8_t *fb) {
     /* 3. 2-Column Folio Speed & Volume Cards */
     EpdRect sc = speed_card_rect();
     ui_press_draw_folio_card(fb, sc, UI_PRESS_WASH, UI_PRESS_BORDER);
-    ui_text_fixed_ink_vc(fb, sc.x + 16, sc.y + 22, 18, "Tốc độ đọc", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+    ui_text_fixed_ink_vc(fb, sc.x + 16, sc.y + 24, UI_TYPE_CAPTION - 1, "Tốc độ đọc", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     char spd_txt[24];
     snprintf(spd_txt, sizeof(spd_txt), "%.1fx", (double)zonhand_audio_get_speed());
-    ui_text_fixed_vc(fb, sc.x + sc.width / 2, sc.y + 85, 30, spd_txt, EPD_DRAW_ALIGN_CENTER, false);
+    ui_text_fixed_vc(fb, sc.x + sc.width / 2, sc.y + 87, UI_TYPE_SUBHEAD, spd_txt, EPD_DRAW_ALIGN_CENTER, false);
     EpdRect sm = speed_btn_rect(false), sp = speed_btn_rect(true);
     ui_press_draw_btn(fb, sm, "-", UI_PRESS_ICON_NONE, s_ui.pressed_id == HIT_SPD_MINUS);
     ui_press_draw_icon_stamp(fb, sp, UI_PRESS_ICON_PLUS, s_ui.pressed_id == HIT_SPD_PLUS);
@@ -295,8 +319,8 @@ static void render(app_ctx_t *ctx, uint8_t *fb) {
     int vol = zonhand_audio_get_volume();
     char vol_txt[16];
     snprintf(vol_txt, sizeof(vol_txt), "%d%%", vol);
-    ui_text_fixed_ink_vc(fb, vc.x + 16, vc.y + 22, 18, "Âm lượng", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
-    ui_text_fixed_vc(fb, vc.x + vc.width - 16, vc.y + 22, 18, vol_txt, EPD_DRAW_ALIGN_RIGHT, false);
+    ui_text_fixed_ink_vc(fb, vc.x + 16, vc.y + 24, UI_TYPE_CAPTION - 1, "Âm lượng", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+    ui_text_fixed_vc(fb, vc.x + vc.width - 16, vc.y + 24, UI_TYPE_CAPTION - 1, vol_txt, EPD_DRAW_ALIGN_RIGHT, false);
     EpdRect vbar = vol_bar_rect();
     ui_fill_round_rect(fb, vbar, 4, UI_PRESS_RULE_LIGHT);
     if (vol > 0) {
@@ -306,11 +330,14 @@ static void render(app_ctx_t *ctx, uint8_t *fb) {
     EpdRect vm = vol_btn_rect(false), vp = vol_btn_rect(true);
     ui_press_draw_btn(fb, vm, "-", UI_PRESS_ICON_NONE, s_ui.pressed_id == HIT_VOL_MINUS);
     ui_press_draw_icon_stamp(fb, vp, UI_PRESS_ICON_PLUS, s_ui.pressed_id == HIT_VOL_PLUS);
-    ui_text_fixed_vc(fb, vc.x + vc.width / 2, vc.y + 85, 24, vol_txt, EPD_DRAW_ALIGN_CENTER, false);
+    ui_text_fixed_vc(fb, vc.x + vc.width / 2, vc.y + 87, UI_TYPE_BODY + 2, vol_txt, EPD_DRAW_ALIGN_CENTER, false);
 
-    /* 4. TTS Tier Selector */
-    ui_text_fixed_ink_vc(fb, TTS_UI_MARGIN, 638, 20, "Nguồn giọng đọc (3 tầng + Studio)",
+    /* 4. TTS Tier & Voice Selector */
+    ui_text_fixed_ink_vc(fb, TTS_UI_MARGIN, 646, UI_TYPE_CAPTION, "Nguồn giọng đọc",
                          EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+    EpdRect vpr = voice_pill_rect();
+    ui_text_fixed_ink_vc(fb, vpr.x + vpr.width, 646, UI_TYPE_CAPTION - 1,
+                         voice_short_label(ztts_get_voice()), EPD_DRAW_ALIGN_RIGHT, UI_PRESS_INK);
     ztts_mode_t cur_mode = ztts_get_mode();
     for (int m = 0; m < ZTTS_MODE_COUNT; ++m) {
         EpdRect mr = mode_chip_rect(m);
@@ -318,8 +345,8 @@ static void render(app_ctx_t *ctx, uint8_t *fb) {
         ui_press_draw_btn(fb, mr, ztts_mode_name((ztts_mode_t)m), UI_PRESS_ICON_NONE, on);
     }
 
-    /* 5. Output Route & BH1098G Bluetooth */
-    ui_text_fixed_ink_vc(fb, TTS_UI_MARGIN, 808, 20, "Đầu ra âm thanh (BH1098G)",
+    /* 5. Output Route & BH1098G Bluetooth + Test Chime */
+    ui_text_fixed_ink_vc(fb, TTS_UI_MARGIN, 808, UI_TYPE_CAPTION, "Đầu ra âm thanh (BH1098G)",
                          EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     zonhand_audio_route_t route = zonhand_audio_get_route();
     draw_button_box(fb, route_rect(0), "Loa máy", route == ZONHAND_AUDIO_ROUTE_SPEAKER,
@@ -342,11 +369,12 @@ static void render(app_ctx_t *ctx, uint8_t *fb) {
             draw_button_box(fb, dr, lbl, connected, s_ui.pressed_id == (HIT_BT_DEV_BASE + i));
         }
     } else {
-        EpdRect info_box = { TTS_UI_MARGIN, 908, TTS_UI_CONTENT_W, 56 };
+        EpdRect info_box = { TTS_UI_MARGIN, 904, 434, 58 };
         ui_press_draw_folio_card(fb, info_box, UI_PRESS_WASH, UI_PRESS_BORDER);
-        ui_text_box(fb, ui_inset_rect(info_box, 14), 20,
-                    bt.status_text[0] ? bt.status_text : "Loa máy sẵn sàng · Chạm Quét BT để tìm tai nghe",
+        ui_text_box(fb, ui_inset_rect(info_box, 12), UI_TYPE_CAPTION - 1,
+                    bt.status_text[0] ? bt.status_text : "Loa sẵn sàng · Bấm Thử loa hoặc Quét BT",
                     EPD_DRAW_ALIGN_LEFT, false);
+        draw_button_box(fb, test_chime_rect(), "Thử loa", false, s_ui.pressed_id == HIT_TEST_CHIME);
     }
 
     ui_nav_draw(fb, -1);
@@ -363,6 +391,7 @@ static int hit_test(uint16_t x, uint16_t y) {
     if (ui_rect_hit(vol_btn_rect(false), x, y)) return HIT_VOL_MINUS;
     if (ui_rect_hit(vol_btn_rect(true), x, y)) return HIT_VOL_PLUS;
     if (ui_rect_hit(vol_bar_rect(), x, y)) return HIT_VOL_BAR;
+    if (ui_rect_hit(voice_pill_rect(), x, y)) return HIT_VOICE_CYCLE;
     for (int m = 0; m < ZTTS_MODE_COUNT; ++m) {
         if (ui_rect_hit(mode_chip_rect(m), x, y)) return HIT_MODE_BASE + m;
     }
@@ -372,16 +401,19 @@ static int hit_test(uint16_t x, uint16_t y) {
     if (zonhand_audio_get_route() == ZONHAND_AUDIO_ROUTE_BT_HEADSET) {
         bh1098g_device_t devs[TTS_MAX_BT_ROWS];
         int ndev = bh1098g_get_devices(devs, TTS_MAX_BT_ROWS);
+        if (ndev == 0 && ui_rect_hit(test_chime_rect(), x, y)) return HIT_TEST_CHIME;
         for (int i = 0; i < ndev; ++i) {
             if (ui_rect_hit(bt_dev_rect(i), x, y)) return HIT_BT_DEV_BASE + i;
         }
+    } else if (ui_rect_hit(test_chime_rect(), x, y)) {
+        return HIT_TEST_CHIME;
     }
     return HIT_NONE;
 }
 
 static void start_default_playback(void) {
     const char *title = s_ui.custom_title[0] ? s_ui.custom_title : s_sample_title;
-    const char *text = s_ui.custom_text[0] ? s_ui.custom_text : s_sample_text;
+    const char *text = s_tts_custom_text[0] ? s_tts_custom_text : s_sample_text;
     (void)ztts_speak_text(title, text, on_ztts_event);
 }
 
@@ -491,6 +523,18 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *event) 
     if (id == HIT_BT_SCAN) {
         (void)zonhand_audio_set_route(ZONHAND_AUDIO_ROUTE_BT_HEADSET);
         (void)bh1098g_scan_start();
+        return APP_REDRAW_PAGE;
+    }
+    if (id == HIT_TEST_CHIME) {
+        (void)ztts_play_test_chime(on_ztts_event);
+        return APP_REDRAW_PAGE;
+    }
+    if (id == HIT_VOICE_CYCLE) {
+        const char *cur = ztts_get_voice();
+        const char *next_v = strstr(cur, "NamMinh") ? "en-US-AriaNeural"
+                           : (strncmp(cur, "en", 2) == 0 ? "vi-VN-HoaiMyNeural"
+                                                         : "vi-VN-NamMinhNeural");
+        ztts_set_voice(next_v);
         return APP_REDRAW_PAGE;
     }
     if (id >= HIT_BT_DEV_BASE && id < HIT_BT_DEV_BASE + TTS_MAX_BT_ROWS) {

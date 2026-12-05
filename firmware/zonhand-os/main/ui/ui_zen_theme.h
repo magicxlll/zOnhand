@@ -69,6 +69,19 @@ extern "C" {
 #define UI_PRESS_ICON_SEARCH (-2)
 #define UI_PRESS_ICON_NONE   (-3)
 
+/* Locked 4.7" (~297 PPI) Ergonomic Typography & Icon Scale Tokens (Hallmark v0.0.9) */
+#define UI_TYPE_MICRO        20
+#define UI_TYPE_CAPTION      23
+#define UI_TYPE_BODY         28
+#define UI_TYPE_SUBHEAD      34
+#define UI_TYPE_TITLE        44
+#define UI_TYPE_DISPLAY      56
+
+#define UI_ICON_SZ_SM        28
+#define UI_ICON_SZ_MD        36
+#define UI_ICON_SZ_LG        44
+#define UI_ICON_SZ_NAV       52
+
 /* ---- Existing Zen Contrasts, Schedule & Helpers (Preserved) ---- */
 uint8_t ui_zen_contrast_pixel(uint8_t gray4, int level);
 void ui_zen_apply_contrast_rect(uint8_t *fb, EpdRect rect, int level);

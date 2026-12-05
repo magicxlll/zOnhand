@@ -53,6 +53,9 @@ bool zink_space_enqueue_reaction(const char *post_id, zink_post_reaction_t react
 bool zink_space_enqueue_report(const char *post_id, const char *reason);
 bool zink_space_enqueue_delete(const char *post_id);
 
+/* Check whether device Wi-Fi/TCP stack is initialized & ready for HTTP traffic */
+bool zink_space_network_ready(void);
+
 /* Sync outbox & optionally fetch feed page (REFUSES if Reader foreground or low battery!) */
 zink_sync_status_t zink_space_sync_and_fetch(zink_feed_mode_t mode, const char *category_opt,
                                              const char *cursor, const char *book_ref_filter,

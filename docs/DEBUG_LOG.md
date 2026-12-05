@@ -114,6 +114,29 @@
 - **Trạng thái firmware C:** Giữ nguyên 100% các tệp nhị phân đã chạy thật ở `v0.0.7` (`app_sha256=07776ae7ab1a2c855bf1e4b987f32e6ad3c034fdce587d8544d3565702977da8`).
 - **Kiểm định:** `node --check web/flasher/app.js`, `bash -n scripts/pack_1click_installer.sh`, `verify_zonhand_release.py` (3 manifest khớp byte-tới-byte, SHA-256 & Zero-PII PASS), `launch_flasher.sh --check`, `flash_usb.sh --check`, `pack_1click_installer.sh` + `unzip -t` (`17 files`, `0 errors`): **PASS 100%**.
 
+---
+
+## `zOnhand v0.0.9` (`2026-12-06`)
+- **Phạm vi (Khắc phục toàn bộ 4 lỗi thực tế sau khi cài `v0.0.8` lên Metalio E-Ink 4.7 Plus — Hallmark 1.5x+ Scale & Sharpness, Sửa Crash `Mực`, Hoàn Thiện TTS Phần Cứng + Online Fallback, Đổi Icon Đèn Bàn Học):**
+  1. **Nâng Tỉ Lệ Chữ & Icon >= 1.5x, Khử Răng Cưa Mảnh Trên E-Ink 4.7" ~297 PPI ([ttf_aa_tone.h](firmware/zonhand-os/main/font/ttf_aa_tone.h), [ui_font.c](firmware/zonhand-os/main/font/ui_font.c), [app_font_context.c](firmware/zonhand-os/main/font/app_font_context.c), [ui_zen_theme.{h,c}](firmware/zonhand-os/main/ui/ui_zen_theme.c), [ui_nav.c](firmware/zonhand-os/main/ui/ui_nav.c), toàn bộ `main/apps/*.c`, [design.md](design.md)):**
+     - Thay bảng LUT tuyến tính bằng **E-Ink Gamma LUT (`gamma = 0.52`, 256 mức)** kèm bật **`FT_Outline_Embolden`** thích ứng (`ui_steps = 5/4/3`) cho UI (`ttf_set_stroke_adjust_fine(4)` trong ngữ cảnh hệ thống, giữ nguyên trang đọc sách).
+     - Áp chuẩn **Hallmark Locked Design System** khóa **sàn chữ `>= 20px`** (`UI_TYPE_MICRO = 20..UI_TYPE_DISPLAY = 56`, Bottom Nav icon `34 -> 52px`, nhãn Nav `16 -> 24px`, thanh trạng thái `28 -> 36px`, nới `clamp_px` lên `120`) trên mọi màn hình (Home Mực Giấy & Phím Nổi, Epigraph `fit_ellipsis()`, Recap, Hộp Kho Báu 4 tab, Tủ Sách, Z-Truyện, Kho Tệp, Truyền WiFi, Control Deck Hệ Thống với màu monochrome `<= 0x60`, Trình đọc Toolbar + Chia sẻ Mực, Trợ Lý AI, TTS).
+  2. **Sửa Triệt Để Lỗi Khởi Động Lại Máy Khi Vào `Mực` ([zink_space_api.{h,c}](firmware/zonhand-os/main/net/zink_space_api.c), [app_ink_space.c](firmware/zonhand-os/main/apps/app_ink_space.c), [app_ai_assistant.c](firmware/zonhand-os/main/apps/app_ai_assistant.c)):**
+     - *RCA:* `ink_on_enter()` gọi `http_request_json()` (TLS/lwIP) ngay khi chưa có kết nối Wi-Fi gây panic reboot / treo 8–16s trên ESP32-S31, kèm buffer cục bộ `> 1.6 KB` (`zink_book_post_t preview`) trên `app_ink_space.c` & `4.4 KB` (`prompt`) trên `app_ai_assistant.c`, và lỗi height âm ở rect điều hướng.
+     - Bổ sung `zink_space_network_ready()` chặn lwIP HTTP khi ngoại tuyến (hiển thị ngay cache/outbox offline-first), tự động kích hoạt Wi-Fi khi bấm Làm Mới, sửa `write_atomic_blob()` (`unlink` trước `rename`), chuyển buffer lớn sang `static EXT_RAM_BSS_ATTR`.
+  3. **Hoàn Thiện TTS Phần Cứng Thực Tế & Giọng Online Độc Lập ([bh1098g_bt.c](firmware/zonhand-os/components/zonhand_audio/src/bh1098g_bt.c), [s31_i2s_audio.c](firmware/zonhand-os/components/zonhand_audio/src/s31_i2s_audio.c), [pcm_pipeline.c](firmware/zonhand-os/components/zonhand_audio/src/pcm_pipeline.c), [ztts_engine.{h,c}](firmware/zonhand-os/main/net/ztts_engine.c), [app_loop.c](firmware/zonhand-os/main/app/app_loop.c), [app_tts_player.c](firmware/zonhand-os/main/apps/app_tts_player.c)):**
+     - Khớp cấu hình **`I2S_ROLE_SLAVE` Duplex TX+RX** 1:1 theo reference CloudZao `BTAudioCodecDuplex::Start()` (`dma_desc_num=6`, `dma_frame_num=240`, 32-bit stereo, `I2S_MCLK_MULTIPLE_256`, `left_align=true`).
+     - Tách dòng RX UART theo cả `\r` lẫn `\n`, thêm `bh1098g_power_cycle_reset()` chu kỳ nguồn chân `TCA P14`, cấu hình `bh1098g_set_mode()` **trước** khi mở I2S TX/RX, giữ `PA_EN` tắt tới khi có PCM khác rỗng, nạp trước cấu hình NVS trên `main_task`, đẩy việc mở audio không block khỏi UI thread, tự kết nối Wi-Fi đã lưu, bổ sung **Google Translate TTS HTTPS MP3 fallback** (`client=tw-ob`) khi Z-Hub vắng endpoint, giữ Wi-Fi sống khi `ztts_is_active()`, và thêm nút **Thử loa** (chime) + **Đổi giọng (Hoài My / Nam Minh / English)**.
+  4. **Đổi Icon Slot 0 (`Bàn Đọc`) Sang Đèn Bàn Học Đúng Chuẩn ([ph-lamp-duotone.svg](firmware/zonhand-os/tools/icons/phosphor/ph-lamp-duotone.svg), [ph-lamp-fill.svg](firmware/zonhand-os/tools/icons/phosphor/ph-lamp-fill.svg), [gen_ui_icons.py](firmware/zonhand-os/tools/gen_ui_icons.py), [ui_click_feedback.c](firmware/zonhand-os/main/ui/ui_click_feedback.c)):**
+     - Thiết kế lại vector **đèn bàn học gập khớp** + tia sáng cho cả `Duotone` & `Fill`, tăng độ dày nét (`x1.25` Phosphor, `>= 2.35` Lucide/Tabler, duotone opacity `0.40`), cập nhật fallback Slot 0 (`UI_ICON_PH_LAMP_FILL`, `54/56px`), tái sinh 3 bản `ui_icons.h` (`100` icons).
+- **Kiểm định:**
+  - Host tests: `zink_space_host_test`, `zreading_awards_host_test`, `zpack_host_test`, `ui_icon_generator_host_test.py` (`100` masks): **PASS 100%**.
+  - Build ESP32-S31 (`build_zonhand.py` + `verify_zonhand_release.py`): **`verified: true`**, `app_bytes = 4,848,176 B`, `ota_slot_free_bytes = 394,704 B`, `app_sha256 = 92015e756c82777a88110c694f034b15ef91fa2a1760cffdc83c6d3f693da753`, `partitions_match_dpreader_256k_nvs = true`, `zero_usb_ota_compatible = true`, `binary_zero_pii_verified = true`.
+  - RISC-V ELF full-prologue stack audit (`dpReader.elf`): **`app_main = 1,008 B`** (`< 10 KB`), hàm lớn nhất toàn firmware = **`3,504 B`** (`< 4 KB`), **0 vi phạm**.
+  - Simulator E2E (`bash sim/test_zonhand.sh`): **PASS 100%** (`35/35` PNGs, `tts_capture.wav rms=1723.4 [NON-SILENT OK]`, `pico_ota_inspect -> ready=1`).
+  - Visual QA subagent **2 vòng** (22 PNG vòng 1 → vá 4 lỗi căn/ellipsis/viền ở `15_tactile_home`, `09/16_settings_root`, `10_blind_bag`, `01_home` → vòng 2 tái kiểm 5 PNG): **`VERDICT: PASS (0 defects)`**.
+  - `pack_1click_installer.sh` + `unzip -t` (`17 files`, `5.2 MB`, `0 errors`) + `launch_flasher.sh --check` (HTTP 200) + `flash_usb.sh --check` (5/5 SHA-256): **PASS 100%**.
+
 
 
 

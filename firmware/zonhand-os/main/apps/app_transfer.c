@@ -330,15 +330,15 @@ static void draw_methods(uint8_t *fb) {
         if (i == 0) ui_nav_wifi_icon(fb, 72, cy, 30, 0x6a);
         else if (i == 1) ui_draw_icon(fb, 72, cy, 48, UI_ICON_RADIO_TOWER, 0x6a);
         ui_text_box(fb,(EpdRect){112,row.y+10,470,44},27,titles[i],EPD_DRAW_ALIGN_LEFT,false);
-        ui_text_box(fb,(EpdRect){112,row.y+62,470,38},19,details[i],EPD_DRAW_ALIGN_LEFT,false);
+        ui_text_box(fb,(EpdRect){112,row.y+60,470,40},20,details[i],EPD_DRAW_ALIGN_LEFT,false);
         ui_text_vc(fb, 617, cy, 29, "›", EPD_DRAW_ALIGN_CENTER, false);
     }
     if (s_method_message[0]) {
         ui_fill_round_rect(fb, (EpdRect){36, 478, 612, 76}, 20, 0xd8);
         ui_text_vc(fb, 342, 516, 20, s_method_message, EPD_DRAW_ALIGN_CENTER, false);
     }
-    ui_text(fb, 42, 594, 19, "Hỗ trợ tải sách EPUB, TXT, phông chữ, ảnh và cấu hình KOSync/OPDS.", EPD_DRAW_ALIGN_LEFT, false);
-    ui_text(fb, 42, 634, 18, "Sau khi tải lên, sách và phông chữ mới sẽ tự động xuất hiện.", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text(fb, 42, 594, 20, "Hỗ trợ tải EPUB, TXT, phông chữ, ảnh & KOSync/OPDS.", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text(fb, 42, 634, 20, "Sau khi tải lên, sách và phông chữ sẽ tự xuất hiện.", EPD_DRAW_ALIGN_LEFT, false);
     transfer_navigation(fb,2);
 }
 
@@ -808,16 +808,16 @@ static void draw_status(uint8_t* fb) {
     else if (s_mode == READ_PICO_TRANSFER_MODE_AP)
         snprintf(line, sizeof(line), "Đã nối %u thiết bị · Đã xong %u tệp", s_status.sta_count, s_status.done_count);
     else snprintf(line, sizeof(line), "Tải lên qua trình duyệt · Đã xong %u tệp", s_status.done_count);
-    ui_text(fb, area.x + 28, area.y + 68, 19, line, EPD_DRAW_ALIGN_LEFT, false);
+    ui_text(fb, area.x + 28, area.y + 68, 20, line, EPD_DRAW_ALIGN_LEFT, false);
     snprintf(line, sizeof(line), "%s", s_status.cur_name);
-    while (*line && ttf_text_width_px(ui_text_effective_px(19), line) > area.width - 280) {
+    while (*line && ttf_text_width_px(ui_text_effective_px(20), line) > area.width - 280) {
         size_t n = strlen(line) - 1;
         while (n && ((unsigned char)line[n] & 0xc0) == 0x80) --n;
         line[n] = 0;
     }
-    ui_text(fb, area.x + 28, area.y + 108, 19, line[0] ? line : "Chưa có tệp nào đang truyền", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text(fb, area.x + 28, area.y + 108, 20, line[0] ? line : "Chưa có tệp đang truyền", EPD_DRAW_ALIGN_LEFT, false);
     snprintf(line, sizeof(line), "%.1f / %.1f MB", s_status.cur_bytes / 1048576.0, s_status.cur_total / 1048576.0);
-    ui_text(fb, area.x + area.width - 28, area.y + 108, 19, line, EPD_DRAW_ALIGN_RIGHT, false);
+    ui_text(fb, area.x + area.width - 28, area.y + 108, 20, line, EPD_DRAW_ALIGN_RIGHT, false);
     EpdRect track = {area.x + 28, area.y + 150, area.width - 56, 10};
     ui_draw_round_rect(fb, track, 2, 0x40);
     if (s_status.cur_total) {
@@ -828,10 +828,10 @@ static void draw_status(uint8_t* fb) {
     char capacity[112];
     if (s_media_lost) snprintf(capacity, sizeof(capacity), "Thẻ nhớ đã tháo, bộ nhớ ngừng hoạt động");
     else snprintf(capacity, sizeof(capacity), "%s · Còn trống %.1f MB%s", s_root.is_flash ? "Bộ nhớ trong" : "Thẻ nhớ",
-                  s_free / 1048576.0, s_root.is_flash ? " · Mỗi tệp ≤ 1 MB" : "");
-    ui_text(fb, area.x + 28, area.y + 190, 18, capacity, EPD_DRAW_ALIGN_LEFT, false);
-    ui_text(fb, area.x + 28, area.y + 228, 18,
-            s_status.last_error != ESP_OK ? "Truyền chưa xong, kiểm tra mạng rồi thử lại" : "Tệp trùng tên sẽ bị ghi đè; xong sẽ tự cập nhật kệ sách",
+                  s_free / 1048576.0, s_root.is_flash ? " · ≤ 1 MB/tệp" : "");
+    ui_text(fb, area.x + 28, area.y + 190, 20, capacity, EPD_DRAW_ALIGN_LEFT, false);
+    ui_text(fb, area.x + 28, area.y + 228, 20,
+            s_status.last_error != ESP_OK ? "Truyền lỗi, kiểm tra mạng rồi thử lại" : "Tệp trùng tên sẽ ghi đè; xong tự cập nhật kệ",
             EPD_DRAW_ALIGN_LEFT, false);
 }
 
@@ -866,10 +866,10 @@ static void render_content(app_ctx_t* ctx, uint8_t* fb) {
         ui_text(fb, 42, 450, 20, "Vị trí lưu trữ tệp", EPD_DRAW_ALIGN_LEFT, false);
         ui_fill_round_rect(fb, (EpdRect){36, 478, 612, 206}, 24, UI_GRAY_WHITE);
         ui_text(fb, 64, 510, 27, "books", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 64, 553, 19, "Sách định dạng EPUB, TXT", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 64, 553, 20, "Sách định dạng EPUB, TXT", EPD_DRAW_ALIGN_LEFT, false);
         ui_hairline(fb, 580, 64, 556, 0xb0);
         ui_text(fb, 64, 597, 27, "fonts", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 64, 640, 19, "Phông chữ định dạng TTF, OTF", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 64, 640, 20, "Phông chữ định dạng TTF, OTF", EPD_DRAW_ALIGN_LEFT, false);
 
         ui_text(fb, 42, 740, 20, "Hoàn tất truyền dữ liệu", EPD_DRAW_ALIGN_LEFT, false);
         ui_fill_round_rect(fb, (EpdRect){36, 766, 612, 147}, 24, UI_GRAY_WHITE);
@@ -893,15 +893,15 @@ static void render_content(app_ctx_t* ctx, uint8_t* fb) {
     if (!name[0]) snprintf(name, sizeof(name), "%s", s_mode == READ_PICO_TRANSFER_MODE_AP ? READ_PICO_TRANSFER_SSID : "WiFi đã lưu");
     fit_label(name, 26, 420);
     ui_text_box(fb,(EpdRect){66,180,552,40},26,name,EPD_DRAW_ALIGN_LEFT,false);
-    ui_text_box(fb,(EpdRect){66,224,552,28},19,
+    ui_text_box(fb,(EpdRect){66,222,552,30},20,
             s_mode == READ_PICO_TRANSFER_MODE_AP ? "Mạng mở · Không mật khẩu" :
-            s_status.network_ready ? "Máy đã kết nối; điện thoại cần cùng mạng" :
+            s_status.network_ready ? "Máy đã nối; điện thoại cần cùng mạng" :
             s_start_pending || s_status.state == READ_PICO_TRANSFER_STARTING ? "Đang kết nối WiFi đã lưu…" :
             s_status.wifi_configured ? "Đã lưu, chưa kết nối" : "Chưa chọn WiFi",
             EPD_DRAW_ALIGN_LEFT, false);
-    ui_text_box(fb,(EpdRect){66,260,552,26},18,s_status.network_ready?"Dịch vụ đã bật":"Đang chuẩn bị",EPD_DRAW_ALIGN_LEFT,false);
+    ui_text_box(fb,(EpdRect){66,258,552,30},20,s_status.network_ready?"Dịch vụ đã bật":"Đang chuẩn bị",EPD_DRAW_ALIGN_LEFT,false);
     int url_px = UI_PX_CAPTION;
-    while (url_px > 14 && ttf_text_width_px(url_px, s_status.url) > 560) --url_px;
+    while (url_px > 18 && ttf_text_width_px(url_px, s_status.url) > 560) --url_px;
     if (s_status.network_ready && s_qr_ready)
         ui_wifi_qr_draw(fb, (EpdRect){222, 330, 240, 240});
     else {

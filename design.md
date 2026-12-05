@@ -80,3 +80,18 @@ Hệ thống thiết kế độc bản (**single source of truth**) cho `zOnhand
 - **Trình Đọc `Chia sẻ Mực` (`app_book.c`, `READER_PANEL_SHARE_INK`):**
   - Thanh công cụ dưới cùng mở rộng thành 3 nút `Nghe TTS | Hỏi AI | Chia sẻ Mực`.
   - Bảng sheet chia sẻ 2 tab (**`Chia sẻ Sách`** | **`Trích dẫn hay`**) rút câu trích văn học thực từ trang đang mở (`extract_page_quote_candidates`), đọc tên sách sạch (`Dế Mèn Phiêu Lưu Ký`), **không gọi mạng trong lúc đọc**: cho phép đẩy nhanh vào Hộp gửi ngoại tuyến (`zink_space_enqueue_*`) hoặc chuyển sang `app_ink_space` biên tập trước khi đăng.
+
+## Chuẩn Tỷ Lệ Chữ & Độ Nét 4.7" ~297 PPI (`v0.0.9` — Hallmark Ergonomic Scale `>= 1.5x`)
+- **Nguyên tắc vật lý (~11.7 px/mm):** Trên màn E-Ink 4.7" (`684×1216`), mọi chữ UI `< 20px` đều gây mỏi mắt/mờ nét; toàn bộ giao diện sử dụng hệ token khóa `UI_TYPE_*` & `UI_ICON_SZ_*` trong `ui_zen_theme.h`:
+  - `UI_TYPE_MICRO = 20px` (eyebrow, kicker, metadata — thay 10–14px cũ)
+  - `UI_TYPE_CAPTION = 23px` (nhãn đáy nav `24px`, giờ/tác giả/mô tả ngắn — thay 14–16px)
+  - `UI_TYPE_BODY = 28px` (nội dung thẻ, nút chính, danh sách — thay 17–20px)
+  - `UI_TYPE_SUBHEAD = 34px` (tiêu đề thẻ, tên sách, nút hành động lớn — thay 21–25px)
+  - `UI_TYPE_TITLE = 44px` (tiêu đề trang / modal — thay 28–34px)
+  - `UI_TYPE_DISPLAY = 56px` (masthead tạp chí, lời chào lớn, chỉ số chính — thay 34–46px)
+  - Icon tokens: `UI_ICON_SZ_SM = 28px`, `UI_ICON_SZ_MD = 36px`, `UI_ICON_SZ_LG = 44px`, `UI_ICON_SZ_NAV = 52px` (Thanh điều hướng dưới cùng).
+- **Kỹ thuật chống mảnh & chống răng cưa (`ttf_aa_tone.h`, `ui_font.c`, `tools/gen_ui_icons.py`):**
+  - Bảng gamma E-Ink `0.52` (`ttf_aa_coverage`) đẩy mép chống răng cưa xám nhạt thành nét mực đen chắc, giữ nguyên nền trắng sạch.
+  - Bồi nét vector tự nhiên FreeType (`FT_Outline_EmboldenXY` adaptive `3..5` bước cho UI trong `ui_font.c` & `ttf_set_stroke_adjust_fine(4)` cho phông hệ thống ngoài SD).
+  - Tăng bề dày nét SVG trước khi supersample `gen_ui_icons.py` (`Phosphor x1.25`, `Lucide/Tabler x1.20` `>= 2.35`, `duotone opacity 0.40`).
+- **Biểu tượng Đèn Bàn Học (`UI_ICON_PH_LAMP_*`):** Thay biểu tượng đèn ngủ dây giật thành đèn bàn học gập khớp cổ điển (chân đế bàn phẳng, 2 khớp khuỷu tay, chụp đèn nón hướng chéo xuống góc phải kèm 3 tia sáng đọc sách).

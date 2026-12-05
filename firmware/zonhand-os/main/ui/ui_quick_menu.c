@@ -78,7 +78,7 @@ bool ui_quick_menu_draw_button(uint8_t *fb,unsigned i,bool enabled,bool pressed,
     if(s_key_pixels&&s_frame==fb&&s_rotation==epd_get_rotation())restore_tile(fb,r,s_key_pixels+i*KEY_BYTES);else solid_key(fb,i);
     // 与Pico相同：启用只改变状态点，保留原玻璃底图和黑色图标。
     // Like Pico, activation changes only the badge, retaining refracted glass and the black icon.
-    ui_draw_icon(fb,cx,cy,40,icons[i],UI_GRAY_BLACK);
+    ui_draw_icon(fb,cx,cy,48,icons[i],UI_GRAY_BLACK);
     if(enabled){epd_fill_circle(cx+22,cy-22,5,UI_GRAY_WHITE,fb);epd_draw_circle(cx+22,cy-22,5,0x50,fb);}
     if(pressed){epd_draw_circle(cx,cy,rad-7,UI_GRAY_BLACK,fb);epd_draw_circle(cx,cy,rad-8,UI_GRAY_BLACK,fb);}
 #else

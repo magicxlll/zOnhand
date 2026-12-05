@@ -684,8 +684,8 @@ def render_icon(name: str) -> Image.Image:
 
         if elem_fill != "none":
             opacity = float(attrs.get("opacity", attrs.get("fill-opacity", "1.0")))
-            # Boost subtle 0.2 Phosphor duotone secondary tone to 0.36 (~5/15 nibble) for crisp E-Ink contrast
-            eff_alpha = 0.36 if opacity <= 0.25 else opacity
+            # Boost subtle 0.2 Phosphor duotone secondary tone to 0.40 (~6/15 nibble) for crisp E-Ink contrast
+            eff_alpha = 0.40 if opacity <= 0.25 else opacity
             rule = attrs.get("fill-rule", "nonzero")
             layer = _rasterize_filled_subpaths(subpaths, scale, side, rule)
             if eff_alpha < 0.999:
@@ -695,6 +695,11 @@ def render_icon(name: str) -> Image.Image:
 
         if elem_stroke != "none":
             sw = float(attrs.get("stroke-width", stroke_width))
+            # Optically thicken strokes on 4.7" ~297 PPI E-Ink so stems stay crisp and never break up
+            if viewbox >= 128.0:
+                sw = sw * 1.25
+            elif viewbox <= 32.0:
+                sw = max(sw * 1.2, 2.35)
             width = max(1, int(round(sw * scale)))
             radius = width / 2.0
             for points, closed in subpaths:

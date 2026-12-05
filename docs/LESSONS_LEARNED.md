@@ -118,6 +118,18 @@
     - **RCA:** Trên phần cứng thật Metalio E-Ink 4.7 Plus qua cầu nối `USB JTAG/serial debug unit (COM5)` (và các dây cáp USB dài hơn chuẩn ngắn), tốc độ cao `460,800 baud` trong Web Serial (`esptool-js`) gây mất đồng bộ gói SLIP/timeout nên quá trình ghi Flash thất bại, dù kết nối ban đầu vẫn nhận chip; hạ về **`115,200 baud (Stub)`** giúp nạp trọn bộ `zOnhand OS` thành công ổn định 100%.
     - **Quy chuẩn:** Mọi Web Serial Flasher nhắm tới ESP32-S31 / Metalio E-Ink **bắt buộc đặt `115,200 baud (Stub)` làm tùy chọn mặc định (`selected`) và fallback**, đồng thời ghi chú rõ tốc độ `460,800` chỉ là chế độ thử nghiệm và dễ lỗi trên cáp dài.
 
+30. **Ngăn Panic Reboot lwIP Khi Gọi HTTP Ngoại Tuyến & Cấp Stack Worker PSRAM Từ NVS `[GLOBAL:security]` (`2026-12-06`)**:
+    - **RCA:** Trên máy thật Metalio 4.7 Plus, vào `Không Gian Mực` hoặc bật `TTS` khi chưa kết nối Wi-Fi làm `esp_http_client` / `getaddrinfo` chạy trước khi `netif`/Wi-Fi sẵn sàng dẫn tới treo/panic reboot; ngoài ra FreeRTOS task đặt stack trên PSRAM (`tts_worker` / `studio_worker`) không được phép gọi API `nvs_*` trực tiếp (gây crash/lỗi Flash cache) và `rename(tmp, final)` trên FatFS/LittleFS ESP-IDF thất bại nếu không `unlink(final)` trước.
+    - **Quy chuẩn:** Mọi lời gọi HTTP client trên firmware phải kiểm tra `network_ready` trước khi chạm socket/DNS; đọc cấu hình NVS (tên Wi-Fi, tùy chọn âm thanh) phải thực hiện sẵn trên `main_task` (internal RAM) rồi truyền qua biến tĩnh/PSRAM sang worker; và lưu tệp atomic luôn gọi `unlink(final_path)` trước `rename(tmp_path, final_path)`.
+
+31. **Phối Hợp I2S Slave Duplex TX+RX, BH1098G P14 Reset & Deferred `PA_EN` Cho Âm Thanh Metalio 4.7 Plus `[GLOBAL:audio]` (`2026-12-06`)**:
+    - **RCA:** Khởi tạo `I2S_NUM_0` ở mode TX đơn hoặc mở I2S trước khi module Bluetooth/Amp phụ **BH1098G** chuyển sang chế độ I2S (`AT+RX=2`/`AT+MODE=1`) dễ khiến thiếu đồng bộ BCLK/WS (tĩnh âm dù pipeline báo đang phát), phản hồi UART từ BH1098G có thể kết thúc chỉ bằng `\r`, và bật `NS4150B PA_EN` trước khi có frame PCM thực gây tiếng bụp loa. Ngoài ra việc `app_loop` cắt Wi-Fi do idle timeout làm đứt luồng TTS online giữa chừng.
+    - **Quy chuẩn:** Mở `I2S_NUM_0` ở chế độ **`I2S_ROLE_SLAVE` Duplex TX+RX** (`dma_desc_num=6`, `dma_frame_num=240`, 32-bit stereo, `I2S_MCLK_MULTIPLE_256`, `left_align=true`), tách dòng UART theo cả `\r` lẫn `\n`, reset chu kỳ nguồn `TCA P14` (`2000ms LOW -> 700ms HIGH`) khi retry AT, cấu hình BH1098G **trước** khi mở kênh I2S, chỉ bật `PA_EN` tại lần ghi PCM khác 0 đầu tiên, giữ Wi-Fi không bị cắt khi `ztts_is_active()`, và dùng Google Translate TTS (`client=tw-ob`) làm fallback online độc lập.
+
+32. **Chuẩn Hóa Đọc Rõ E-Ink 4.7" ~297 PPI: Gamma LUT `0.52`, Embolden Nét Chữ & Sàn Kích Thước `>= 20px` `[GLOBAL:uiux]` (`2026-12-06`)**:
+    - **RCA:** Trên màn hình E-Ink 4.7" độ phân giải `684×1216` (~297 PPI), font `11–18px` dùng thang AA tuyến tính cùng nét gốc mảnh bị nhạt viền (anti-aliased pixel xám nhạt biến thành lỗ hổng răng cưa) và chữ quá nhỏ khó đọc bằng mắt thường; việc cắt chuỗi bằng `fit()` theo byte không chừa hậu tố gây cụt giữa từ (`"tim ng"`).
+    - **Quy chuẩn:** Khóa sàn **tối thiểu `>= 20px`** cho mọi chữ UI chính/phụ, icon Bottom Nav `52px` kèm nhãn `24px`, áp dụng **LUT AA `gamma = 0.52`** (`ttf_aa_tone.h`) kết hợp `FT_Outline_Embolden` nhẹ ở ngữ cảnh UI hệ thống (tắt ở thân sách đang đọc để bảo toàn kiểu chữ sách), tăng độ dày stroke SVG icon (`>= 2.35px` / `x1.25`), nâng độ tương phản viền/nhãn nền sáng ở bảng monochrome lên `<= 0x60` (`UI_PRESS_CHARCOAL`/`UI_PRESS_BORDER`), và luôn cắt chữ thừa bằng helper `fit_ellipsis()` tại ranh giới từ UTF-8.
+
 
 
 

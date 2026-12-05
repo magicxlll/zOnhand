@@ -41,6 +41,7 @@ static bool s_storage_loaded = false;
 #include "esp_random.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "read_pico_transfer.h"
 #else
 #include <curl/curl.h>
 #endif
@@ -161,6 +162,7 @@ static bool write_atomic_blob(const char *name, const void *data, size_t len) {
         unlink(tmp_path);
         return false;
     }
+    unlink(final_path);
     if (rename(tmp_path, final_path) != 0) {
         unlink(tmp_path);
         return false;
@@ -693,12 +695,23 @@ static size_t curl_write_cb(void *ptr, size_t size, size_t nmemb, void *userdata
 }
 #endif
 
+bool zink_space_network_ready(void) {
+#if defined(ESP_PLATFORM) && !defined(ZONHAND_SIM) && !defined(ZONHAND_HOST_TEST)
+    read_pico_transfer_status_t st = {0};
+    read_pico_transfer_get_status(&st);
+    return st.network_ready;
+#else
+    return true;
+#endif
+}
+
 static int http_request_json(const char *method, const char *path_and_query,
                              const char *body_json, const char *idem_key,
                              char *resp_out, size_t resp_cap, int *http_status_out) {
     if (http_status_out) *http_status_out = 0;
     if (!resp_out || resp_cap < 4) return -1;
     resp_out[0] = '\0';
+    if (!zink_space_network_ready()) return -1;
 
     char url[512];
     snprintf(url, sizeof(url), "%s%s", zink_space_api_base_url(), path_and_query);
@@ -707,7 +720,7 @@ static int http_request_json(const char *method, const char *path_and_query,
 #if defined(ESP_PLATFORM) && !defined(ZONHAND_SIM) && !defined(ZONHAND_HOST_TEST)
     esp_http_client_config_t cfg = {
         .url = url,
-        .timeout_ms = 8000,
+        .timeout_ms = 5000,
         .event_handler = esp_http_evt,
         .user_data = &hb,
         .crt_bundle_attach = esp_crt_bundle_attach,
@@ -915,6 +928,18 @@ zink_sync_status_t zink_space_sync_and_fetch(zink_feed_mode_t mode, const char *
         return st;
     }
 
+    if (s_outbox) {
+        for (uint16_t i = 0; i < s_outbox->count; ++i) {
+            if (s_outbox->entries[i].state == ZINK_OUTBOX_PENDING) st.outbox_pending++;
+            else if (s_outbox->entries[i].state == ZINK_OUTBOX_DEAD_LETTER) st.outbox_dead_letter++;
+        }
+    }
+    if (!zink_space_network_ready()) {
+        st.using_cached_offline = true;
+        snprintf(st.status_msg, sizeof(st.status_msg), "Ngoại tuyến · Bật Wi-Fi để đồng bộ Mực");
+        return st;
+    }
+
     char *resp = (char *)alloc_psram_zero(ZINK_MAX_RESP_BYTES + 1u);
     if (!resp) {
         st.using_cached_offline = true;
@@ -934,7 +959,7 @@ zink_sync_status_t zink_space_sync_and_fetch(zink_feed_mode_t mode, const char *
             int n = -1;
             for (int try_idx = 0; try_idx < 2; ++try_idx) {
                 n = send_outbox_entry(e, resp, ZINK_MAX_RESP_BYTES, &http_status);
-                if (n >= 0 && http_status > 0 && http_status < 500) break;
+                if (http_status == 0 || (n >= 0 && http_status < 500)) break;
             }
             if (http_status == 401) {
                 /* Token rotated/expired — re-bootstrap once */
@@ -962,6 +987,8 @@ zink_sync_status_t zink_space_sync_and_fetch(zink_feed_mode_t mode, const char *
         save_outbox();
     }
 
+    st.outbox_pending = 0;
+    st.outbox_dead_letter = 0;
     if (s_outbox) {
         for (uint16_t i = 0; i < s_outbox->count; ++i) {
             if (s_outbox->entries[i].state == ZINK_OUTBOX_PENDING) st.outbox_pending++;
@@ -969,7 +996,7 @@ zink_sync_status_t zink_space_sync_and_fetch(zink_feed_mode_t mode, const char *
         }
     }
 
-    if (fetch_feed) {
+    if (fetch_feed && net_ok) {
         static const char *const mode_names[5] = { "new", "liked", "random", "category", "quote" };
         const char *mname = mode_names[(unsigned)mode < 5u ? (unsigned)mode : 0u];
         char qpath[384];
@@ -996,7 +1023,7 @@ zink_sync_status_t zink_space_sync_and_fetch(zink_feed_mode_t mode, const char *
         int len = -1;
         for (int try_idx = 0; try_idx < 2; ++try_idx) {
             len = http_request_json("GET", qpath, NULL, NULL, resp, ZINK_MAX_RESP_BYTES, &http_status);
-            if (len > 0 && http_status >= 200 && http_status < 300) break;
+            if (http_status == 0 || (len > 0 && http_status >= 200 && http_status < 300)) break;
         }
         if (len > 0 && http_status >= 200 && http_status < 300) {
             zink_book_post_t *parsed = (zink_book_post_t *)alloc_psram_zero(sizeof(zink_book_post_t) * ZINK_FEED_PAGE_LIMIT);
@@ -1045,6 +1072,10 @@ zink_sync_status_t zink_space_sync_and_fetch(zink_feed_mode_t mode, const char *
             snprintf(st.status_msg, sizeof(st.status_msg),
                      "Không gian Mực — bản đã lưu (ngoại tuyến)");
         }
+    } else if (fetch_feed && !net_ok) {
+        st.using_cached_offline = true;
+        snprintf(st.status_msg, sizeof(st.status_msg),
+                 "Không gian Mực — máy chủ chưa phản hồi");
     } else {
         st.online_ok = net_ok;
         st.using_cached_offline = !net_ok;

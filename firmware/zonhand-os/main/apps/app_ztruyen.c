@@ -390,8 +390,8 @@ static void render_browse(uint8_t *fb) {
     char mode_lbl[96];
     snprintf(mode_lbl, sizeof(mode_lbl), "KHÁM PHÁ · %s · %s",
              s_active_source, is_lan ? "LAN (C)" : "Z-Hub");
-    ui_text_fixed_ink_vc(fb, 36, 86, 15, mode_lbl, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
-    ui_text_fixed_vc(fb, 36, 122, 40, "Khám Phá", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text_fixed_ink_vc(fb, 36, 80, 20, mode_lbl, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+    ui_text_fixed_vc(fb, 36, 120, 42, "Khám Phá", EPD_DRAW_ALIGN_LEFT, false);
 
     ui_press_draw_icon_stamp(fb, src_btn_rect(), UI_ICON_TB_LIST_TREE, false);
     ui_press_draw_icon_stamp(fb, mode_badge_rect(), UI_ICON_TB_WIFI, is_lan);
@@ -416,7 +416,7 @@ static void render_browse(uint8_t *fb) {
                                      UI_PRESS_WASH, UI_PRESS_BORDER);
             ui_press_draw_diamond_mark(fb, UI_LOCK_WIDTH / 2, 364, 7, UI_PRESS_CHARCOAL);
             ui_text_fixed_vc(fb, 342, 418, 24, "Chưa tải danh sách Google Drive", EPD_DRAW_ALIGN_CENTER, false);
-            ui_text_fixed_ink_vc(fb, 342, 458, 19, "Chạm thanh tìm kiếm để nhập Folder ID",
+            ui_text_fixed_ink_vc(fb, 342, 460, 20, "Chạm thanh tìm kiếm để nhập Folder ID",
                                  EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
         } else {
             for (int r = 0; r < ZT_GDRIVE_PER_PAGE; ++r) {
@@ -433,7 +433,7 @@ static void render_browse(uint8_t *fb) {
                 ui_text_box(fb, (EpdRect){ row.x + 108, row.y + 12, row.width - 232, 38 },
                             22, gf->name, EPD_DRAW_ALIGN_LEFT, false);
                 if (gf->size_hint[0]) {
-                    ui_text_fixed_ink_vc(fb, row.x + 108, row.y + 62, 17, gf->size_hint,
+                    ui_text_fixed_ink_vc(fb, row.x + 108, row.y + 62, 20, gf->size_hint,
                                          EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
                 }
                 ui_press_draw_btn(fb, (EpdRect){ row.x + row.width - 112, row.y + 23, 98, 44 },
@@ -462,7 +462,7 @@ static void render_browse(uint8_t *fb) {
                                      UI_PRESS_WASH, UI_PRESS_BORDER);
             ui_press_draw_diamond_mark(fb, UI_LOCK_WIDTH / 2, 364, 7, UI_PRESS_CHARCOAL);
             ui_text_fixed_vc(fb, 342, 418, 24, "Chưa có truyện nào ở mục này", EPD_DRAW_ALIGN_CENTER, false);
-            ui_text_fixed_ink_vc(fb, 342, 458, 19, "Nhấn nút Làm mới (góc trên phải) để tải từ Z-Hub",
+            ui_text_fixed_ink_vc(fb, 342, 460, 20, "Nhấn Làm mới (trên phải) để tải từ Z-Hub",
                                  EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
         } else {
             for (int slot = 0; slot < ZT_BOOKS_PER_PAGE; ++slot) {
@@ -479,18 +479,18 @@ static void render_browse(uint8_t *fb) {
                 /* Right Editorial Metadata */
                 int rx = card.x + 142;
                 int rw = card.width - 160;
-                ui_text_fixed_ink_vc(fb, rx, card.y + 26, 15,
+                ui_text_fixed_ink_vc(fb, rx, card.y + 22, 20,
                                      s_tab == ZT_TAB_COMIC ? "TRUYỆN TRANH · 16-GRAY" : "TRUYỆN CHỮ · Z-HUB",
                                      EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
-                ui_text_box(fb, (EpdRect){ rx, card.y + 44, rw, 52 }, 24, bk->title, EPD_DRAW_ALIGN_LEFT, false);
-                ui_text_box(fb, (EpdRect){ rx, card.y + 98, rw, 28 }, 18,
+                ui_text_box(fb, (EpdRect){ rx, card.y + 38, rw, 52 }, 26, bk->title, EPD_DRAW_ALIGN_LEFT, false);
+                ui_text_box(fb, (EpdRect){ rx, card.y + 92, rw, 30 }, 20,
                             bk->author[0] ? bk->author : s_active_source, EPD_DRAW_ALIGN_LEFT, false);
-                ui_zen_draw_hairline(fb, rx, card.y + 132, rw);
+                ui_zen_draw_hairline(fb, rx, card.y + 128, rw);
 
-                ui_press_draw_btn(fb, (EpdRect){ rx, card.y + 144, 108, 38 },
+                ui_press_draw_btn(fb, (EpdRect){ rx, card.y + 138, 114, 44 },
                                   "Đọc", UI_ICON_BOOK_OPEN, true);
                 if (bk->latest_chapter[0]) {
-                    ui_text_box(fb, (EpdRect){ rx + 118, card.y + 146, rw - 164, 34 }, 17,
+                    ui_text_box(fb, (EpdRect){ rx + 124, card.y + 142, rw - 170, 36 }, 20,
                                 bk->latest_chapter, EPD_DRAW_ALIGN_LEFT, false);
                 }
                 ui_press_draw_arrow_right(fb, card.x + card.width - 54, card.y + 163, 34, UI_PRESS_CHARCOAL);
@@ -582,7 +582,7 @@ static void render_detail(uint8_t *fb) {
     ui_pager_draw_at(fb, pg, s_detail_page, pages, false, UI_PAGER_NONE, 1006);
 
     if (s_status_msg[0]) {
-        ui_text_box(fb, (EpdRect){ 36, 1054, UI_LOCK_WIDTH - 72, 34 }, 19, s_status_msg,
+        ui_text_box(fb, (EpdRect){ 36, 1054, UI_LOCK_WIDTH - 72, 34 }, 20, s_status_msg,
                     EPD_DRAW_ALIGN_CENTER, false);
     }
     ui_nav_draw(fb, -1);
@@ -634,7 +634,7 @@ static void render_reader(uint8_t *fb) {
     ui_zen_draw_pebble_badge(fb, (EpdRect){ 534, 1004, 114, 46 }, "Ch.Sau >", true);
 
     if (s_status_msg[0]) {
-        ui_text_box(fb, (EpdRect){ 36, 1054, UI_LOCK_WIDTH - 72, 34 }, 19, s_status_msg,
+        ui_text_box(fb, (EpdRect){ 36, 1054, UI_LOCK_WIDTH - 72, 34 }, 20, s_status_msg,
                     EPD_DRAW_ALIGN_CENTER, false);
     }
     ui_nav_draw(fb, -1);
