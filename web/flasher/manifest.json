@@ -14,15 +14,15 @@
       "file": "zOnhand_metalio47_firmware.bin",
       "path": "./releases/zOnhand_metalio47_firmware.bin",
       "offset": "0x10000",
-      "size": 4791952,
-      "sha256": "8d974249adab694c72ae8e0efa5b31f9507680ee85a1ba14293a7dadccf56712"
+      "size": 4832960,
+      "sha256": "843bb519b0c9f691a8845a354c68b72ceea979149377ed1f86d05b0dbdc3ccdb"
     },
     "full": {
       "file": "zOnhand_metalio47_full.bin",
       "path": "./releases/zOnhand_metalio47_full.bin",
       "offset": "0x0",
-      "size": 4857488,
-      "sha256": "4f4bd4a835c5fdf5ec24ad6a5bc73da8058da4a556f2a540dcebec9d39202d26"
+      "size": 4898496,
+      "sha256": "9f33072c7f69c21a501edfcf0f07c8ad7df654a1cf551a7b5f376c944f89e8b6"
     },
     "bootloader": {
       "file": "bootloader.bin",

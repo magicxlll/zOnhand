@@ -108,7 +108,7 @@ echo "==> [3/5] Building zonhand_sim..."
 make -C "$SIM_DIR" -j"$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
 
 echo "==> [4/5] Running zonhand_sim --test..."
-rm -rf "$QA_DIR/nvs" "$SD_DIR/.zonhand/ink_space" && mkdir -p "$QA_DIR/nvs"
+rm -rf "$QA_DIR/nvs" "$SD_DIR/.zonhand/ink_space" "$SD_DIR/.zonhand/packs" "$SD_DIR/.zonhand/state" && mkdir -p "$QA_DIR/nvs"
 (
     cd "$SIM_DIR"
     ZONHAND_NVS_DIR="$QA_DIR/nvs" \
@@ -155,6 +155,10 @@ expected_bmps = [
     "29_tactile_ink_detail.bmp",
     "30_tang_thu_100.bmp",
     "31_tactile_tang_thu.bmp",
+    "32_pack_store.bmp",
+    "33_ext_tang_thu.bmp",
+    "34_tactile_pack_store.bmp",
+    "35_tactile_ext_tang_thu.bmp",
 ]
 for name in expected_bmps:
     p = qa / name

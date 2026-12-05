@@ -174,6 +174,11 @@ void ui_press_sanitize_cover_title(char *buf, size_t cap);
 /// Crisp physical cover drop shadow (down + right offset in soft 16-gray ink).
 void ui_press_draw_cover_shadow(uint8_t *fb, EpdRect box, int offset);
 
+/// Shared 2bpp 64x64 E-Ink raster blitter used by both Core 100 badges and External .zpk sprites.
+void ui_press_draw_raw2bpp_64(uint8_t *fb, int cx, int cy, int draw_size,
+                              const uint8_t *raw_1024, bool is_unique,
+                              bool locked, bool inverted);
+
 /// Bespoke 100-badge PackBits 2bpp E-Ink raster blitter (supports scaling, locked ghost, and safe inversion).
 void ui_press_draw_badge_100(uint8_t *fb, int cx, int cy, int draw_size,
                              uint8_t badge_id, bool locked, bool inverted);

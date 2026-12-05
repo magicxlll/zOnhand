@@ -15,6 +15,7 @@ import {
   getComicStrip,
 } from "./src/sources_adapter.js";
 import { createPlanCBridge } from "./src/plan_c_bridge.js";
+import { createPacksAdapter } from "./src/packs_adapter.js";
 
 const CORS_HEADERS = Object.freeze({
   "Access-Control-Allow-Origin": "*",
@@ -59,7 +60,14 @@ export function createGatewayApp({
   wsFactory = null,
   runtime = "cloudflare-worker",
   bridgeBaseUrl = "",
+  readPackDistFile = null,
+  packsUpstreamBase = "",
 } = {}) {
+  const packsAdapter = createPacksAdapter({
+    readDistFile: readPackDistFile,
+    upstreamBase: packsUpstreamBase,
+    fetchFn,
+  });
   return {
     async fetch(request, env = {}) {
       const method = request.method.toUpperCase();
@@ -231,7 +239,22 @@ export function createGatewayApp({
           });
         }
 
-        // 11. Plan C LAN Bridge endpoints (Z-Truyen shelf_server.dart)
+        // 11. External Content Packs (.zpk catalog & binary download -> microSD)
+        if (method === "GET" && (path === "/api/eink/packs/catalog" || path === "/v1/packs/catalog")) {
+          const result = await packsAdapter.getCatalog(env);
+          return jsonResponse(result);
+        }
+        if (method === "GET" && (path.startsWith("/api/eink/packs/") || path.startsWith("/v1/packs/"))) {
+          const prefix = path.startsWith("/api/eink/packs/") ? "/api/eink/packs/" : "/v1/packs/";
+          const filePart = path.slice(prefix.length);
+          const packRes = await packsAdapter.getPackBinary(filePart, env);
+          return new Response(packRes.body, {
+            status: packRes.status,
+            headers: withCors(packRes.headers),
+          });
+        }
+
+        // 12. Plan C LAN Bridge endpoints (Z-Truyen shelf_server.dart)
         if (path.startsWith("/api/eink/bridge/")) {
           const targetBridgeUrl =
             sp.get("bridgeUrl") || env.LAN_BRIDGE_URL || bridgeBaseUrl || "";

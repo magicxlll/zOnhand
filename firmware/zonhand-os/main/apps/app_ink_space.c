@@ -32,6 +32,7 @@
 #include "../net/zink_space_api.h"
 #include "../net/zink_space_model.h"
 #include "../ui/ui_zen_theme.h"
+#include "../book/zbook_taxonomy.h"
 
 #define INK_POSTS_PER_PAGE   3
 #define INK_LOCAL_BOOKS_MAX 16
@@ -1387,6 +1388,7 @@ static app_redraw_t ink_on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev)
                                                              k_categories[s_comp_cat_idx], s_comp_status,
                                                              s_comp_comment, alias, NULL);
                 if (ok) {
+                    zbook_taxonomy_note_ink_share();
                     s_alias_seed++;
                     s_comp_preview = false;
                     s_mode_tab = 0;

@@ -27,6 +27,7 @@
 #include "ota_update.h"
 #include "ztts_engine.h"
 #include "zink_space_api.h"
+#include "zpack_manager.h"
 #include <sys/stat.h>
 
 static void sim_on_ztruyen_tts(const char *title, const char *text) {
@@ -537,172 +538,193 @@ void vTaskDelay(uint32_t ticks) {
             } else if (s_test_frame == 92) {
                 schedule_injected_tap(190, 815, 2); /* Trang bị lên Trang chủ */
             } else if (s_test_frame == 100) {
-                schedule_injected_tap(342, 178, 2); /* Tab: Dấu Ấn (6x6) */
+                schedule_injected_tap(265, 178, 2); /* Tab 1: Dấu Ấn (6x6) */
             } else if (s_test_frame == 112) {
                 sim_save_screen_bmp("build/qa/12_achievements.bmp");
-                schedule_injected_tap(546, 178, 2); /* Tab: Tàng Thư (100 Huy Hiệu) */
+                schedule_injected_tap(418, 178, 2); /* Tab 2: Tàng Thư (100 Huy Hiệu) */
             } else if (s_test_frame == 124) {
                 sim_save_screen_bmp("build/qa/30_tang_thu_100.bmp");
+                printf("[Test] 1d. Opening Kho Gói Mở Rộng & downloading pack from Z-Hub...\n");
+                schedule_injected_tap(571, 178, 2); /* Tab 3: Kho Gói */
+            } else if (s_test_frame == 136) {
+                sim_save_screen_bmp("build/qa/32_pack_store.bmp");
+                schedule_injected_tap(568, 333, 2); /* [Tải về] Pack 0: books.genres.v1 */
+            } else if (s_test_frame == 156) {
+                if (zpack_mounted_count() < 1u) {
+                    fprintf(stderr, "[Test] FAIL: expected >=1 mounted .zpk pack after Z-Hub download\n");
+                    exit(1);
+                }
+                schedule_injected_tap(487, 333, 2); /* [Xem] Pack 0 -> Tab 2 Mở rộng */
+            } else if (s_test_frame == 168) {
+                sim_save_screen_bmp("build/qa/33_ext_tang_thu.bmp");
                 schedule_injected_tap(78, 1150, 2); /* Slot 0: Home */
-            } else if (s_test_frame == 134) {
+            } else if (s_test_frame == 178) {
                 printf("[Test] 2. Opening TTS Player via Hero [TTS] button...\n");
                 app_tts_player_set_source(
                     "Dế Mèn Phiêu Lưu Ký",
                     "Xin chào, đây là trình đọc sách nói zOnhand OS trên Metalio Plus.",
                     false);
                 schedule_injected_tap(380, 812, 2); /* [TTS] under Hero Cover */
-            } else if (s_test_frame == 146) {
+            } else if (s_test_frame == 190) {
                 (void)ztts_play_studio("/sdcard/books/sample_audiobook.mp3",
                                        "/sdcard/books/sample_audiobook.sync.json", NULL);
-            } else if (s_test_frame == 208) {
+            } else if (s_test_frame == 252) {
                 sim_save_screen_bmp("build/qa/04_tts_player.bmp");
                 ztts_stop();
                 unsetenv("ZONHAND_SIM_AUDIO_OUT");
                 printf("[Test] 3. Navigating to Library & Z-Truyen via Ink Rail...\n");
                 schedule_injected_tap(210, 1150, 2); /* Slot 1: Library */
-            } else if (s_test_frame == 224) {
+            } else if (s_test_frame == 268) {
                 sim_save_screen_bmp("build/qa/07_library.bmp");
                 schedule_injected_tap(342, 1150, 2); /* Slot 2: Z-Truyen */
-            } else if (s_test_frame == 272) {
+            } else if (s_test_frame == 316) {
                 sim_save_screen_bmp("build/qa/02_ztruyen.bmp");
                 schedule_injected_tap(606, 1150, 2); /* Slot 4: Settings Root (Hệ Thống) */
-            } else if (s_test_frame == 288) {
+            } else if (s_test_frame == 332) {
                 sim_save_screen_bmp("build/qa/09_settings_root.bmp");
                 printf("[Test] 4. Opening AI Assistant via Control Deck Quick Tile...\n");
                 app_ai_open_with_context(
                     "Đoạn trích mẫu từ Dế Mèn Phiêu Lưu Ký để kiểm thử trợ lý AI.");
                 schedule_injected_tap(342, 220, 2); /* Control Deck Quick Tile 1: Trợ Lý AI */
-            } else if (s_test_frame == 304) {
+            } else if (s_test_frame == 348) {
                 /* Direct open from Quick Tile; wait for AI screen render */
-            } else if (s_test_frame == 320) {
+            } else if (s_test_frame == 364) {
                 sim_save_screen_bmp("build/qa/05_ai_assistant.bmp");
                 schedule_injected_tap(606, 1150, 2); /* Slot 4: Hệ Thống */
-            } else if (s_test_frame == 336) {
+            } else if (s_test_frame == 380) {
                 printf("[Test] 5. Opening 01 Giấy & Ánh Sáng -> Độ đậm mực...\n");
                 schedule_injected_tap(185, 378, 2); /* Bento Group 0: Giấy & Ánh Sáng */
-            } else if (s_test_frame == 352) {
+            } else if (s_test_frame == 396) {
                 schedule_injected_tap(342, 363, 2); /* Row 1: Độ đậm mực & Tương phản */
-            } else if (s_test_frame == 368) {
+            } else if (s_test_frame == 412) {
                 schedule_injected_tap(576, 945, 2); /* Zen Contrast +1 */
-            } else if (s_test_frame == 384) {
+            } else if (s_test_frame == 428) {
                 sim_save_screen_bmp("build/qa/06_settings_zen.bmp");
                 printf("[Test] 6. Opening Kho Tệp via Tủ Sách -> Tile 0...\n");
                 schedule_injected_tap(210, 1150, 2); /* Slot 1: Tủ Sách */
-            } else if (s_test_frame == 400) {
+            } else if (s_test_frame == 444) {
                 schedule_injected_tap(93, 216, 2); /* Tile 0: Kho Tệp */
-            } else if (s_test_frame == 416) {
+            } else if (s_test_frame == 460) {
                 sim_save_screen_bmp("build/qa/08_files.bmp");
                 printf("[Test] 6b. Testing Không Gian Mực (Mực Giấy) via Dock Slot 3...\n");
                 schedule_injected_tap(474, 1150, 2); /* Slot 3: Mực */
-            } else if (s_test_frame == 448) {
+            } else if (s_test_frame == 492) {
                 sim_save_screen_bmp("build/qa/21_ink_space_feed.bmp");
                 schedule_injected_tap(435, 444, 2); /* Card 0 Detail (Cảm nhận) */
-            } else if (s_test_frame == 464) {
+            } else if (s_test_frame == 508) {
                 sim_save_screen_bmp("build/qa/22_ink_space_detail.bmp");
                 schedule_injected_tap(68, 111, 2); /* Back to Feed */
-            } else if (s_test_frame == 480) {
+            } else if (s_test_frame == 524) {
                 schedule_injected_tap(576, 116, 2); /* Header: Chia sẻ */
-            } else if (s_test_frame == 496) {
+            } else if (s_test_frame == 540) {
                 sim_save_screen_bmp("build/qa/23_ink_space_compose.bmp");
                 schedule_injected_tap(68, 111, 2); /* Back to Feed */
-            } else if (s_test_frame == 512) {
+            } else if (s_test_frame == 556) {
                 schedule_injected_tap(472, 116, 2); /* Header: Identity / Privacy */
-            } else if (s_test_frame == 528) {
+            } else if (s_test_frame == 572) {
                 sim_save_screen_bmp("build/qa/24_ink_space_identity.bmp");
                 printf("[Test] 6c. Opening Reader -> Chia sẻ Sách & Trích dẫn hay vào Mực...\n");
                 app_book_request_open_from_home("/sdcard/books/01_de_men_phieu_luu_ky.txt");
                 schedule_injected_tap(210, 1150, 2); /* Slot 1 triggers open_requested_book */
-            } else if (s_test_frame == 568) {
+            } else if (s_test_frame == 612) {
                 schedule_injected_tap(100, 1600, 2); /* UI_KEY_2 -> READER_PANEL_TOOLS */
-            } else if (s_test_frame == 584) {
+            } else if (s_test_frame == 628) {
                 sim_save_screen_bmp("build/qa/25_reader_toolbar_ink.bmp");
                 schedule_injected_tap(558, 1056, 2); /* Toolbar: Chia sẻ Mực */
-            } else if (s_test_frame == 600) {
+            } else if (s_test_frame == 644) {
                 sim_save_screen_bmp("build/qa/26_reader_share_book.bmp");
                 schedule_injected_tap(495, 555, 2); /* Tab 1: Trích dẫn hay */
-            } else if (s_test_frame == 616) {
+            } else if (s_test_frame == 660) {
                 sim_save_screen_bmp("build/qa/27_reader_share_quote.bmp");
                 schedule_injected_tap(500, 1045, 2); /* Enqueue quote post offline */
-            } else if (s_test_frame == 632) {
+            } else if (s_test_frame == 676) {
                 const zink_outbox_queue_t *ob = zink_space_outbox();
                 if (!ob || ob->count == 0) {
                     fprintf(stderr, "[Test] FAIL: expected offline queued quote post in zink_space_outbox\n");
                     exit(1);
                 }
                 schedule_injected_tap(100, 1600, 2); /* Reopen READER_PANEL_TOOLS */
-            } else if (s_test_frame == 648) {
+            } else if (s_test_frame == 692) {
                 schedule_injected_tap(558, 1056, 2); /* Open READER_PANEL_SHARE_INK */
-            } else if (s_test_frame == 664) {
+            } else if (s_test_frame == 708) {
                 schedule_injected_tap(184, 1033, 2); /* Biên tập & Xem trước -> exits Reader into app_ink_space */
-            } else if (s_test_frame == 680) {
+            } else if (s_test_frame == 724) {
                 printf("[Test] 7. Switching to Theme #2 (Phím Nổi) via Settings -> 04 Diện Mạo & Kệ...\n");
                 schedule_injected_tap(606, 1150, 2); /* Slot 4: Settings Root */
-            } else if (s_test_frame == 696) {
+            } else if (s_test_frame == 740) {
                 schedule_injected_tap(499, 568, 2); /* Bento Group 3 (04 Diện Mạo & Kệ) */
-            } else if (s_test_frame == 712) {
+            } else if (s_test_frame == 756) {
                 schedule_injected_tap(342, 281, 2); /* Row 0: Giao diện & Chủ đề */
-            } else if (s_test_frame == 728) {
+            } else if (s_test_frame == 772) {
                 sim_save_screen_bmp("build/qa/14_theme_picker.bmp");
                 schedule_injected_tap(342, 790, 2); /* Tap Phím Nổi preview card */
-            } else if (s_test_frame == 744) {
+            } else if (s_test_frame == 788) {
                 if (app_settings_ui_theme() != APP_UI_THEME_TACTILE_DECK) {
                     fprintf(stderr, "[Test] FAIL: expected APP_UI_THEME_TACTILE_DECK after tapping Theme #2 card\n");
                     exit(1);
                 }
                 schedule_injected_tap(78, 1150, 2); /* Slot 0: Phím Nổi Home */
-            } else if (s_test_frame == 762) {
+            } else if (s_test_frame == 806) {
                 sim_save_screen_bmp("build/qa/15_tactile_home.bmp");
                 schedule_injected_tap(606, 1150, 2); /* Slot 4: Phím Nổi Settings */
-            } else if (s_test_frame == 778) {
+            } else if (s_test_frame == 822) {
                 sim_save_screen_bmp("build/qa/16_tactile_settings.bmp");
                 schedule_injected_tap(210, 1150, 2); /* Slot 1: Phím Nổi Library */
-            } else if (s_test_frame == 794) {
+            } else if (s_test_frame == 838) {
                 sim_save_screen_bmp("build/qa/17_tactile_library.bmp");
                 schedule_injected_tap(93, 216, 2); /* Tile 0: Phím Nổi Kho Tệp */
-            } else if (s_test_frame == 810) {
+            } else if (s_test_frame == 854) {
                 sim_save_screen_bmp("build/qa/18_tactile_files.bmp");
                 printf("[Test] 7b. Testing Không Gian Mực (Phím Nổi) & Outbox Flush...\n");
                 schedule_injected_tap(474, 1150, 2); /* Slot 3: Phím Nổi Mực */
-            } else if (s_test_frame == 842) {
+            } else if (s_test_frame == 886) {
                 sim_save_screen_bmp("build/qa/28_tactile_ink_feed.bmp");
                 schedule_injected_tap(435, 444, 2); /* Card 0 Detail */
-            } else if (s_test_frame == 858) {
+            } else if (s_test_frame == 902) {
                 sim_save_screen_bmp("build/qa/29_tactile_ink_detail.bmp");
                 schedule_injected_tap(78, 1150, 2); /* Slot 0: Home -> tap Hero [TTS] keycap */
-            } else if (s_test_frame == 874) {
+            } else if (s_test_frame == 918) {
                 app_tts_player_set_source(
                     "Dế Mèn Phiêu Lưu Ký",
                     "Kiểm thử giao diện Phím Nổi trong Phòng Nghe TTS.",
                     false);
                 schedule_injected_tap(556, 469, 2); /* Tactile Home [TTS] keycap at {482,444,148,50} */
-            } else if (s_test_frame == 890) {
+            } else if (s_test_frame == 934) {
                 sim_save_screen_bmp("build/qa/19_tactile_tts.bmp");
                 ztts_stop();
                 schedule_injected_tap(606, 1150, 2); /* Slot 4: Settings */
-            } else if (s_test_frame == 916) {
+            } else if (s_test_frame == 960) {
                 app_ai_open_with_context(
                     "Kiểm thử giao diện Phím Nổi cho Trợ Lý Đọc AI.");
                 schedule_injected_tap(342, 220, 2); /* Quick Tile 1: Trợ Lý AI */
-            } else if (s_test_frame == 940) {
+            } else if (s_test_frame == 984) {
                 sim_save_screen_bmp("build/qa/20_tactile_ai.bmp");
-                printf("[Test] 7c. Capturing Phím Nổi Tàng Thư 100 Huy Hiệu...\n");
+                printf("[Test] 7c. Capturing Phím Nổi Tàng Thư + Kho Gói + Mở rộng...\n");
                 schedule_injected_tap(78, 1150, 2); /* Slot 0: Phím Nổi Home */
-            } else if (s_test_frame == 954) {
+            } else if (s_test_frame == 998) {
                 schedule_injected_tap(546, 107, 2); /* Tactile Rank Pill -> Salon */
-            } else if (s_test_frame == 968) {
-                schedule_injected_tap(546, 178, 2); /* Tab: Tàng Thư */
-            } else if (s_test_frame == 982) {
+            } else if (s_test_frame == 1012) {
+                schedule_injected_tap(418, 178, 2); /* Tab 2: Tàng Thư */
+            } else if (s_test_frame == 1026) {
+                schedule_injected_tap(470, 221, 2); /* Switch back to [Lõi 100] */
+            } else if (s_test_frame == 1040) {
                 sim_save_screen_bmp("build/qa/31_tactile_tang_thu.bmp");
+                schedule_injected_tap(571, 178, 2); /* Tab 3: Kho Gói (Phím Nổi) */
+            } else if (s_test_frame == 1054) {
+                sim_save_screen_bmp("build/qa/34_tactile_pack_store.bmp");
+                schedule_injected_tap(487, 333, 2); /* [Xem] installed Pack 0 (Phím Nổi) */
+            } else if (s_test_frame == 1068) {
+                sim_save_screen_bmp("build/qa/35_tactile_ext_tang_thu.bmp");
                 printf("[Test] 8. Restoring Theme 0 (Mực Giấy) & testing Comic (.cbz)...\n");
                 app_settings_set_ui_theme(APP_UI_THEME_INK_FOLIO);
                 schedule_injected_tap(210, 1150, 2); /* Slot 1: Tủ Sách */
-            } else if (s_test_frame == 998) {
+            } else if (s_test_frame == 1084) {
                 schedule_injected_tap(93, 216, 2); /* Tile 0: Kho Tệp */
-            } else if (s_test_frame == 1014) {
+            } else if (s_test_frame == 1100) {
                 schedule_injected_tap(342, 520, 2); /* Root Row 0: books */
-            } else if (s_test_frame == 1030) {
+            } else if (s_test_frame == 1116) {
                 schedule_injected_tap(342, 258, 2); /* Row 0: 00_sample_comic.cbz */
-            } else if (s_test_frame == 1058) {
+            } else if (s_test_frame == 1144) {
                 sim_save_screen_bmp("build/qa/03_comic_cbz.bmp");
                 pico_ota_info_t ota_info = {0};
                 esp_err_t ota_err = pico_ota_inspect("/sdcard/zOnhand_metalio47_firmware.bin", &ota_info);

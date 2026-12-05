@@ -4,9 +4,16 @@
  */
 
 import http from "node:http";
+import fs from "node:fs/promises";
+import path from "node:path";
 import { Readable } from "node:stream";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createGatewayApp } from "./worker.js";
+
+const DEFAULT_PACKS_DIST_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../content-packs/dist"
+);
 
 function toWebHeaders(nodeHeaders) {
   const headers = new Headers();
@@ -27,12 +34,28 @@ export async function startLocalServer({
   fetchFn = globalThis.fetch,
   wsFactory = null,
   bridgeBaseUrl = process.env.LAN_BRIDGE_URL || "",
+  packsDistDir = process.env.PACKS_DIST_DIR || DEFAULT_PACKS_DIST_DIR,
 } = {}) {
+  const resolvedDistDir = path.resolve(packsDistDir);
+  async function readPackDistFile(filename) {
+    if (!filename || filename.includes("/") || filename.includes("\\") || filename.includes("..")) {
+      return null;
+    }
+    const target = path.resolve(resolvedDistDir, filename);
+    if (!target.startsWith(resolvedDistDir + path.sep)) return null;
+    try {
+      return new Uint8Array(await fs.readFile(target));
+    } catch {
+      return null;
+    }
+  }
+
   const app = createGatewayApp({
     fetchFn,
     wsFactory,
     runtime: "node",
     bridgeBaseUrl,
+    readPackDistFile,
   });
 
   const server = http.createServer(async (req, res) => {

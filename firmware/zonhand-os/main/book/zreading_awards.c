@@ -4,6 +4,10 @@
  */
 
 #include "zreading_awards.h"
+#ifndef ZAWARD_HOST_TEST_NO_ZPACK
+#include "zpack_manager.h"
+#include "zbook_taxonomy.h"
+#endif
 #include "read_pico_pmu.h"
 
 #include <stdio.h>
@@ -409,6 +413,11 @@ void zreading_awards_record_session(uint32_t seconds, uint32_t turns,
     s_state.total_xp += gained;
     (void)evaluate_all_medals();
     (void)save_state();
+#ifndef ZAWARD_HOST_TEST_NO_ZPACK
+    (void)zbook_taxonomy_on_session_exit(book_hash, NULL, NULL, seconds, turns,
+                                         local_hour, chapters_done, book_finished,
+                                         returned_after_7d, current_streak);
+#endif
 }
 
 void zreading_awards_record_reading(uint32_t seconds, uint32_t turns,
@@ -613,6 +622,9 @@ bool zreading_awards_equip_relic(uint8_t relic_id) {
     if (relic_id >= ZAWARD_RELIC_COUNT) return false;
     if (s_state.relic_stars[relic_id] == 0u) return false;
 
+#ifndef ZAWARD_HOST_TEST_NO_ZPACK
+    zpack_clear_equip();
+#endif
     s_state.equipped_seal = relic_id;
     zaward_rarity_t rar = (zaward_rarity_t)zbadges_100_meta[relic_id].rarity;
     if (rar >= ZAWARD_SSR) s_state.equipped_frame = 2u;

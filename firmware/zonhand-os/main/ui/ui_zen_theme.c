@@ -18,6 +18,7 @@
 #include "ui_font.h"
 #include "ui_kit.h"
 #include "zbadges_100_pack.h"
+#include "zpack_manager.h"
 
 static const uint8_t s_contrast_lut[11][16] = {
     /* -5 */ {0, 4, 6, 8, 9, 10, 11, 12, 13, 13, 14, 14, 14, 15, 15, 15},
@@ -940,6 +941,40 @@ static void press_draw_dashed_circle(uint8_t *fb, int cx, int cy, int r, uint8_t
     }
 }
 
+void ui_press_draw_raw2bpp_64(uint8_t *fb, int cx, int cy, int draw_size,
+                              const uint8_t *raw_1024, bool is_unique,
+                              bool locked, bool inverted) {
+    if (!fb || !raw_1024 || draw_size < 12) return;
+
+    /* Unique #20 sprites bake in an obsidian dark tile; avoid double-inverting back to white. */
+    bool eff_inv = inverted && !is_unique;
+    bool opaque_white = (!locked && is_unique);
+
+    static const uint8_t lut_norm[4]   = { 0x00u, 0x55u, 0xAAu, 0xFFu };
+    static const uint8_t lut_inv[4]    = { 0xFFu, 0xAAu, 0x55u, 0x00u };
+    static const uint8_t lut_locked[4] = { 0x88u, 0xA8u, 0xC8u, 0xFFu };
+    const uint8_t *lut = locked ? lut_locked : (eff_inv ? lut_inv : lut_norm);
+
+    int x0 = cx - draw_size / 2;
+    int y0 = cy - draw_size / 2;
+
+    for (int dy = 0; dy < draw_size; ++dy) {
+        int sy = (dy * (int)ZBADGE_DIM) / draw_size;
+        int row_off = sy * (int)ZBADGE_DIM;
+        for (int dx = 0; dx < draw_size; ++dx) {
+            int sx = (dx * (int)ZBADGE_DIM) / draw_size;
+            uint8_t byte = raw_1024[(row_off + sx) >> 2];
+            uint8_t q = (uint8_t)((byte >> (6 - 2 * (sx & 3))) & 3u);
+            if (!opaque_white && q == 3u) continue;
+            press_put_px(fb, x0 + dx, y0 + dy, 0, UI_LOCK_HEIGHT, lut[q]);
+        }
+    }
+
+    if (is_unique && !locked && inverted) {
+        ui_draw_round_rect(fb, (EpdRect){ x0 - 1, y0 - 1, draw_size + 2, draw_size + 2 }, 3, UI_PRESS_PAPER);
+    }
+}
+
 void ui_press_draw_badge_100(uint8_t *fb, int cx, int cy, int draw_size,
                              uint8_t badge_id, bool locked, bool inverted) {
     if (!fb || draw_size < 12) return;
@@ -973,34 +1008,8 @@ void ui_press_draw_badge_100(uint8_t *fb, int cx, int cy, int draw_size,
         }
     }
 
-    bool is_unique = (meta->rarity == ZBADGE_RARITY_UNIQUE);
-    /* Unique #20 sprites bake in an obsidian dark tile; avoid double-inverting back to white. */
-    bool eff_inv = inverted && !is_unique;
-    bool opaque_white = (!locked && is_unique);
-
-    static const uint8_t lut_norm[4]   = { 0x00u, 0x55u, 0xAAu, 0xFFu };
-    static const uint8_t lut_inv[4]    = { 0xFFu, 0xAAu, 0x55u, 0x00u };
-    static const uint8_t lut_locked[4] = { 0x88u, 0xA8u, 0xC8u, 0xFFu };
-    const uint8_t *lut = locked ? lut_locked : (eff_inv ? lut_inv : lut_norm);
-
-    int x0 = cx - draw_size / 2;
-    int y0 = cy - draw_size / 2;
-
-    for (int dy = 0; dy < draw_size; ++dy) {
-        int sy = (dy * (int)ZBADGE_DIM) / draw_size;
-        int row_off = sy * (int)ZBADGE_DIM;
-        for (int dx = 0; dx < draw_size; ++dx) {
-            int sx = (dx * (int)ZBADGE_DIM) / draw_size;
-            uint8_t byte = raw[(row_off + sx) >> 2];
-            uint8_t q = (uint8_t)((byte >> (6 - 2 * (sx & 3))) & 3u);
-            if (!opaque_white && q == 3u) continue;
-            press_put_px(fb, x0 + dx, y0 + dy, 0, UI_LOCK_HEIGHT, lut[q]);
-        }
-    }
-
-    if (is_unique && !locked && inverted) {
-        ui_draw_round_rect(fb, (EpdRect){ x0 - 1, y0 - 1, draw_size + 2, draw_size + 2 }, 3, UI_PRESS_PAPER);
-    }
+    ui_press_draw_raw2bpp_64(fb, cx, cy, draw_size, raw,
+                             meta->rarity == ZBADGE_RARITY_UNIQUE, locked, inverted);
 }
 
 void ui_press_draw_ex_libris_seal(uint8_t *fb, int cx, int cy, int r, uint8_t seal_id, bool locked, bool inverted) {
@@ -1265,7 +1274,15 @@ void ui_press_draw_hero_collector_frame(uint8_t *fb, EpdRect cov_box, uint8_t fr
                            2, UI_PRESS_BORDER);
         ui_press_draw_corner_ticks(fb, (EpdRect){ cov_box.x - 10, cov_box.y - 10, cov_box.width + 20, cov_box.height + 20 },
                                    16, UI_PRESS_INK);
-        if (equipped_seal_id < ZBADGE_COUNT) {
+        uint8_t ext_raw[ZPACK_RAW_2BPP_BYTES];
+        bool ext_uniq = false;
+        if (zpack_get_equipped_sprite(ext_raw, &ext_uniq)) {
+            int cx = cov_box.x + cov_box.width - 6;
+            int cy = cov_box.y + cov_box.height - 6;
+            ui_press_fill_circle_clipped(fb, cx, cy, 15, 0, UI_PRESS_PAPER);
+            ui_press_draw_ring_clipped(fb, cx, cy, 15, 2, 0, UI_PRESS_INK);
+            ui_press_draw_raw2bpp_64(fb, cx, cy, 20, ext_raw, ext_uniq, false, false);
+        } else if (equipped_seal_id < ZBADGE_COUNT) {
             ui_press_draw_ex_libris_seal(fb, cov_box.x + cov_box.width - 6,
                                          cov_box.y + cov_box.height - 6, 15, equipped_seal_id, false, false);
         }
@@ -1335,7 +1352,16 @@ void ui_press_draw_blind_bag(uint8_t *fb, EpdRect bag_box, bool tearing) {
 
 void ui_press_draw_home_crest(uint8_t *fb, int cx, int cy, int r, uint8_t equipped_seal_id, bool ready_to_open) {
     if (!fb || r < 14) return;
-    if (equipped_seal_id < ZBADGE_COUNT) {
+    uint8_t ext_raw[ZPACK_RAW_2BPP_BYTES];
+    bool ext_uniq = false;
+    if (zpack_get_equipped_sprite(ext_raw, &ext_uniq)) {
+        ui_press_fill_circle_clipped(fb, cx, cy, r, 0, UI_PRESS_PAPER);
+        ui_press_draw_ring_clipped(fb, cx, cy, r, 2, 0, UI_PRESS_INK);
+        ui_press_draw_ring_clipped(fb, cx, cy, r - 3, 1, 0, UI_PRESS_BORDER);
+        int sz = (r * 130) / 100;
+        if (sz < 16) sz = 16;
+        ui_press_draw_raw2bpp_64(fb, cx, cy, sz, ext_raw, ext_uniq, false, false);
+    } else if (equipped_seal_id < ZBADGE_COUNT) {
         ui_press_draw_ex_libris_seal(fb, cx, cy, r, equipped_seal_id, false, false);
     } else {
         /* Bespoke Heraldic Open-Book + Crown Star Collector Crest */

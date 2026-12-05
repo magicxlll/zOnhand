@@ -521,6 +521,33 @@ test("Local Server: live HTTP server responds on 127.0.0.1 ephemeral port", asyn
     assert.equal(ttsRes.headers.get("content-type"), "audio/mpeg");
     const mp3 = new Uint8Array(await ttsRes.arrayBuffer());
     assert.ok(mp3.byteLength >= 576);
+
+    // Content Packs Catalog (6 packs, 108 total items)
+    const catRes = await fetch(`${base}/api/eink/packs/catalog`);
+    assert.equal(catRes.status, 200);
+    const catJson = await catRes.json();
+    assert.equal(catJson.ok, true);
+    assert.equal(catJson.schema_ver, 1);
+    assert.equal(catJson.total_packs, 6);
+    assert.equal(catJson.total_items, 108);
+    assert.equal(catJson.packs.length, 6);
+
+    // Download binary .zpk pack and verify ZPK1 magic + size + SHA-256
+    const genresMeta = catJson.packs.find((p) => p.pack_id === "books.genres.v1");
+    assert.ok(genresMeta);
+    const packRes = await fetch(`${base}${genresMeta.download_path}`);
+    assert.equal(packRes.status, 200);
+    assert.equal(packRes.headers.get("content-type"), "application/octet-stream");
+    assert.equal(packRes.headers.get("x-pack-sha256"), genresMeta.sha256);
+    const packBuf = new Uint8Array(await packRes.arrayBuffer());
+    assert.equal(packBuf.byteLength, genresMeta.bytes);
+    assert.equal(String.fromCharCode(packBuf[0], packBuf[1], packBuf[2], packBuf[3]), "ZPK1");
+
+    // Path traversal & missing pack checks
+    const travRes = await fetch(`${base}/api/eink/packs/..%2Fcatalog.json`);
+    assert.equal(travRes.status, 400);
+    const missRes = await fetch(`${base}/api/eink/packs/nonexistent.v1.zpk`);
+    assert.equal(missRes.status, 404);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

@@ -169,6 +169,8 @@ static ui_online_fonts_t s_online_fonts;
 #include "book_font_size.h"
 #include "book_title.h"
 #include "book_ticket.h"
+#include "zpack_manager.h"
+#include "zbook_taxonomy.h"
 #include "sleep.h"
 #include "book_excerpt.h"
 #include "book_toc.h"
@@ -2092,6 +2094,7 @@ static void set_reader_view(book_view_t view) {
     invalidate_prep();
     if (view == READING) app_font_activate_reading();
     else app_font_activate_system();
+    zpack_set_reader_active(view == READING);
     s_view = view;
     unlock_draw();
 }
@@ -4975,6 +4978,9 @@ static uint32_t hash_book_path_fnv(const char *s) {
 static void flush_ticket_stats(void) {
     uint32_t seconds = s_stats_pending_ms / 1000;
     if (!seconds && !s_stats_pending_turns && !s_session_chapters_done && !s_session_book_finished) return;
+    if (s_session_book_hash != 0u) {
+        zbook_taxonomy_set_active_book(s_session_book_hash, s_title, s_path);
+    }
     if (book_ticket_record_session(seconds, s_stats_pending_turns,
                                    s_session_book_hash, s_session_chapters_done,
                                    s_session_book_finished, false) == ESP_OK) {
@@ -5006,6 +5012,7 @@ static void free_book(void) {
 #endif
     s_chapter_jump_undo.valid = false;
     s_chapter_jump_digits[0] = 0;
+    zpack_set_reader_active(false);
     flush_ticket_stats();
     e0470_page_turn_release();
     s_water_turn_pending = false;
@@ -7246,6 +7253,7 @@ static app_redraw_t reader_share_ink_action(app_ctx_t *ctx, uint16_t x, uint16_t
             bool ok = zink_space_enqueue_book_post(
                 title, author, NULL, "Văn học", s_share_ink_status,
                 k_reader_share_comments[s_share_ink_comment_idx], alias, NULL);
+            if (ok) zbook_taxonomy_note_ink_share();
             s_reader_panel = READER_PANEL_NONE;
             copy_text(s_reader_notice, sizeof(s_reader_notice),
                       ok ? "Đã đưa Tin sách vào Hộp gửi Mực" : "Không thể lưu Tin sách");
@@ -7291,6 +7299,7 @@ static app_redraw_t reader_share_ink_action(app_ctx_t *ctx, uint16_t x, uint16_t
             bool ok = zink_space_enqueue_quote_post(
                 title, author, NULL, "Văn học", s_share_ink_status,
                 chosen_quote, "Trích dẫn từ trang đang đọc.", alias, NULL);
+            if (ok) zbook_taxonomy_note_ink_share();
             s_reader_panel = READER_PANEL_NONE;
             copy_text(s_reader_notice, sizeof(s_reader_notice),
                       ok ? "Đã đưa trích dẫn vào Hộp gửi Mực" : "Không thể lưu trích dẫn");
@@ -8455,6 +8464,7 @@ static void on_enter(app_ctx_t* ctx) {
 static void reader_edge_light_cancel(void);
 #endif
 static void book_on_exit(app_ctx_t* ctx) {
+    zpack_set_reader_active(false);
 #if KIIKO_BOARD_METALIO47
     reader_edge_light_cancel();
 #endif
