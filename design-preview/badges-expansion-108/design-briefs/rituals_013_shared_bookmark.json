@@ -1,0 +1,64 @@
+{
+  "asset_id": "rituals_013_shared_bookmark",
+  "working_name": "Dấu trang chuyền tay",
+  "one_line_concept": "Hai thẻ dấu trang song hành chuyển trao cảm hứng đọc qua Không Gian Mực.",
+  "user_meaning": "Chia sẻ một cảm nhận sách vào Không Gian Mực.",
+  "category_or_genre": "ritual",
+  "theme_id": "theme_reading_rituals",
+  "rarity": "Fine",
+  "rarity_vi": "Tinh",
+  "visual_metaphor": "Hai dấu trang đứng cạnh nhau nối bằng đường chuyền",
+  "primary_silhouette": "Dấu trang rỗng & dấu trang đặc song song",
+  "secondary_detail": "Vạch nối nét đứt & kim cương nhỏ",
+  "negative_space": "Khoảng thở giữa các nét đọc tối thiểu 2.5px để không bết thành khối ở 1bpp.",
+  "geometry_and_grid": "64x64 integer viewBox; 4px outer gutter; aligned to 2px/4px/8px grid; clean 0/15/30/45/60/75/90 deg angles.",
+  "primitive_draw_order": [
+    "1. Rarity frame-back (Fine / Tinh)",
+    "2. Primary silhouette (Dấu trang rỗng & dấu trang đặc song song)",
+    "3. Secondary detail (Vạch nối nét đứt & kim cương nhỏ)",
+    "4. Negative-space cutouts / 1bpp separating strokes",
+    "5. Rarity frame-accents"
+  ],
+  "stroke_hierarchy": "Primary contour 2.0-2.4px (#000000); secondary construction 1.4-1.8px (#555555); detail >=2px gap to survive 1bpp.",
+  "fill_and_pattern": "1bpp-safe solid fills + architectural hatch/pip pattern (chamfer_octagonal_corner_pips); zero gradients or opacity.",
+  "palette_preview": {
+    "base": "#FFFFFF",
+    "ink": "#000000",
+    "accent": "#555555",
+    "paper": "#FFFFFF"
+  },
+  "eink_mapping": {
+    "final_format": "mono_1bpp",
+    "preview_2bpp_supported": true,
+    "hatch_pattern": "chamfer_octagonal_corner_pips",
+    "contrast_note": "Primary silhouette stays #000000/#555555 (<128 threshold -> pure black in 1bpp); Unique reverses cleanly on #000000 tile."
+  },
+  "typography_or_glyph_policy": "Zero live <text>; geometric shapes only (optional 4-point star or abstract bookmark notch).",
+  "composition": "Optical center inside safe inner bounds (12..52px), margin preserved inside rarity frame.",
+  "size_tests_px": [
+    32,
+    48,
+    64
+  ],
+  "monochrome_test": "Thresholded at L<128 -> 1bpp retains primary silhouette and rarity frame distinction at 32/48/64px.",
+  "recognizability_test": "Readable immediately at 48px thumbnail as: Hai dấu trang đứng cạnh nhau nối bằng đường chuyền.",
+  "ip_safety_note": "100% original geometric design; zero franchise logos, names, crests, or key art.",
+  "avoid_list": [
+    "franchise_crest",
+    "trademark_logo",
+    "character_likeness",
+    "live_text"
+  ],
+  "unlock_story": "Chia sẻ một cảm nhận sách vào Không Gian Mực.",
+  "unlock_rule_ref": "ritual.share_bookpost",
+  "reveal_profile": "R1",
+  "fallback_final_frame": "rituals_013_shared_bookmark_final_1bpp",
+  "slot_types": [
+    "desk_surface",
+    "shelf_small"
+  ],
+  "asset_kind": "bitmap_1bpp",
+  "source_license_note": "Original zOnhand vector artwork (Apache-2.0); zero external assets traced.",
+  "ip_review_status": "passed",
+  "checksum": "sha256:d41015bc9ea52692f70388d5c218672ed24ef8387a85fee16ef2156c01d26e70"
+}

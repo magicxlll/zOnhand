@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-magic_002_magic_lock_plain">
+  <title id="t-magic_002_magic_lock_plain">Magic lock — khóa trang (Common · Thường)</title>
+  <g id="frame-back">
+  <rect x="5" y="5" width="54" height="54" rx="9" fill="#FFFFFF" stroke="#000000" stroke-width="2.2" stroke-linejoin="round"/>
+  <line x1="9" y1="13" x2="13" y2="9" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+  <g id="emblem-magic_002_magic_lock_plain">
+  <path d="M 24 27 V 21 A 8 8 0 0 1 40 21 V 27" fill="none" stroke="#000000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="19" y="27" width="26" height="22" rx="3" fill="none" stroke="#000000" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M 29 31 H 35 V 43 L 32 40 L 29 43 Z" fill="#000000"/>
+  <line x1="22" y1="34" x2="25" y2="34" stroke="#555555" stroke-width="2" stroke-linecap="round"/>
+  <line x1="39" y1="34" x2="42" y2="34" stroke="#555555" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <g id="frame-accents">
+  </g>
+</svg>

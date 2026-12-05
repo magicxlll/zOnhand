@@ -1,0 +1,77 @@
+{
+  "asset_id": "landmark_vn_013_lotusseed",
+  "working_name": "Chùa Một Cột",
+  "one_line_concept": "Một trụ đá trung tâm nâng mái đình cong thanh nhã trên mặt nước.",
+  "user_meaning": "Mở khóa bằng hành trình đọc sách gắn với di sản Chùa Một Cột (deterministic, không loot ngẫu nhiên).",
+  "category_or_genre": "landmark",
+  "theme_id": "theme_vietnam_landmarks",
+  "rarity": "Fine",
+  "rarity_vi": "Tinh",
+  "visual_metaphor": "Cột trụ đơn nâng ngôi điện & mái tam giác",
+  "primary_silhouette": "Trụ đứng 3.6px chính tâm",
+  "secondary_detail": "Điện vuông & mái chóp đặc",
+  "negative_space": "Đường chân trời và cửa vòm tách bạch giúp silhouette kiến trúc giữ nguyên hình khối khi in 1bpp.",
+  "geometry_and_grid": "64x64 integer viewBox; 4px outer gutter; aligned to 2px/4px/8px grid; clean 0/15/30/45/60/75/90 deg angles.",
+  "primitive_draw_order": [
+    "1. Rarity frame-back (Fine / Tinh)",
+    "2. Primary silhouette (Trụ đứng 3.6px chính tâm)",
+    "3. Secondary detail (Điện vuông & mái chóp đặc)",
+    "4. Negative-space cutouts / 1bpp separating strokes",
+    "5. Rarity frame-accents"
+  ],
+  "stroke_hierarchy": "Primary contour 2.0-2.4px (#000000); secondary construction 1.4-1.8px (#555555); detail >=2px gap to survive 1bpp.",
+  "fill_and_pattern": "1bpp-safe solid fills + architectural hatch/pip pattern (chamfer_octagonal_corner_pips); zero gradients or opacity.",
+  "palette_preview": {
+    "base": "#FFFFFF",
+    "ink": "#000000",
+    "accent": "#555555",
+    "paper": "#FFFFFF"
+  },
+  "eink_mapping": {
+    "final_format": "mono_1bpp",
+    "preview_2bpp_supported": true,
+    "hatch_pattern": "chamfer_octagonal_corner_pips",
+    "contrast_note": "Primary silhouette stays #000000/#555555 (<128 threshold -> pure black in 1bpp); Unique reverses cleanly on #000000 tile."
+  },
+  "typography_or_glyph_policy": "Zero live <text>; geometric shapes only (optional 4-point star or abstract bookmark notch).",
+  "composition": "Optical center inside safe inner bounds (12..52px), margin preserved inside rarity frame.",
+  "size_tests_px": [
+    32,
+    48,
+    64
+  ],
+  "monochrome_test": "Thresholded at L<128 -> 1bpp retains primary silhouette and rarity frame distinction at 32/48/64px.",
+  "recognizability_test": "Readable immediately at 48px thumbnail as: Cột trụ đơn nâng ngôi điện & mái tam giác.",
+  "ip_safety_note": "Original geometric silhouette from public architectural traits; zero tourism logos or photo tracing.",
+  "avoid_list": [
+    "tourism_logo",
+    "photo_trace",
+    "trademark_skyline_badge"
+  ],
+  "unlock_story": "Mở khóa bằng hành trình đọc sách gắn với di sản Chùa Một Cột (deterministic, không loot ngẫu nhiên).",
+  "unlock_rule_ref": "landmark.vn.quest_13",
+  "reveal_profile": "R1",
+  "fallback_final_frame": "landmark_vn_013_lotusseed_final_1bpp",
+  "slot_types": [
+    "landmark_token",
+    "wall_small",
+    "shelf_small"
+  ],
+  "asset_kind": "bitmap_1bpp",
+  "source_license_note": "Original zOnhand vector artwork (Apache-2.0); zero external assets traced.",
+  "ip_review_status": "passed",
+  "checksum": "sha256:e1927f014239f3dddf1d650133b72368428a292f3c236e3a0c19e5f45338cfe9",
+  "landmark_definition": {
+    "landmark_id": "landmark_vn_013_lotusseed",
+    "region": "vietnam",
+    "display_name_vi": "Chùa Một Cột",
+    "display_name_en": "One Pillar Pagoda",
+    "generic_cue": "Một trụ đá trung tâm nâng mái đình cong thanh nhã trên mặt nước.",
+    "one_line_concept": "Một trụ đá trung tâm nâng mái đình cong thanh nhã trên mặt nước.",
+    "silhouette_notes": "Cột trụ đơn nâng ngôi điện & mái tam giác; nét chính >=2.0px đọc rõ ở 48px 1bpp.",
+    "avoid_notes": "Không trace ảnh du lịch, không sao chép logo địa phương hay thương hiệu tòa nhà.",
+    "ip_safety_note": "Original geometric silhouette from public architectural traits; zero tourism logos or photo tracing.",
+    "unlock_rule": "landmark.vn.quest_13",
+    "design_brief_ref": "design-briefs/landmark_vn_013_lotusseed.json"
+  }
+}

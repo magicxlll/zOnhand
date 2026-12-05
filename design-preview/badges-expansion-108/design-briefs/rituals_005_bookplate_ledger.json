@@ -1,0 +1,64 @@
+{
+  "asset_id": "rituals_005_bookplate_ledger",
+  "working_name": "Sổ dấu sách",
+  "one_line_concept": "Quyển sổ gáy cứng gắn ba thẻ đánh dấu ghi chép ba tác phẩm đã khép lại.",
+  "user_meaning": "Hoàn thành trọn vẹn 3 cuốn sách.",
+  "category_or_genre": "ritual",
+  "theme_id": "theme_reading_rituals",
+  "rarity": "Fine",
+  "rarity_vi": "Tinh",
+  "visual_metaphor": "Sổ bìa đứng với 3 tai phân mục bên mép phải",
+  "primary_silhouette": "Khối chữ nhật sổ có nẹp gáy",
+  "secondary_detail": "3 thẻ tai nổi rõ lệch lề phải",
+  "negative_space": "Khoảng thở giữa các nét đọc tối thiểu 2.5px để không bết thành khối ở 1bpp.",
+  "geometry_and_grid": "64x64 integer viewBox; 4px outer gutter; aligned to 2px/4px/8px grid; clean 0/15/30/45/60/75/90 deg angles.",
+  "primitive_draw_order": [
+    "1. Rarity frame-back (Fine / Tinh)",
+    "2. Primary silhouette (Khối chữ nhật sổ có nẹp gáy)",
+    "3. Secondary detail (3 thẻ tai nổi rõ lệch lề phải)",
+    "4. Negative-space cutouts / 1bpp separating strokes",
+    "5. Rarity frame-accents"
+  ],
+  "stroke_hierarchy": "Primary contour 2.0-2.4px (#000000); secondary construction 1.4-1.8px (#555555); detail >=2px gap to survive 1bpp.",
+  "fill_and_pattern": "1bpp-safe solid fills + architectural hatch/pip pattern (chamfer_octagonal_corner_pips); zero gradients or opacity.",
+  "palette_preview": {
+    "base": "#FFFFFF",
+    "ink": "#000000",
+    "accent": "#555555",
+    "paper": "#FFFFFF"
+  },
+  "eink_mapping": {
+    "final_format": "mono_1bpp",
+    "preview_2bpp_supported": true,
+    "hatch_pattern": "chamfer_octagonal_corner_pips",
+    "contrast_note": "Primary silhouette stays #000000/#555555 (<128 threshold -> pure black in 1bpp); Unique reverses cleanly on #000000 tile."
+  },
+  "typography_or_glyph_policy": "Zero live <text>; geometric shapes only (optional 4-point star or abstract bookmark notch).",
+  "composition": "Optical center inside safe inner bounds (12..52px), margin preserved inside rarity frame.",
+  "size_tests_px": [
+    32,
+    48,
+    64
+  ],
+  "monochrome_test": "Thresholded at L<128 -> 1bpp retains primary silhouette and rarity frame distinction at 32/48/64px.",
+  "recognizability_test": "Readable immediately at 48px thumbnail as: Sổ bìa đứng với 3 tai phân mục bên mép phải.",
+  "ip_safety_note": "100% original geometric design; zero franchise logos, names, crests, or key art.",
+  "avoid_list": [
+    "franchise_crest",
+    "trademark_logo",
+    "character_likeness",
+    "live_text"
+  ],
+  "unlock_story": "Hoàn thành trọn vẹn 3 cuốn sách.",
+  "unlock_rule_ref": "ritual.three_books",
+  "reveal_profile": "R1",
+  "fallback_final_frame": "rituals_005_bookplate_ledger_final_1bpp",
+  "slot_types": [
+    "desk_surface",
+    "shelf_small"
+  ],
+  "asset_kind": "bitmap_1bpp",
+  "source_license_note": "Original zOnhand vector artwork (Apache-2.0); zero external assets traced.",
+  "ip_review_status": "passed",
+  "checksum": "sha256:e03f72cd709cd3ce3789a7a08adc01e11655eab340f264764f9ea3c11d3a0139"
+}

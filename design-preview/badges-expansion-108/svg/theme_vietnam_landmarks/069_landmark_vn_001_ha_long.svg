@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-landmark_vn_001_ha_long">
+  <title id="t-landmark_vn_001_ha_long">Vịnh Hạ Long (Common · Thường)</title>
+  <g id="frame-back">
+  <rect x="5" y="5" width="54" height="54" rx="9" fill="#FFFFFF" stroke="#000000" stroke-width="2.2" stroke-linejoin="round"/>
+  <line x1="9" y1="13" x2="13" y2="9" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+  <g id="emblem-landmark_vn_001_ha_long">
+  <polygon points="14,39 20,24 27,29 32,19 39,28 44,22 50,39" fill="#000000"/>
+  <line x1="13" y1="42" x2="51" y2="42" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+  <line x1="17" y1="46" x2="47" y2="46" stroke="#555555" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="23" y1="50" x2="41" y2="50" stroke="#555555" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+  <g id="frame-accents">
+  </g>
+</svg>

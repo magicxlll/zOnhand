@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-landmark_vn_019_thang_long">
+  <title id="t-landmark_vn_019_thang_long">Hoàng thành Thăng Long (Heirloom · Di sản)</title>
+  <g id="frame-back">
+  <rect x="3.5" y="3.5" width="57" height="57" rx="5" fill="#FFFFFF" stroke="#000000" stroke-width="2.4" stroke-linejoin="round"/>
+  <rect x="7.5" y="7.5" width="49" height="49" rx="2" fill="none" stroke="#555555" stroke-width="1.4" stroke-linejoin="round"/>
+  </g>
+  <g id="emblem-landmark_vn_019_thang_long">
+  <rect x="14" y="33" width="36" height="15" fill="none" stroke="#000000" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M 21 48 V 41 A 3 3 0 0 1 27 41 V 48" fill="#000000"/>
+  <path d="M 29 48 V 39 A 3 3 0 0 1 35 39 V 48" fill="#000000"/>
+  <path d="M 37 48 V 41 A 3 3 0 0 1 43 41 V 48" fill="#000000"/>
+  <rect x="25" y="24" width="14" height="9" fill="none" stroke="#000000" stroke-width="2" stroke-linejoin="round"/>
+  <line x1="32" y1="14" x2="32" y2="24" stroke="#000000" stroke-width="2.2" stroke-linecap="round"/>
+  <polygon points="32,14 42,17 32,20" fill="#555555"/>
+  </g>
+  <g id="frame-accents">
+  <polygon points="8,5 11,8 8,11 5,8" fill="#000000"/>
+  <polygon points="56,5 59,8 56,11 53,8" fill="#000000"/>
+  <polygon points="8,53 11,56 8,59 5,56" fill="#000000"/>
+  <polygon points="56,53 59,56 56,59 53,56" fill="#000000"/>
+  <rect x="26" y="3" width="12" height="3.5" rx="1" fill="#000000"/>
+  <rect x="26" y="57.5" width="12" height="3.5" rx="1" fill="#000000"/>
+  </g>
+</svg>

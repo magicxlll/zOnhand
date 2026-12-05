@@ -1,0 +1,65 @@
+{
+  "asset_id": "magic_007_small_archive_key",
+  "working_name": "Chìa khóa kho nhỏ",
+  "one_line_concept": "Chìa khóa đầu vuông góc cạnh mở ngăn bí mật trong kho vật phẩm.",
+  "user_meaning": "Hoàn thành một nhánh điều kiện phụ của Magic Lock.",
+  "category_or_genre": "magic",
+  "theme_id": "theme_magic_kit",
+  "rarity": "Fine",
+  "rarity_vi": "Tinh",
+  "visual_metaphor": "Chìa khóa đầu vuông thẳng với kim cương lõi",
+  "primary_silhouette": "Đầu vuông bo góc + thân thẳng",
+  "secondary_detail": "Hai răng chìa sắc nét",
+  "negative_space": "Dùng hoàn toàn từ hình học nguyên bản; tuyệt đối không mượn crest/rune nhượng quyền.",
+  "geometry_and_grid": "64x64 integer viewBox; 4px outer gutter; aligned to 2px/4px/8px grid; clean 0/15/30/45/60/75/90 deg angles.",
+  "primitive_draw_order": [
+    "1. Rarity frame-back (Fine / Tinh)",
+    "2. Primary silhouette (Đầu vuông bo góc + thân thẳng)",
+    "3. Secondary detail (Hai răng chìa sắc nét)",
+    "4. Negative-space cutouts / 1bpp separating strokes",
+    "5. Rarity frame-accents"
+  ],
+  "stroke_hierarchy": "Primary contour 2.0-2.4px (#000000); secondary construction 1.4-1.8px (#555555); detail >=2px gap to survive 1bpp.",
+  "fill_and_pattern": "1bpp-safe solid fills + architectural hatch/pip pattern (chamfer_octagonal_corner_pips); zero gradients or opacity.",
+  "palette_preview": {
+    "base": "#FFFFFF",
+    "ink": "#000000",
+    "accent": "#555555",
+    "paper": "#FFFFFF"
+  },
+  "eink_mapping": {
+    "final_format": "mono_1bpp",
+    "preview_2bpp_supported": true,
+    "hatch_pattern": "chamfer_octagonal_corner_pips",
+    "contrast_note": "Primary silhouette stays #000000/#555555 (<128 threshold -> pure black in 1bpp); Unique reverses cleanly on #000000 tile."
+  },
+  "typography_or_glyph_policy": "Zero live <text>; geometric shapes only (optional 4-point star or abstract bookmark notch).",
+  "composition": "Optical center inside safe inner bounds (12..52px), margin preserved inside rarity frame.",
+  "size_tests_px": [
+    32,
+    48,
+    64
+  ],
+  "monochrome_test": "Thresholded at L<128 -> 1bpp retains primary silhouette and rarity frame distinction at 32/48/64px.",
+  "recognizability_test": "Readable immediately at 48px thumbnail as: Chìa khóa đầu vuông thẳng với kim cương lõi.",
+  "ip_safety_note": "Generic IP-safe open-book & geometric padlock primitives per Spec §5.2 & §5.3.",
+  "avoid_list": [
+    "wand",
+    "lightning_scar",
+    "school_crest",
+    "franchise_lettering",
+    "winged_key"
+  ],
+  "unlock_story": "Hoàn thành một nhánh điều kiện phụ của Magic Lock.",
+  "unlock_rule_ref": "magic.hint_key",
+  "reveal_profile": "R1",
+  "fallback_final_frame": "magic_007_small_archive_key_final_1bpp",
+  "slot_types": [
+    "desk_small",
+    "shelf_small"
+  ],
+  "asset_kind": "bitmap_1bpp",
+  "source_license_note": "Original zOnhand vector artwork (Apache-2.0); zero external assets traced.",
+  "ip_review_status": "passed",
+  "checksum": "sha256:b9be204cbb1a8d34a45712e629aed8ca12fa54088cecf8139b60686a97a125c2"
+}

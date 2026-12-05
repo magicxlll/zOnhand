@@ -1,0 +1,77 @@
+{
+  "asset_id": "landmark_vn_020_nhatrang_tower",
+  "working_name": "Tháp Bà Po Nagar",
+  "one_line_concept": "Tháp gạch Chăm ba tầng khắc trắng sắc nét trên nền đá đen di sản.",
+  "user_meaning": "Mở khóa bằng hành trình đọc sách gắn với di sản Tháp Bà Po Nagar (deterministic, không loot ngẫu nhiên).",
+  "category_or_genre": "landmark",
+  "theme_id": "theme_vietnam_landmarks",
+  "rarity": "Unique",
+  "rarity_vi": "Độc bản",
+  "visual_metaphor": "Tháp Po Nagar khắc âm bản trắng trên nền #000",
+  "primary_silhouette": "Ba tầng tháp Chăm thuôn gọn lên đỉnh",
+  "secondary_detail": "Cửa tháp âm bản & đường chân trời",
+  "negative_space": "Đường chân trời và cửa vòm tách bạch giúp silhouette kiến trúc giữ nguyên hình khối khi in 1bpp.",
+  "geometry_and_grid": "64x64 integer viewBox; 4px outer gutter; aligned to 2px/4px/8px grid; clean 0/15/30/45/60/75/90 deg angles.",
+  "primitive_draw_order": [
+    "1. Rarity frame-back (Unique / Độc bản)",
+    "2. Primary silhouette (Ba tầng tháp Chăm thuôn gọn lên đỉnh)",
+    "3. Secondary detail (Cửa tháp âm bản & đường chân trời)",
+    "4. Negative-space cutouts / 1bpp separating strokes",
+    "5. Rarity frame-accents"
+  ],
+  "stroke_hierarchy": "Primary contour 2.0-2.4px (#000000); secondary construction 1.4-1.8px (#555555); detail >=2px gap to survive 1bpp.",
+  "fill_and_pattern": "1bpp-safe solid fills + architectural hatch/pip pattern (obsidian_tile_evenodd_white_carving); zero gradients or opacity.",
+  "palette_preview": {
+    "base": "#FFFFFF",
+    "ink": "#000000",
+    "accent": "#555555",
+    "paper": "#FFFFFF"
+  },
+  "eink_mapping": {
+    "final_format": "mono_1bpp",
+    "preview_2bpp_supported": true,
+    "hatch_pattern": "obsidian_tile_evenodd_white_carving",
+    "contrast_note": "Primary silhouette stays #000000/#555555 (<128 threshold -> pure black in 1bpp); Unique reverses cleanly on #000000 tile."
+  },
+  "typography_or_glyph_policy": "Zero live <text>; geometric shapes only (optional 4-point star or abstract bookmark notch).",
+  "composition": "Optical center inside safe inner bounds (12..52px), margin preserved inside rarity frame.",
+  "size_tests_px": [
+    32,
+    48,
+    64
+  ],
+  "monochrome_test": "Thresholded at L<128 -> 1bpp retains primary silhouette and rarity frame distinction at 32/48/64px.",
+  "recognizability_test": "Readable immediately at 48px thumbnail as: Tháp Po Nagar khắc âm bản trắng trên nền #000.",
+  "ip_safety_note": "Original geometric silhouette from public architectural traits; zero tourism logos or photo tracing.",
+  "avoid_list": [
+    "tourism_logo",
+    "photo_trace",
+    "trademark_skyline_badge"
+  ],
+  "unlock_story": "Mở khóa bằng hành trình đọc sách gắn với di sản Tháp Bà Po Nagar (deterministic, không loot ngẫu nhiên).",
+  "unlock_rule_ref": "landmark.vn.quest_20",
+  "reveal_profile": "R4",
+  "fallback_final_frame": "landmark_vn_020_nhatrang_tower_final_1bpp",
+  "slot_types": [
+    "landmark_token",
+    "wall_small",
+    "shelf_small"
+  ],
+  "asset_kind": "bitmap_1bpp",
+  "source_license_note": "Original zOnhand vector artwork (Apache-2.0); zero external assets traced.",
+  "ip_review_status": "passed",
+  "checksum": "sha256:1942780b02411af0af10c96ed978e7bb4791e66ba2e0594c27259d392d71d2aa",
+  "landmark_definition": {
+    "landmark_id": "landmark_vn_020_nhatrang_tower",
+    "region": "vietnam",
+    "display_name_vi": "Tháp Bà Po Nagar",
+    "display_name_en": "Po Nagar Cham Towers",
+    "generic_cue": "Tháp gạch Chăm ba tầng khắc trắng sắc nét trên nền đá đen di sản.",
+    "one_line_concept": "Tháp gạch Chăm ba tầng khắc trắng sắc nét trên nền đá đen di sản.",
+    "silhouette_notes": "Tháp Po Nagar khắc âm bản trắng trên nền #000; nét chính >=2.0px đọc rõ ở 48px 1bpp.",
+    "avoid_notes": "Không trace ảnh du lịch, không sao chép logo địa phương hay thương hiệu tòa nhà.",
+    "ip_safety_note": "Original geometric silhouette from public architectural traits; zero tourism logos or photo tracing.",
+    "unlock_rule": "landmark.vn.quest_20",
+    "design_brief_ref": "design-briefs/landmark_vn_020_nhatrang_tower.json"
+  }
+}

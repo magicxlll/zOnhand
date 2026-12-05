@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-books_genres_017_picture_window">
+  <title id="t-books_genres_017_picture_window">Cửa sổ minh họa (Common · Thường)</title>
+  <g id="frame-back">
+  <rect x="5" y="5" width="54" height="54" rx="9" fill="#FFFFFF" stroke="#000000" stroke-width="2.2" stroke-linejoin="round"/>
+  <line x1="9" y1="13" x2="13" y2="9" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+  <g id="emblem-books_genres_017_picture_window">
+  <rect x="15" y="17" width="34" height="30" rx="2" fill="none" stroke="#000000" stroke-width="2.2" stroke-linejoin="round"/>
+  <polygon points="18,44 27,29 35,39 41,31 46,44" fill="#000000"/>
+  <circle cx="40" cy="24" r="3" fill="none" stroke="#555555" stroke-width="1.8"/>
+  </g>
+  <g id="frame-accents">
+  </g>
+</svg>

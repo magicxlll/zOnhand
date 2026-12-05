@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-landmark_world_019_great_barrier">
+  <title id="t-landmark_world_019_great_barrier">Great Barrier Reef (Fine · Tinh)</title>
+  <g id="frame-back">
+  <path d="M 13 4 H 51 L 60 13 V 51 L 51 60 H 13 L 4 51 V 13 Z" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 15 7.5 H 49 L 56.5 15 V 49 L 49 56.5 H 15 L 7.5 49 V 15 Z" fill="none" stroke="#AAAAAA" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="emblem-landmark_world_019_great_barrier">
+  <path d="M 14 21 Q 23 18 32 21 T 50 21" fill="none" stroke="#555555" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="24" y1="46" x2="24" y2="29" stroke="#000000" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M 24 39 L 17 32 M 24 35 L 30 28" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="39" y1="46" x2="39" y2="27" stroke="#000000" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M 39 38 L 33 31 M 39 34 L 46 29" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="14" y1="47" x2="50" y2="47" stroke="#000000" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+  <g id="frame-accents">
+  <circle cx="11" cy="11" r="1.6" fill="#555555"/>
+  <circle cx="53" cy="53" r="1.6" fill="#555555"/>
+  </g>
+</svg>

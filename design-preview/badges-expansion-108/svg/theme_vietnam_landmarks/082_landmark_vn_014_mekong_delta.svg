@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-landmark_vn_014_mekong_delta">
+  <title id="t-landmark_vn_014_mekong_delta">Đồng bằng sông Cửu Long (Common · Thường)</title>
+  <g id="frame-back">
+  <rect x="5" y="5" width="54" height="54" rx="9" fill="#FFFFFF" stroke="#000000" stroke-width="2.2" stroke-linejoin="round"/>
+  <line x1="9" y1="13" x2="13" y2="9" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+  <g id="emblem-landmark_vn_014_mekong_delta">
+  <path d="M 15 19 Q 28 28 50 24" fill="none" stroke="#555555" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 14 33 Q 32 30 50 38" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 22 39 L 42 39 L 37 45 H 27 Z" fill="#000000"/>
+  <path d="M 15 49 Q 32 46 49 49" fill="none" stroke="#555555" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="frame-accents">
+  </g>
+</svg>

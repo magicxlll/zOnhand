@@ -1,0 +1,65 @@
+{
+  "asset_id": "magic_011_heirloom_magicbook",
+  "working_name": "Magicbook di sản",
+  "one_line_concept": "Phiên bản Di sản của Magicbook với trang lồng khung kép và dải bookmark khắc nổi.",
+  "user_meaning": "Sở hữu 11/12 vật phẩm trong Bộ Vật Phẩm Ma Thuật.",
+  "category_or_genre": "magic",
+  "theme_id": "theme_magic_kit",
+  "rarity": "Heirloom",
+  "rarity_vi": "Di sản",
+  "visual_metaphor": "Sách mở kép hai lớp viền trang với sao 4 cánh lớn",
+  "primary_silhouette": "Hai lớp cánh trang đồng dạng",
+  "secondary_detail": "Dấu trang đặc thả dài & sao đỉnh r=4.8",
+  "negative_space": "Dùng hoàn toàn từ hình học nguyên bản; tuyệt đối không mượn crest/rune nhượng quyền.",
+  "geometry_and_grid": "64x64 integer viewBox; 4px outer gutter; aligned to 2px/4px/8px grid; clean 0/15/30/45/60/75/90 deg angles.",
+  "primitive_draw_order": [
+    "1. Rarity frame-back (Heirloom / Di sản)",
+    "2. Primary silhouette (Hai lớp cánh trang đồng dạng)",
+    "3. Secondary detail (Dấu trang đặc thả dài & sao đỉnh r=4.8)",
+    "4. Negative-space cutouts / 1bpp separating strokes",
+    "5. Rarity frame-accents"
+  ],
+  "stroke_hierarchy": "Primary contour 2.0-2.4px (#000000); secondary construction 1.4-1.8px (#555555); detail >=2px gap to survive 1bpp.",
+  "fill_and_pattern": "1bpp-safe solid fills + architectural hatch/pip pattern (museum_double_mat_rosettes); zero gradients or opacity.",
+  "palette_preview": {
+    "base": "#FFFFFF",
+    "ink": "#000000",
+    "accent": "#555555",
+    "paper": "#FFFFFF"
+  },
+  "eink_mapping": {
+    "final_format": "mono_1bpp",
+    "preview_2bpp_supported": true,
+    "hatch_pattern": "museum_double_mat_rosettes",
+    "contrast_note": "Primary silhouette stays #000000/#555555 (<128 threshold -> pure black in 1bpp); Unique reverses cleanly on #000000 tile."
+  },
+  "typography_or_glyph_policy": "Zero live <text>; geometric shapes only (optional 4-point star or abstract bookmark notch).",
+  "composition": "Optical center inside safe inner bounds (12..52px), margin preserved inside rarity frame.",
+  "size_tests_px": [
+    32,
+    48,
+    64
+  ],
+  "monochrome_test": "Thresholded at L<128 -> 1bpp retains primary silhouette and rarity frame distinction at 32/48/64px.",
+  "recognizability_test": "Readable immediately at 48px thumbnail as: Sách mở kép hai lớp viền trang với sao 4 cánh lớn.",
+  "ip_safety_note": "Generic IP-safe open-book & geometric padlock primitives per Spec §5.2 & §5.3.",
+  "avoid_list": [
+    "wand",
+    "lightning_scar",
+    "school_crest",
+    "franchise_lettering",
+    "winged_key"
+  ],
+  "unlock_story": "Sở hữu 11/12 vật phẩm trong Bộ Vật Phẩm Ma Thuật.",
+  "unlock_rule_ref": "magic.eleven_unlocked",
+  "reveal_profile": "R3",
+  "fallback_final_frame": "magic_011_heirloom_magicbook_final_1bpp",
+  "slot_types": [
+    "room_furniture_large",
+    "book_stack_large"
+  ],
+  "asset_kind": "bitmap_1bpp",
+  "source_license_note": "Original zOnhand vector artwork (Apache-2.0); zero external assets traced.",
+  "ip_review_status": "passed",
+  "checksum": "sha256:b67a74ccdcd844d24b9db1e42aeacf962ec1c6ab2fb6edf7a6497a4d0808635e"
+}

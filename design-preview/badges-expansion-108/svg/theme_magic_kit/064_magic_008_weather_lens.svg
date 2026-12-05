@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-magic_008_weather_lens">
+  <title id="t-magic_008_weather_lens">Thấu kính thời tiết (Rare · Hiếm)</title>
+  <g id="frame-back">
+  <circle cx="32" cy="32" r="28.5" fill="#FFFFFF" stroke="#000000" stroke-width="2.2"/>
+  <circle cx="32" cy="32" r="24.5" fill="none" stroke="#555555" stroke-width="1.3" stroke-dasharray="3 2"/>
+  </g>
+  <g id="emblem-magic_008_weather_lens">
+  <path d="M 29 15 A 13 13 0 1 1 28.99 15 Z M 29 18.2 A 9.8 9.8 0 1 0 29.01 18.2 Z" fill="#000000" fill-rule="evenodd"/>
+  <line x1="38" y1="37" x2="49" y2="48" stroke="#000000" stroke-width="3.2" stroke-linecap="round"/>
+  <line x1="23" y1="26" x2="35" y2="26" stroke="#000000" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="22" y1="31" x2="24" y2="34" stroke="#555555" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="29" y1="31" x2="31" y2="34" stroke="#555555" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="35" y1="31" x2="37" y2="34" stroke="#555555" stroke-width="1.8" stroke-linecap="round"/>
+  </g>
+  <g id="frame-accents">
+  <polygon points="32,1.3 34.2,3.5 32,5.7 29.8,3.5" fill="#000000"/>
+  <polygon points="32,58.3 34.2,60.5 32,62.7 29.8,60.5" fill="#000000"/>
+  <line x1="3.5" y1="32" x2="7.5" y2="32" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+  <line x1="56.5" y1="32" x2="60.5" y2="32" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+  </g>
+</svg>

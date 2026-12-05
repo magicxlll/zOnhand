@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-books_genres_005_cloud_sword">
+  <title id="t-books_genres_005_cloud_sword">Kiếm qua tầng mây (Rare · Hiếm)</title>
+  <g id="frame-back">
+  <circle cx="32" cy="32" r="28.5" fill="#FFFFFF" stroke="#000000" stroke-width="2.2"/>
+  <circle cx="32" cy="32" r="24.5" fill="none" stroke="#555555" stroke-width="1.3" stroke-dasharray="3 2"/>
+  </g>
+  <g id="emblem-books_genres_005_cloud_sword">
+  <polygon points="32,12 35,38 29,38" fill="#000000"/>
+  <line x1="24" y1="38" x2="40" y2="38" stroke="#000000" stroke-width="2.4" stroke-linecap="round"/>
+  <line x1="32" y1="38" x2="32" y2="50" stroke="#000000" stroke-width="2.4" stroke-linecap="round"/>
+  <polygon points="32,48.5 34.5,51 32,53.5 29.5,51" fill="#000000"/>
+  <path d="M 14 27 H 26 M 38 27 H 50" fill="none" stroke="#555555" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 17 33 H 25 M 39 33 H 47" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="frame-accents">
+  <polygon points="32,1.3 34.2,3.5 32,5.7 29.8,3.5" fill="#000000"/>
+  <polygon points="32,58.3 34.2,60.5 32,62.7 29.8,60.5" fill="#000000"/>
+  <line x1="3.5" y1="32" x2="7.5" y2="32" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+  <line x1="56.5" y1="32" x2="60.5" y2="32" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+  </g>
+</svg>

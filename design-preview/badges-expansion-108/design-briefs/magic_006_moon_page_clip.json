@@ -1,0 +1,65 @@
+{
+  "asset_id": "magic_006_moon_page_clip",
+  "working_name": "Kẹp trang trăng",
+  "one_line_concept": "Chiếc kẹp trang hình chữ U gắn vầng trăng khuyết thanh mảnh ở đầu kẹp.",
+  "user_meaning": "Trang bị tối thiểu 1 huy hiệu lên giá đọc.",
+  "category_or_genre": "magic",
+  "theme_id": "theme_magic_kit",
+  "rarity": "Fine",
+  "rarity_vi": "Tinh",
+  "visual_metaphor": "Kẹp trang chữ U gắn trăng khuyết nhỏ ở đỉnh",
+  "primary_silhouette": "Cung kẹp kép song song",
+  "secondary_detail": "Trăng lưỡi liềm tối giản trên đỉnh",
+  "negative_space": "Dùng hoàn toàn từ hình học nguyên bản; tuyệt đối không mượn crest/rune nhượng quyền.",
+  "geometry_and_grid": "64x64 integer viewBox; 4px outer gutter; aligned to 2px/4px/8px grid; clean 0/15/30/45/60/75/90 deg angles.",
+  "primitive_draw_order": [
+    "1. Rarity frame-back (Fine / Tinh)",
+    "2. Primary silhouette (Cung kẹp kép song song)",
+    "3. Secondary detail (Trăng lưỡi liềm tối giản trên đỉnh)",
+    "4. Negative-space cutouts / 1bpp separating strokes",
+    "5. Rarity frame-accents"
+  ],
+  "stroke_hierarchy": "Primary contour 2.0-2.4px (#000000); secondary construction 1.4-1.8px (#555555); detail >=2px gap to survive 1bpp.",
+  "fill_and_pattern": "1bpp-safe solid fills + architectural hatch/pip pattern (chamfer_octagonal_corner_pips); zero gradients or opacity.",
+  "palette_preview": {
+    "base": "#FFFFFF",
+    "ink": "#000000",
+    "accent": "#555555",
+    "paper": "#FFFFFF"
+  },
+  "eink_mapping": {
+    "final_format": "mono_1bpp",
+    "preview_2bpp_supported": true,
+    "hatch_pattern": "chamfer_octagonal_corner_pips",
+    "contrast_note": "Primary silhouette stays #000000/#555555 (<128 threshold -> pure black in 1bpp); Unique reverses cleanly on #000000 tile."
+  },
+  "typography_or_glyph_policy": "Zero live <text>; geometric shapes only (optional 4-point star or abstract bookmark notch).",
+  "composition": "Optical center inside safe inner bounds (12..52px), margin preserved inside rarity frame.",
+  "size_tests_px": [
+    32,
+    48,
+    64
+  ],
+  "monochrome_test": "Thresholded at L<128 -> 1bpp retains primary silhouette and rarity frame distinction at 32/48/64px.",
+  "recognizability_test": "Readable immediately at 48px thumbnail as: Kẹp trang chữ U gắn trăng khuyết nhỏ ở đỉnh.",
+  "ip_safety_note": "Generic IP-safe open-book & geometric padlock primitives per Spec §5.2 & §5.3.",
+  "avoid_list": [
+    "wand",
+    "lightning_scar",
+    "school_crest",
+    "franchise_lettering",
+    "winged_key"
+  ],
+  "unlock_story": "Trang bị tối thiểu 1 huy hiệu lên giá đọc.",
+  "unlock_rule_ref": "magic.clip_unlocked",
+  "reveal_profile": "R1",
+  "fallback_final_frame": "magic_006_moon_page_clip_final_1bpp",
+  "slot_types": [
+    "book_stack",
+    "desk_small"
+  ],
+  "asset_kind": "bitmap_1bpp",
+  "source_license_note": "Original zOnhand vector artwork (Apache-2.0); zero external assets traced.",
+  "ip_review_status": "passed",
+  "checksum": "sha256:e3d6ed653ba7e5fd197dc5ed47226fb3cd4c49846910f9bab51569d3bbb96e8c"
+}

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-magic_010_moving_spine">
+  <title id="t-magic_010_moving_spine">Gáy sách chuyển động (Rare · Hiếm)</title>
+  <g id="frame-back">
+  <circle cx="32" cy="32" r="28.5" fill="#FFFFFF" stroke="#000000" stroke-width="2.2"/>
+  <circle cx="32" cy="32" r="24.5" fill="none" stroke="#555555" stroke-width="1.3" stroke-dasharray="3 2"/>
+  </g>
+  <g id="emblem-magic_010_moving_spine">
+  <rect x="26" y="15" width="12" height="34" rx="2" fill="none" stroke="#000000" stroke-width="2.4" stroke-linejoin="round"/>
+  <line x1="29" y1="21" x2="35" y2="21" stroke="#000000" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="29" y1="43" x2="35" y2="43" stroke="#000000" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M 20 22 A 14 14 0 0 0 20 42" fill="none" stroke="#555555" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 44 22 A 14 14 0 0 1 44 42" fill="none" stroke="#555555" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 15 26 A 18 18 0 0 0 15 38" fill="none" stroke="#000000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 49 26 A 18 18 0 0 1 49 38" fill="none" stroke="#000000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="frame-accents">
+  <polygon points="32,1.3 34.2,3.5 32,5.7 29.8,3.5" fill="#000000"/>
+  <polygon points="32,58.3 34.2,60.5 32,62.7 29.8,60.5" fill="#000000"/>
+  <line x1="3.5" y1="32" x2="7.5" y2="32" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+  <line x1="56.5" y1="32" x2="60.5" y2="32" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -1,0 +1,62 @@
+{
+  "asset_id": "arcana_015_book_beyond_map",
+  "working_name": "Cuốn sách ngoài bản đồ",
+  "one_line_concept": "Hải trình nét đứt từ trang sách mở vươn vượt ra khỏi mép bản đồ cũ.",
+  "user_meaning": "Đạt cột mốc sưu tập huy hiệu Địa danh.",
+  "category_or_genre": "arcana",
+  "theme_id": "theme_original_arcana",
+  "rarity": "Heirloom",
+  "rarity_vi": "Di sản",
+  "visual_metaphor": "Sách mở phóng tuyến đường đứt nét hướng ngôi sao ngoài bìa",
+  "primary_silhouette": "Sách mở đáy giữa",
+  "secondary_detail": "Tuyến đường nét đứt vươn góc phải trên",
+  "negative_space": "Khoảng âm hình học rạch ròi giữ hình khối đọc tốt cả ở 1bpp 32px.",
+  "geometry_and_grid": "64x64 integer viewBox; 4px outer gutter; aligned to 2px/4px/8px grid; clean 0/15/30/45/60/75/90 deg angles.",
+  "primitive_draw_order": [
+    "1. Rarity frame-back (Heirloom / Di sản)",
+    "2. Primary silhouette (Sách mở đáy giữa)",
+    "3. Secondary detail (Tuyến đường nét đứt vươn góc phải trên)",
+    "4. Negative-space cutouts / 1bpp separating strokes",
+    "5. Rarity frame-accents"
+  ],
+  "stroke_hierarchy": "Primary contour 2.0-2.4px (#000000); secondary construction 1.4-1.8px (#555555); detail >=2px gap to survive 1bpp.",
+  "fill_and_pattern": "1bpp-safe solid fills + architectural hatch/pip pattern (museum_double_mat_rosettes); zero gradients or opacity.",
+  "palette_preview": {
+    "base": "#FFFFFF",
+    "ink": "#000000",
+    "accent": "#555555",
+    "paper": "#FFFFFF"
+  },
+  "eink_mapping": {
+    "final_format": "mono_1bpp",
+    "preview_2bpp_supported": true,
+    "hatch_pattern": "museum_double_mat_rosettes",
+    "contrast_note": "Primary silhouette stays #000000/#555555 (<128 threshold -> pure black in 1bpp); Unique reverses cleanly on #000000 tile."
+  },
+  "typography_or_glyph_policy": "Zero live <text>; geometric shapes only (optional 4-point star or abstract bookmark notch).",
+  "composition": "Optical center inside safe inner bounds (12..52px), margin preserved inside rarity frame.",
+  "size_tests_px": [
+    32,
+    48,
+    64
+  ],
+  "monochrome_test": "Thresholded at L<128 -> 1bpp retains primary silhouette and rarity frame distinction at 32/48/64px.",
+  "recognizability_test": "Readable immediately at 48px thumbnail as: Sách mở phóng tuyến đường đứt nét hướng ngôi sao ngoài bìa.",
+  "ip_safety_note": "Abstract book and dotted route; zero real fantasy map names.",
+  "avoid_list": [
+    "middle_earth_ring",
+    "branded_compass"
+  ],
+  "unlock_story": "Đạt cột mốc sưu tập huy hiệu Địa danh.",
+  "unlock_rule_ref": "arcana.landmark_milestone",
+  "reveal_profile": "R3",
+  "fallback_final_frame": "arcana_015_book_beyond_map_final_1bpp",
+  "slot_types": [
+    "room_furniture",
+    "wall_small"
+  ],
+  "asset_kind": "bitmap_1bpp",
+  "source_license_note": "Original zOnhand vector artwork (Apache-2.0); zero external assets traced.",
+  "ip_review_status": "passed",
+  "checksum": "sha256:9424085fd1bf0ee585290ad97fa8b0757d7f86b99b8fdff86029009fe8c4dbc9"
+}

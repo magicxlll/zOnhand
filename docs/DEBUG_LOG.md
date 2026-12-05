@@ -30,3 +30,15 @@
   - Release ESP32-S31 (`build_zonhand.py` + `verify_zonhand_release.py`): **PASS** (`size=4,791,952 B`, `ota_slot_free_bytes=450,928 B`, `sha256=8d974249adab694c72ae8e0efa5b31f9507680ee85a1ba14293a7dadccf56712`, `zero_usb_ota_compatible=true`, `binary_zero_pii_verified=true`).
   - `bash sim/test_zonhand.sh`: **PASS 100%** (`31/31` BMP→PNG, `tts_capture.wav rms=1723.4`, `pico_ota_inspect -> ready=1`).
   - Visual QA subagent 2 vòng (vá UTF-8 `%.Ns` ở `DANH HIỆU`, trùng mũi tên phân trang, tương phản huy hiệu khóa & wrap thumbnail): **`Final Verdict: PASS (0 defects)`**.
+
+---
+
+## `zOnhand v0.0.3` (`2026-12-05`)
+- **Phạm vi (Preview & DesignBriefs ONLY — zero firmware `.c/.h` changes):**
+  - Áp dụng quy trình **`logo-design` skill** theo [.orca/drops/zOnhand-AI-IMPLEMENTATION-PROMPT.md](file:///Volumes/ZMac1TB/Workspace/StudioProjects/zOnhand/.orca/drops/zOnhand-AI-IMPLEMENTATION-PROMPT.md) và [.orca/drops/zOnhand-Content-Pack-Spec.md](file:///Volumes/ZMac1TB/Workspace/StudioProjects/zOnhand/.orca/drops/zOnhand-Content-Pack-Spec.md), dựng trọn bộ **108 huy hiệu & vật phẩm mở rộng** (6 collection: `theme_book_genres` 24, `theme_reading_rituals` 16, `theme_original_arcana` 16, `theme_magic_kit` 12 gồm `magicbook` & `magic_lock`, `theme_vietnam_landmarks` 20, `theme_world_landmarks` 20) trong [design-preview/badges-expansion-108/](file:///Volumes/ZMac1TB/Workspace/StudioProjects/zOnhand/design-preview/badges-expansion-108/preview.html).
+  - Sinh đầy đủ **108 SVG 64×64**, **108 file DesignBrief JSON** (`design-briefs/*.json` theo Spec §5 kèm checksum SHA-256 & `LandmarkDefinition` cho cả 40 địa danh Spec §4), `catalog_108.json` (zero trùng ID với `catalog_100.json`), `eink_pack_stats.json`, **7 Contact Sheet PNGs** (`sheets/sheet_01..sheet_07`), và trang [preview.html](file:///Volumes/ZMac1TB/Workspace/StudioProjects/zOnhand/design-preview/badges-expansion-108/preview.html) tương tác offline.
+- **Kiểm định:**
+  - `audit_all.py` (`logo-design/scripts/svg_audit.py`): `108/108 SVGs`, **`0 FAIL`**, trung bình **`97.2/100`**, min **`91/100`**, `40/40` Landmarks, zero `white-knockout`, `ip_review_status = passed`.
+  - `build_preview.py`: **1bpp PackBits RLE = `45,812 B` (`44.74 KiB`)** · **2bpp PackBits RLE = `79,765 B` (`77.90 KiB`)** (đóng gói SD external pack, `0` phình core firmware).
+  - Visual QA subagent 2 vòng trên toàn bộ 7 Contact Sheets (`80px` SVG / `48px` 2bpp / `48px & 32px` 1bpp Mono / Dark Ground; vá 4 đường cung trăng khuyết dây cung `== 2*r_outer` & căn tọa độ lẻ 32px cho khung `Common`/`Unique`/`open_book`): **`FINAL_VERDICT: PASS (0 defects)`**.
+- **Trạng thái firmware:** Chưa chỉnh sửa bất kỳ file nào trong `firmware/` hay `sim/` (chờ user duyệt `preview.html`).

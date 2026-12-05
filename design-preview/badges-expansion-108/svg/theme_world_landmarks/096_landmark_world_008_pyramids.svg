@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-landmark_world_008_pyramids">
+  <title id="t-landmark_world_008_pyramids">Kim tự tháp Giza (Common · Thường)</title>
+  <g id="frame-back">
+  <rect x="5" y="5" width="54" height="54" rx="9" fill="#FFFFFF" stroke="#000000" stroke-width="2.2" stroke-linejoin="round"/>
+  <line x1="9" y1="13" x2="13" y2="9" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+  <g id="emblem-landmark_world_008_pyramids">
+  <polygon points="13,46 28,22 43,46" fill="none" stroke="#000000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="33,46 43,30 51,46" fill="#000000"/>
+  <line x1="28" y1="22" x2="28" y2="46" stroke="#555555" stroke-width="1.5" stroke-linecap="round"/>
+  <circle cx="42" cy="20" r="3.5" fill="none" stroke="#555555" stroke-width="1.8"/>
+  <line x1="12" y1="46" x2="52" y2="46" stroke="#000000" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+  <g id="frame-accents">
+  </g>
+</svg>

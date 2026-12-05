@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-books_genres_009_archival_seal">
+  <title id="t-books_genres_009_archival_seal">Con dấu sử liệu (Fine · Tinh)</title>
+  <g id="frame-back">
+  <path d="M 13 4 H 51 L 60 13 V 51 L 51 60 H 13 L 4 51 V 13 Z" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 15 7.5 H 49 L 56.5 15 V 49 L 49 56.5 H 15 L 7.5 49 V 15 Z" fill="none" stroke="#AAAAAA" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="emblem-books_genres_009_archival_seal">
+  <rect x="17" y="42" width="30" height="6" rx="1" fill="#000000"/>
+  <rect x="20" y="24" width="24" height="18" fill="none" stroke="#000000" stroke-width="2" stroke-linejoin="round"/>
+  <line x1="26" y1="24" x2="26" y2="42" stroke="#555555" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="32" y1="24" x2="32" y2="42" stroke="#000000" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="38" y1="24" x2="38" y2="42" stroke="#555555" stroke-width="1.8" stroke-linecap="round"/>
+  <polygon points="15,24 32,14 49,24" fill="#000000"/>
+  </g>
+  <g id="frame-accents">
+  <circle cx="11" cy="11" r="1.6" fill="#555555"/>
+  <circle cx="53" cy="53" r="1.6" fill="#555555"/>
+  </g>
+</svg>

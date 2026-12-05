@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-rituals_006_returning_reader">
+  <title id="t-rituals_006_returning_reader">Người đọc trở lại (Fine · Tinh)</title>
+  <g id="frame-back">
+  <path d="M 13 4 H 51 L 60 13 V 51 L 51 60 H 13 L 4 51 V 13 Z" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 15 7.5 H 49 L 56.5 15 V 49 L 49 56.5 H 15 L 7.5 49 V 15 Z" fill="none" stroke="#AAAAAA" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="emblem-rituals_006_returning_reader">
+  <path d="M 17 32 L 32 35 L 47 32 V 46 L 32 49 L 17 46 Z" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="32" y1="35" x2="32" y2="49" stroke="#000000" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M 21 25 A 11 11 0 0 1 43 25" fill="none" stroke="#000000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="43,19 47,26 39,26" fill="#000000"/>
+  <circle cx="32" cy="23" r="2.2" fill="#555555"/>
+  </g>
+  <g id="frame-accents">
+  <circle cx="11" cy="11" r="1.6" fill="#555555"/>
+  <circle cx="53" cy="53" r="1.6" fill="#555555"/>
+  </g>
+</svg>

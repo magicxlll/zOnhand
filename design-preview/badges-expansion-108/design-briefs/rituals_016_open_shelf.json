@@ -1,0 +1,64 @@
+{
+  "asset_id": "rituals_016_open_shelf",
+  "working_name": "Kệ sách mở",
+  "one_line_concept": "Tủ sách khắc trắng mở rộng cánh trên nền đá đen khi trọn bộ Nghi Thức hoàn thành.",
+  "user_meaning": "Hoàn thành trọn vẹn bộ huy hiệu Nghi Thức Đọc.",
+  "category_or_genre": "ritual",
+  "theme_id": "theme_reading_rituals",
+  "rarity": "Unique",
+  "rarity_vi": "Độc bản",
+  "visual_metaphor": "Giá sách 2 ngăn & sao đỉnh trên nền đá đen",
+  "primary_silhouette": "Khung kệ nét trắng sắc trên nền #000",
+  "secondary_detail": "Các tập sách âm bản & sao 4 cánh đỉnh",
+  "negative_space": "Khoảng thở giữa các nét đọc tối thiểu 2.5px để không bết thành khối ở 1bpp.",
+  "geometry_and_grid": "64x64 integer viewBox; 4px outer gutter; aligned to 2px/4px/8px grid; clean 0/15/30/45/60/75/90 deg angles.",
+  "primitive_draw_order": [
+    "1. Rarity frame-back (Unique / Độc bản)",
+    "2. Primary silhouette (Khung kệ nét trắng sắc trên nền #000)",
+    "3. Secondary detail (Các tập sách âm bản & sao 4 cánh đỉnh)",
+    "4. Negative-space cutouts / 1bpp separating strokes",
+    "5. Rarity frame-accents"
+  ],
+  "stroke_hierarchy": "Primary contour 2.0-2.4px (#000000); secondary construction 1.4-1.8px (#555555); detail >=2px gap to survive 1bpp.",
+  "fill_and_pattern": "1bpp-safe solid fills + architectural hatch/pip pattern (obsidian_tile_evenodd_white_carving); zero gradients or opacity.",
+  "palette_preview": {
+    "base": "#FFFFFF",
+    "ink": "#000000",
+    "accent": "#555555",
+    "paper": "#FFFFFF"
+  },
+  "eink_mapping": {
+    "final_format": "mono_1bpp",
+    "preview_2bpp_supported": true,
+    "hatch_pattern": "obsidian_tile_evenodd_white_carving",
+    "contrast_note": "Primary silhouette stays #000000/#555555 (<128 threshold -> pure black in 1bpp); Unique reverses cleanly on #000000 tile."
+  },
+  "typography_or_glyph_policy": "Zero live <text>; geometric shapes only (optional 4-point star or abstract bookmark notch).",
+  "composition": "Optical center inside safe inner bounds (12..52px), margin preserved inside rarity frame.",
+  "size_tests_px": [
+    32,
+    48,
+    64
+  ],
+  "monochrome_test": "Thresholded at L<128 -> 1bpp retains primary silhouette and rarity frame distinction at 32/48/64px.",
+  "recognizability_test": "Readable immediately at 48px thumbnail as: Giá sách 2 ngăn & sao đỉnh trên nền đá đen.",
+  "ip_safety_note": "100% original geometric design; zero franchise logos, names, crests, or key art.",
+  "avoid_list": [
+    "franchise_crest",
+    "trademark_logo",
+    "character_likeness",
+    "live_text"
+  ],
+  "unlock_story": "Hoàn thành trọn vẹn bộ huy hiệu Nghi Thức Đọc.",
+  "unlock_rule_ref": "ritual.complete_collection",
+  "reveal_profile": "R4",
+  "fallback_final_frame": "rituals_016_open_shelf_final_1bpp",
+  "slot_types": [
+    "desk_surface",
+    "shelf_small"
+  ],
+  "asset_kind": "bitmap_1bpp",
+  "source_license_note": "Original zOnhand vector artwork (Apache-2.0); zero external assets traced.",
+  "ip_review_status": "passed",
+  "checksum": "sha256:3891627ce9330a5c490f444b49d7d0bf7873b82acf613976adda3696d19922de"
+}

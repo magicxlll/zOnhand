@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-magic_007_small_archive_key">
+  <title id="t-magic_007_small_archive_key">Chìa khóa kho nhỏ (Fine · Tinh)</title>
+  <g id="frame-back">
+  <path d="M 13 4 H 51 L 60 13 V 51 L 51 60 H 13 L 4 51 V 13 Z" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 15 7.5 H 49 L 56.5 15 V 49 L 49 56.5 H 15 L 7.5 49 V 15 Z" fill="none" stroke="#AAAAAA" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="emblem-magic_007_small_archive_key">
+  <rect x="25" y="14" width="14" height="14" rx="3" fill="none" stroke="#000000" stroke-width="2.4" stroke-linejoin="round"/>
+  <polygon points="32,18 35,21 32,24 29,21" fill="#000000"/>
+  <line x1="32" y1="28" x2="32" y2="50" stroke="#000000" stroke-width="2.6" stroke-linecap="round"/>
+  <line x1="32" y1="40" x2="41" y2="40" stroke="#000000" stroke-width="2.4" stroke-linecap="round"/>
+  <line x1="32" y1="47" x2="39" y2="47" stroke="#000000" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="32" cy="34" r="1.8" fill="#555555"/>
+  </g>
+  <g id="frame-accents">
+  <circle cx="11" cy="11" r="1.6" fill="#555555"/>
+  <circle cx="53" cy="53" r="1.6" fill="#555555"/>
+  </g>
+</svg>

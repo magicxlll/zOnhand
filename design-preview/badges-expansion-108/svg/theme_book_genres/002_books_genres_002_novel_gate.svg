@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-books_genres_002_novel_gate">
+  <title id="t-books_genres_002_novel_gate">Cổng tiểu thuyết (Common · Thường)</title>
+  <g id="frame-back">
+  <rect x="5" y="5" width="54" height="54" rx="9" fill="#FFFFFF" stroke="#000000" stroke-width="2.2" stroke-linejoin="round"/>
+  <line x1="9" y1="13" x2="13" y2="9" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+  <g id="emblem-books_genres_002_novel_gate">
+  <path d="M 18 49 V 28 A 14 14 0 0 1 46 28 V 49 Z" fill="none" stroke="#000000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 24 49 V 30 A 8 8 0 0 1 40 30 V 49" fill="none" stroke="#555555" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="14" y1="49" x2="50" y2="49" stroke="#000000" stroke-width="2.4" stroke-linecap="round"/>
+  <line x1="32" y1="30" x2="32" y2="49" stroke="#000000" stroke-width="1.8" stroke-linecap="round"/>
+  <polygon points="32,16 34,18 32,20 30,18" fill="#000000"/>
+  </g>
+  <g id="frame-accents">
+  </g>
+</svg>

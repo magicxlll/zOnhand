@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-landmark_world_001_eiffel">
+  <title id="t-landmark_world_001_eiffel">Tháp Eiffel (Common · Thường)</title>
+  <g id="frame-back">
+  <rect x="5" y="5" width="54" height="54" rx="9" fill="#FFFFFF" stroke="#000000" stroke-width="2.2" stroke-linejoin="round"/>
+  <line x1="9" y1="13" x2="13" y2="9" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+  <g id="emblem-landmark_world_001_eiffel">
+  <path d="M 21 48 Q 28 32 31 14 H 33 Q 36 32 43 48" fill="none" stroke="#000000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="23" y1="38" x2="41" y2="38" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+  <line x1="27" y1="29" x2="37" y2="29" stroke="#555555" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M 26 48 A 6 6 0 0 1 38 48" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="16" y1="48" x2="48" y2="48" stroke="#000000" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+  <g id="frame-accents">
+  </g>
+</svg>

@@ -1,0 +1,62 @@
+{
+  "asset_id": "arcana_006_hidden_stair",
+  "working_name": "Cầu thang khuất",
+  "one_line_concept": "Bốn bậc thang lên lặng lẽ ẩn bên trong khung cửa hẹp đầy khám phá.",
+  "user_meaning": "Khám phá tối thiểu 5 bộ sưu tập khác nhau.",
+  "category_or_genre": "arcana",
+  "theme_id": "theme_original_arcana",
+  "rarity": "Rare",
+  "rarity_vi": "Hiếm",
+  "visual_metaphor": "Khung cửa có bậc thang zig-zag dẫn lên vòm nhỏ",
+  "primary_silhouette": "Khung cửa đứng + bậc thang vuông góc",
+  "secondary_detail": "Cung ánh sáng & kim cương phía trên",
+  "negative_space": "Khoảng âm hình học rạch ròi giữ hình khối đọc tốt cả ở 1bpp 32px.",
+  "geometry_and_grid": "64x64 integer viewBox; 4px outer gutter; aligned to 2px/4px/8px grid; clean 0/15/30/45/60/75/90 deg angles.",
+  "primitive_draw_order": [
+    "1. Rarity frame-back (Rare / Hiếm)",
+    "2. Primary silhouette (Khung cửa đứng + bậc thang vuông góc)",
+    "3. Secondary detail (Cung ánh sáng & kim cương phía trên)",
+    "4. Negative-space cutouts / 1bpp separating strokes",
+    "5. Rarity frame-accents"
+  ],
+  "stroke_hierarchy": "Primary contour 2.0-2.4px (#000000); secondary construction 1.4-1.8px (#555555); detail >=2px gap to survive 1bpp.",
+  "fill_and_pattern": "1bpp-safe solid fills + architectural hatch/pip pattern (cardinal_ticks_dashed_ring); zero gradients or opacity.",
+  "palette_preview": {
+    "base": "#FFFFFF",
+    "ink": "#000000",
+    "accent": "#555555",
+    "paper": "#FFFFFF"
+  },
+  "eink_mapping": {
+    "final_format": "mono_1bpp",
+    "preview_2bpp_supported": true,
+    "hatch_pattern": "cardinal_ticks_dashed_ring",
+    "contrast_note": "Primary silhouette stays #000000/#555555 (<128 threshold -> pure black in 1bpp); Unique reverses cleanly on #000000 tile."
+  },
+  "typography_or_glyph_policy": "Zero live <text>; geometric shapes only (optional 4-point star or abstract bookmark notch).",
+  "composition": "Optical center inside safe inner bounds (12..52px), margin preserved inside rarity frame.",
+  "size_tests_px": [
+    32,
+    48,
+    64
+  ],
+  "monochrome_test": "Thresholded at L<128 -> 1bpp retains primary silhouette and rarity frame distinction at 32/48/64px.",
+  "recognizability_test": "Readable immediately at 48px thumbnail as: Khung cửa có bậc thang zig-zag dẫn lên vòm nhỏ.",
+  "ip_safety_note": "Architectural stepped passage; zero moving-staircase school reference.",
+  "avoid_list": [
+    "school_crest",
+    "named_tower"
+  ],
+  "unlock_story": "Khám phá tối thiểu 5 bộ sưu tập khác nhau.",
+  "unlock_rule_ref": "arcana.five_collections",
+  "reveal_profile": "R2",
+  "fallback_final_frame": "arcana_006_hidden_stair_final_1bpp",
+  "slot_types": [
+    "room_furniture",
+    "wall_small"
+  ],
+  "asset_kind": "bitmap_1bpp",
+  "source_license_note": "Original zOnhand vector artwork (Apache-2.0); zero external assets traced.",
+  "ip_review_status": "passed",
+  "checksum": "sha256:49fc66b41bf8cc81120a9444936aeff17b17b3a00b6fdcb041280c61a28c231a"
+}

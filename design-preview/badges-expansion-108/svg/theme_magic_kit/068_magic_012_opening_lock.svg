@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-magic_012_opening_lock">
+  <title id="t-magic_012_opening_lock">Khóa mở cửa kho (Unique · Độc bản)</title>
+  <g id="frame-back">
+  <rect x="2.5" y="2.5" width="59" height="59" rx="11" fill="#000000" stroke="#000000" stroke-width="1.5" stroke-linejoin="round"/>
+  <rect x="7" y="7" width="50" height="50" rx="7" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round"/>
+  <rect x="10" y="10" width="44" height="44" rx="5" fill="none" stroke="#AAAAAA" stroke-width="1" stroke-linejoin="round" stroke-dasharray="2.5 2.5"/>
+  </g>
+  <g id="emblem-magic_012_opening_lock">
+  <path d="M 24 28 V 20 A 8 8 0 0 1 40 20 V 23" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="18" y="28" width="28" height="22" rx="3" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M 29 33 H 35 V 45 L 32 42 L 29 45 Z" fill="#FFFFFF"/>
+  <circle cx="23" cy="39" r="1.8" fill="#AAAAAA"/>
+  <circle cx="41" cy="39" r="1.8" fill="#AAAAAA"/>
+  <polygon points="42,14.2 42.99,17.01 45.8,18 42.99,18.99 42,21.8 41.01,18.99 38.2,18 41.01,17.01" fill="#FFFFFF"/>
+  </g>
+  <g id="frame-accents">
+  <polygon points="11,9 13,11 11,13 9,11" fill="#FFFFFF"/>
+  <polygon points="53,9 55,11 53,13 51,11" fill="#FFFFFF"/>
+  <polygon points="11,51 13,53 11,55 9,53" fill="#FFFFFF"/>
+  <polygon points="53,51 55,53 53,55 51,53" fill="#FFFFFF"/>
+  </g>
+</svg>
