@@ -73,3 +73,16 @@
   - `bash sim/test_zonhand.sh`: **PASS 100%** (`35/35` BMP→PNG, `tts_capture.wav rms=1723.4`, `pico_ota_inspect -> ready=1`).
   - Visual QA subagent 3 vòng (phát hiện & vá dứt điểm bug đồng bộ 3 bản `ui_icons.h` + bug `ImageDraw` mất nét thân/chân Đèn Bàn + co khung quote detail + chữ `khung bìa`): **`VERDICT: PASS (0 defects)`**.
 
+---
+
+## `zOnhand v0.0.6` (`2026-12-05`)
+- **Phạm vi (Bộ Cài 1-Click End-User Zero-CLI cho Windows & macOS, tối ưu chuyển từ `dpReader 1.8.9-vn Plus`):**
+  - **Server nội bộ không cần Python/Node/Admin cho Windows ([_win_server.ps1](file:///Volumes/ZMac1TB/Workspace/StudioProjects/zOnhand/web/flasher/_win_server.ps1), [CAI_ZONHAND_WINDOWS.bat](file:///Volumes/ZMac1TB/Workspace/StudioProjects/zOnhand/CAI_ZONHAND_WINDOWS.bat), [web/flasher/CAI_ZONHAND_WINDOWS.bat](file:///Volumes/ZMac1TB/Workspace/StudioProjects/zOnhand/web/flasher/CAI_ZONHAND_WINDOWS.bat)):** Dùng `.NET System.Net.Sockets.TcpListener` tích hợp sẵn trên Windows PowerShell phục vụ Web Flasher qua `127.0.0.1:8765..8775` (tránh bẫy Windows Store fake `python.exe` và không cần quyền Admin như `HttpListener`), tự mở Brave/Chrome/Edge, kèm [CAI_ZONHAND_MACOS.command](file:///Volumes/ZMac1TB/Workspace/StudioProjects/zOnhand/web/flasher/CAI_ZONHAND_MACOS.command) và [HUONG_DAN_NHANH.txt](file:///Volumes/ZMac1TB/Workspace/StudioProjects/zOnhand/web/flasher/HUONG_DAN_NHANH.txt).
+  - **Giao diện Express 1-Click ([web/flasher/index.html](file:///Volumes/ZMac1TB/Workspace/StudioProjects/zOnhand/web/flasher/index.html), [style.css](file:///Volumes/ZMac1TB/Workspace/StudioProjects/zOnhand/web/flasher/style.css), [app.js](file:///Volumes/ZMac1TB/Workspace/StudioProjects/zOnhand/web/flasher/app.js)):** Nút bấm duy nhất `Cài Đặt zOnhand OS Tự Động (1-Click)` tự nối cổng `COM5`/`cu.usbmodem*`, quét phân vùng `0x8000` (nhận diện `dpReader 1.8.9-vn Plus` NVS `256 KiB @ 0xFB0000`), **tự động sao lưu 16 MB ROM** về `Downloads`, tự làm sạch **16 KiB NVS tại `0x9000`** (`buildFullSplitSegments()` & [flash_usb.sh](file:///Volumes/ZMac1TB/Workspace/StudioProjects/zOnhand/scripts/flash_usb.sh) tùy chọn `[2]`) để tránh kẹt `nvs_flash_init()` trong `settings.c:273`, nạp sạch và tự reset S31; kèm nút **`Quay Về Firmware Cũ (Khôi Phục Backup 16 MB)`** 1 bấm và sửa lỗi đăng ký trùng listener `rollbackOta0Btn`.
+  - **Đóng gói di động ([pack_1click_installer.sh](file:///Volumes/ZMac1TB/Workspace/StudioProjects/zOnhand/scripts/pack_1click_installer.sh) → `releases/zOnhand-1Click-Installer.zip`):** Đóng gói trọn bộ 17 tệp (~5.1 MB ZIP) cho người dùng cuối chép sang Windows hoặc Mac dùng ngay không cần Terminal.
+- **Kiểm định:**
+  - `node --check web/flasher/app.js`, `bash -n` toàn bộ script/launcher, audit 72 DOM IDs trong `app.js` ↔ `index.html`, kiểm tra `rollbackOta0Btn` listener (=1), cân bằng cú pháp + HTTP HEAD/MIME/traversal check cho `_win_server.ps1`, CRLF cho cả 2 tệp `.bat`: **PASS 100%**.
+  - `scripts/launch_flasher.sh --check` (HTTP 200 trên mọi route), `scripts/flash_usb.sh --check` (SHA-256 5/5 `.bin` khớp), `scripts/pack_1click_installer.sh` + `unzip -t releases/zOnhand-1Click-Installer.zip` (`17 files`, `No errors`): **PASS 100%**.
+- **Trạng thái firmware C:** Giữ nguyên binary `app.bin` (`4,840,512 B`, `sha256=baba21218bbe967df9e923386dc12cb0763fd559d0c1d2484548fd89e0239e77`, `PROJECT_NAME="Kiikoread_Metalio_S31"`).
+
+

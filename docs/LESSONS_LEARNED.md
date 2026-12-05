@@ -98,3 +98,12 @@
     - **RCA:** Trong `tools/gen_ui_icons.py`, `canvas = ImageChops.lighter(canvas, layer)` trả về object ảnh mới làm đối tượng `draw = ImageDraw.Draw(canvas)` cũ vẽ trượt vào ảnh mồ côi → icon pha cả `fill` lẫn `stroke` (như Đèn Bàn `ph-lamp-*`) bị mất toàn bộ nét chân/đế/dây kéo. Đồng thời `ui_kit.h` include tương đối `main/assets/ui_icons.h` và `sim/zonhand-sim/include/ui_icons.h` khiến simulator biên dịch lệch chỉ số enum khi `gen_ui_icons.py` chỉ ghi `boards/metalio47/...`.
     - **Quy chuẩn:** Luôn gán lại `draw = ImageDraw.Draw(canvas)` ngay sau mỗi phép `ImageChops.lighter(...)`, đồng bộ tự động `boards/metalio47/...` sang cả `main/assets/ui_icons.h` lẫn `sim/zonhand-sim/include/ui_icons.h`, và chạy `make clean` khi thay đổi bảng enum icon.
 
+25. **Làm Sạch `16 KiB NVS @ 0x9000` Khi Chuyển Từ `dpReader >= 1.4.2` (`256 KiB NVS @ 0xFB0000`) Sang `zOnhand` (`2026-12-05`)**:
+    - **RCA:** Trên `dpReader >= 1.4.2-vn` (bao gồm `1.8.9-vn Plus`), `nvs` nằm tại `0xFB0000` nên vùng `0x9000..0xCFFF` của máy có thể chứa dữ liệu cũ không phải NVS hợp lệ; trong khi `settings.c:273` của `zOnhand` chủ đích gọi `nvs_flash_init()` và giữ nguyên nếu lỗi (không tự format), khiến mọi thay đổi Wi-Fi/cài đặt/VCOM có nguy cơ không lưu được khi chỉ nạp 4 tệp `0x2000/0x8000/0xD000/0x10000`.
+    - **Quy chuẩn:** Mọi luồng **Nạp Toàn Phần** (Express 1-Click, Advanced Split Flash trong `web/flasher/app.js` và tùy chọn `[2]` trong `scripts/flash_usb.sh`) **bắt buộc ghi thêm `16 KiB` byte `0xFF` tại `0x9000`** để `nvs_flash_init()` khởi tạo sạch NVS mới ở lần boot đầu tiên.
+
+26. **Web Flasher 1-Click Windows Không Cần Python Bằng PowerShell `.NET TcpListener` `[GLOBAL:uiux]` (`2026-12-05`)**:
+    - **RCA:** Người dùng cuối trên Windows thường không cài Python/Node, lệnh `python` mặc định mở bẫy Windows Store giả, còn `.NET HttpListener` có thể bị từ chối quyền `URLACL` khi không chạy Administrator; mở thẳng `index.html` qua `file://` lại bị chặn ES Module & Web Serial API.
+    - **Quy chuẩn:** Đóng gói máy chủ loopback cục bộ `127.0.0.1` viết thuần PowerShell + `System.Net.Sockets.TcpListener` (có sẵn trên mọi Windows 10/11, hỗ trợ `GET`/`HEAD`, tách query string `?t=`, chống path traversal, MIME `application/javascript` chuẩn ES module) kèm file `.bat` đuôi CRLF để người dùng cuối chỉ cần click đúp là trình duyệt Web Serial (Brave/Chrome/Edge) tự bật.
+
+

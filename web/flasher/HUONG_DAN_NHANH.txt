@@ -1,0 +1,50 @@
+====================================================================
+  HƯỚNG DẪN CÀI zOnhand OS CHO METALIO E-INK 4.7 PLUS (1-CLICK)
+  Dành riêng cho máy đang chạy dpReader 1.8.9-vn Plus (hoặc bản khác)
+====================================================================
+
+1. CHUẨN BỊ TRƯỚC KHI CÀI (RẤT QUAN TRỌNG)
+   • Thẻ nhớ microSD (chứa sách) được giữ nguyên 100%, không bị xóa.
+   • Nếu đang chạy dpReader 1.8.9-vn Plus và muốn giữ cài đặt cũ:
+     trên máy đọc sách vào: Cài đặt -> Sao lưu & Khôi phục -> Sao lưu ra thẻ SD.
+   • Không cần cài Python hay Node.js trên Windows.
+
+2. ĐƯA METALIO VÀO CHẾ ĐỘ NẠP ROM (BOOT)
+   • Trên máy đọc sách đang bật: vào Cài đặt -> Nạp ROM (BOOT) -> Mở cổng nạp ROM.
+   • Hoặc nếu máy tắt/treo: nhấn giữ đồng thời phím AI + phím Nguồn 3-5 giây rồi nhả ra.
+   • Cắm cáp USB nối Metalio vào máy tính:
+     - Trên Windows: cắm cổng USB trên PC (sẽ hiện "USB JTAG/serial debug unit (COM5)").
+     - Trên Mac (M1-M4): KHÔNG cắm thẳng dây C-to-C; hãy đi qua Hub USB-C -> USB-A
+       + cáp USB-A -> USB-C có dây dữ liệu, bấm "Allow" khi macOS hỏi.
+
+3. MỞ TRÌNH CÀI ĐẶT 1-CLICK (KHÔNG CẦN GÕ LỆNH)
+   • Trên WINDOWS:
+     Click đúp vào file:  CAI_ZONHAND_WINDOWS.bat
+     -> Cửa sổ trình duyệt (Brave / Chrome / Edge) tự bật lên. Giữ cửa sổ đen mở
+        trong suốt lúc nạp.
+   • Trên MACOS:
+     Click đúp vào file:  CAI_ZONHAND_MACOS.command
+     (Nếu macOS báo file tải từ Internet: chuột phải vào file -> Open -> Open.)
+
+4. CHỈ BẤM 1 NÚT TRÊN TRÌNH DUYỆT
+   1) Bấm nút to màu cam:  "Cài Đặt zOnhand OS Tự Động (1-Click)"
+   2) Hộp thoại chọn cổng hiện ra -> bấm chọn "USB JTAG/serial debug unit (COM5)"
+      (hoặc "cu.usbmodem..." trên Mac) -> bấm Connect.
+   3) Trình cài đặt tự động:
+      • Nhận diện máy đang dùng dpReader 1.8.9 (NVS 256 KiB).
+      • Tự động SAO LƯU toàn bộ 16 MB ROM của dpReader 1.8.9 về máy tính
+        (tệp "metalio4p-backup-....bin" nằm trong thư mục Downloads).
+      • Tự động nạp zOnhand OS sạch phân vùng NVS 16 KiB + reset máy.
+   4) Đợi chạy đủ 100% (không rút cáp). Xong máy tự khởi động vào zOnhand OS!
+
+5. NẾU MUỐN QUAY VỀ dpReader 1.8.9-vn Plus BẤT CỨ LÚC NÀO
+   • Đưa Metalio vào BOOT (Cài đặt -> Chế độ Nạp ROM, hoặc giữ AI + Nguồn 3-5s).
+   • Mở lại CAI_ZONHAND_WINDOWS.bat (hoặc CAI_ZONHAND_MACOS.command).
+   • Bấm nút: "Quay Về Firmware Cũ (Khôi Phục Backup 16 MB)"
+   • Chọn lại file "metalio4p-backup-....bin" trong Downloads -> máy trở về
+     nguyên xi dpReader 1.8.9-vn Plus 100% (kèm cài đặt & VCOM gốc).
+
+6. MẸO VCOM NẾU MÀN HÌNH HƠI NHẠT SAU KHI ĐỔI PHÂN VÙNG
+   • Giữ phím Âm lượng (+ hoặc -) trong lúc bấm Nguồn mở máy để vào Bảng gỡ lỗi
+     và chỉnh lại VCOM (mặc định hãng 1200 mV).
+====================================================================

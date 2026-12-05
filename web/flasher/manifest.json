@@ -2,14 +2,14 @@
   "schema": 1,
   "name": "zOnhand OS",
   "version": "2.0.0-zn",
-  "debug_build": "zOnhand v0.0.5",
+  "debug_build": "zOnhand v0.0.6",
   "project_name": "Kiikoread_Metalio_S31",
   "board": "Metalio-EINK4-Plus-S31",
   "chip": "ESP32-S31",
   "chip_id": 32,
   "layout": "metalio-s31-dual-5m-v1",
   "minimum_base_version": "1.0.0",
-  "notes": "zOnhand v0.0.5 (2.0.0-zn) — Home Đèn Bàn & bầu trời theo giờ, Hộp Kho Báu phong thư sáp Châu Âu, Không Gian Mực tinh giản không viền, vá boot storage trước mount SD/Flash & Web/CLI USB Flasher quét 0x8000.",
+  "notes": "zOnhand v0.0.6 (2.0.0-zn) — Bộ cài 1-Click Windows/macOS không cần lệnh cho máy đang chạy dpReader 1.8.9-vn Plus (tự sao lưu 16 MB, làm sạch NVS 0x9000, quay về firmware cũ 1 bấm).",
   "artifacts": {
     "app": {
       "file": "zOnhand_metalio47_firmware.bin",

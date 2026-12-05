@@ -220,12 +220,16 @@ case "$CHOICE" in
         echo "[OK] Nạp hoàn tất! Nếu máy chưa tự khởi động lại, giữ nút Nguồn ~3 giây."
         ;;
     2)
-        echo "CẢNH BÁO: Nạp Toàn Phần sẽ ghi đè Bootloader (0x2000), Bảng phân vùng (0x8000), OTA Data (0xD000) và App (0x10000)."
+        echo "CẢNH BÁO: Nạp Toàn Phần sẽ ghi đè Bootloader (0x2000), Bảng phân vùng (0x8000), làm sạch NVS (0x9000), OTA Data (0xD000) và App (0x10000)."
         read -r -p "Bạn đã sao lưu 16 MB chưa? Gõ FULL để tiếp tục: " OK
         [ "$OK" = "FULL" ] || { echo "Đã hủy."; exit 0; }
+        NVS_CLR="$(mktemp /tmp/zonhand_nvsclr_XXXXXX.bin)"
+        trap 'rm -f "$NVS_CLR"' EXIT
+        "$PY_ESP" -c "from pathlib import Path; Path('$NVS_CLR').write_bytes(b'\xff' * 0x4000)"
         run_esp "$PORT" --after hard-reset write-flash \
             0x2000  "$REL_DIR/bootloader.bin" \
             0x8000  "$REL_DIR/partitions.bin" \
+            0x9000  "$NVS_CLR" \
             0xd000  "$REL_DIR/ota_data_initial.bin" \
             0x10000 "$REL_DIR/zOnhand_metalio47_firmware.bin"
         echo "[OK] Nạp Toàn Phần hoàn tất! Nếu máy chưa tự khởi động lại, giữ nút Nguồn ~3 giây."
