@@ -17,6 +17,7 @@
 #include "ttf_font.h"
 #include "ui_font.h"
 #include "ui_kit.h"
+#include "zbadges_100_pack.h"
 
 static const uint8_t s_contrast_lut[11][16] = {
     /* -5 */ {0, 4, 6, 8, 9, 10, 11, 12, 13, 13, 14, 14, 14, 15, 15, 15},
@@ -939,6 +940,69 @@ static void press_draw_dashed_circle(uint8_t *fb, int cx, int cy, int r, uint8_t
     }
 }
 
+void ui_press_draw_badge_100(uint8_t *fb, int cx, int cy, int draw_size,
+                             uint8_t badge_id, bool locked, bool inverted) {
+    if (!fb || draw_size < 12) return;
+    if (badge_id >= ZBADGE_COUNT) {
+        press_draw_dashed_circle(fb, cx, cy, draw_size / 2, UI_PRESS_MUTED);
+        ui_text_fixed_ink_vc(fb, cx, cy, draw_size >= 40 ? 20 : 14, "?", EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
+        return;
+    }
+
+    const zbadge_meta_t *meta = &zbadges_100_meta[badge_id];
+    uint8_t raw[ZBADGE_RAW_BYTES];
+    memset(raw, 0xFF, sizeof(raw));
+
+    const uint8_t *src = &zbadges_100_rle_blob[meta->offset];
+    uint16_t in_i = 0u;
+    uint16_t out_i = 0u;
+    while (in_i < meta->len && out_i < ZBADGE_RAW_BYTES) {
+        uint8_t ctrl = src[in_i++];
+        if (ctrl & 0x80u) {
+            uint16_t run = (uint16_t)(ctrl & 0x7Fu) + 3u;
+            if (in_i >= meta->len) break;
+            uint8_t v = src[in_i++];
+            for (uint16_t k = 0u; k < run && out_i < ZBADGE_RAW_BYTES; ++k) {
+                raw[out_i++] = v;
+            }
+        } else {
+            uint16_t lit = (uint16_t)ctrl + 1u;
+            for (uint16_t k = 0u; k < lit && in_i < meta->len && out_i < ZBADGE_RAW_BYTES; ++k) {
+                raw[out_i++] = src[in_i++];
+            }
+        }
+    }
+
+    bool is_unique = (meta->rarity == ZBADGE_RARITY_UNIQUE);
+    /* Unique #20 sprites bake in an obsidian dark tile; avoid double-inverting back to white. */
+    bool eff_inv = inverted && !is_unique;
+    bool opaque_white = (!locked && is_unique);
+
+    static const uint8_t lut_norm[4]   = { 0x00u, 0x55u, 0xAAu, 0xFFu };
+    static const uint8_t lut_inv[4]    = { 0xFFu, 0xAAu, 0x55u, 0x00u };
+    static const uint8_t lut_locked[4] = { 0x88u, 0xA8u, 0xC8u, 0xFFu };
+    const uint8_t *lut = locked ? lut_locked : (eff_inv ? lut_inv : lut_norm);
+
+    int x0 = cx - draw_size / 2;
+    int y0 = cy - draw_size / 2;
+
+    for (int dy = 0; dy < draw_size; ++dy) {
+        int sy = (dy * (int)ZBADGE_DIM) / draw_size;
+        int row_off = sy * (int)ZBADGE_DIM;
+        for (int dx = 0; dx < draw_size; ++dx) {
+            int sx = (dx * (int)ZBADGE_DIM) / draw_size;
+            uint8_t byte = raw[(row_off + sx) >> 2];
+            uint8_t q = (uint8_t)((byte >> (6 - 2 * (sx & 3))) & 3u);
+            if (!opaque_white && q == 3u) continue;
+            press_put_px(fb, x0 + dx, y0 + dy, 0, UI_LOCK_HEIGHT, lut[q]);
+        }
+    }
+
+    if (is_unique && !locked && inverted) {
+        ui_draw_round_rect(fb, (EpdRect){ x0 - 1, y0 - 1, draw_size + 2, draw_size + 2 }, 3, UI_PRESS_PAPER);
+    }
+}
+
 void ui_press_draw_ex_libris_seal(uint8_t *fb, int cx, int cy, int r, uint8_t seal_id, bool locked, bool inverted) {
     if (!fb || r < 10) return;
     if (locked) {
@@ -946,6 +1010,19 @@ void ui_press_draw_ex_libris_seal(uint8_t *fb, int cx, int cy, int r, uint8_t se
         press_draw_dashed_circle(fb, cx, cy, r - 3, UI_PRESS_RULE_LIGHT);
         int qpx = r >= 22 ? 20 : 14;
         ui_text_fixed_ink_vc(fb, cx, cy, qpx, "?", EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
+        return;
+    }
+
+    if (seal_id < ZBADGE_COUNT) {
+        uint8_t ink = inverted ? UI_PRESS_PAPER : UI_PRESS_INK;
+        uint8_t mid = inverted ? UI_PRESS_RULE_LIGHT : UI_PRESS_BORDER;
+        uint8_t bg  = inverted ? UI_PRESS_INK : UI_PRESS_PAPER;
+        ui_press_fill_circle_clipped(fb, cx, cy, r, 0, bg);
+        ui_press_draw_ring_clipped(fb, cx, cy, r, 2, 0, ink);
+        ui_press_draw_ring_clipped(fb, cx, cy, r - 3, 1, 0, mid);
+        int sz = (r * 130) / 100;
+        if (sz < 16) sz = 16;
+        ui_press_draw_badge_100(fb, cx, cy, sz, seal_id, false, inverted);
         return;
     }
 
@@ -1053,7 +1130,7 @@ void ui_press_draw_ex_libris_seal(uint8_t *fb, int cx, int cy, int r, uint8_t se
 
 void ui_press_draw_medal_badge(uint8_t *fb, int cx, int cy, int r, uint8_t medal_id, uint8_t tier) {
     if (!fb || r < 14) return;
-    static const char *const romans[5] = { "0", "I", "II", "III", "IV" };
+    static const char *const romans[7] = { "0", "I", "II", "III", "IV", "V", "VI" };
     if (tier == 0u) {
         press_draw_dashed_circle(fb, cx, cy, r, UI_PRESS_MUTED);
         press_draw_dashed_circle(fb, cx, cy, r - 4, UI_PRESS_RULE_LIGHT);
@@ -1061,18 +1138,32 @@ void ui_press_draw_medal_badge(uint8_t *fb, int cx, int cy, int r, uint8_t medal
         (void)medal_id;
         return;
     }
+    if (tier > 6u) tier = 6u;
 
     /* Two short ceremonial ribbon tails beneath medallion */
     int rib_y = cy + r - 3;
     ui_fill_rect_fast((EpdRect){ cx - 9, rib_y, 7, 13 }, UI_PRESS_BORDER, fb);
     ui_fill_rect_fast((EpdRect){ cx + 2, rib_y, 7, 13 }, UI_PRESS_BORDER, fb);
 
-    if (tier >= 4u) {
-        /* Bạch Kim: solid dark obsidian seal with white ring & gleaming core */
+    if (tier == 6u) {
+        /* Kỳ Tích: obsidian dark seal + radial sunburst ticks + white double ring */
+        for (int k = 0; k < 12; ++k) {
+            float a = (6.2831853f * (float)k) / 12.0f;
+            int x0 = cx + (int)lroundf(cosf(a) * (float)(r - 1));
+            int y0 = cy + (int)lroundf(sinf(a) * (float)(r - 1));
+            int x1 = cx + (int)lroundf(cosf(a) * (float)(r + 4));
+            int y1 = cy + (int)lroundf(sinf(a) * (float)(r + 4));
+            press_draw_thick_line(fb, x0, y0, x1, y1, 2, 0, UI_LOCK_HEIGHT, UI_PRESS_INK);
+        }
         ui_press_fill_circle_clipped(fb, cx, cy, r, 0, UI_PRESS_INK);
         ui_press_draw_ring_clipped(fb, cx, cy, r - 4, 2, 0, UI_PRESS_PAPER);
-        ui_text_fixed_vc(fb, cx, cy, r >= 24 ? 20 : 15, romans[4], EPD_DRAW_ALIGN_CENTER, true);
-    } else if (tier == 3u) {
+        ui_text_fixed_vc(fb, cx, cy, r >= 24 ? 19 : 14, romans[6], EPD_DRAW_ALIGN_CENTER, true);
+    } else if (tier == 5u) {
+        /* Bạch Kim: solid dark obsidian seal with white ring */
+        ui_press_fill_circle_clipped(fb, cx, cy, r, 0, UI_PRESS_INK);
+        ui_press_draw_ring_clipped(fb, cx, cy, r - 4, 2, 0, UI_PRESS_PAPER);
+        ui_text_fixed_vc(fb, cx, cy, r >= 24 ? 20 : 15, romans[5], EPD_DRAW_ALIGN_CENTER, true);
+    } else if (tier == 4u) {
         /* Vàng: radial sunburst ticks + double ink border */
         for (int k = 0; k < 12; ++k) {
             float a = (6.2831853f * (float)k) / 12.0f;
@@ -1085,17 +1176,23 @@ void ui_press_draw_medal_badge(uint8_t *fb, int cx, int cy, int r, uint8_t medal
         ui_press_fill_circle_clipped(fb, cx, cy, r, 0, UI_PRESS_WASH);
         ui_press_draw_ring_clipped(fb, cx, cy, r, 2, 0, UI_PRESS_INK);
         ui_press_draw_ring_clipped(fb, cx, cy, r - 5, 1, 0, UI_PRESS_CHARCOAL);
-        ui_text_fixed_ink_vc(fb, cx, cy, r >= 24 ? 20 : 15, romans[3], EPD_DRAW_ALIGN_CENTER, UI_PRESS_INK);
-    } else if (tier == 2u) {
+        ui_text_fixed_ink_vc(fb, cx, cy, r >= 24 ? 19 : 14, romans[4], EPD_DRAW_ALIGN_CENTER, UI_PRESS_INK);
+    } else if (tier == 3u) {
         /* Bạc: crisp double ring border */
         ui_press_fill_circle_clipped(fb, cx, cy, r, 0, UI_PRESS_PAPER);
         ui_press_draw_ring_clipped(fb, cx, cy, r, 2, 0, UI_PRESS_INK);
         ui_press_draw_ring_clipped(fb, cx, cy, r - 4, 1, 0, UI_PRESS_BORDER);
-        ui_text_fixed_ink_vc(fb, cx, cy, r >= 24 ? 20 : 15, romans[2], EPD_DRAW_ALIGN_CENTER, UI_PRESS_INK);
-    } else {
+        ui_text_fixed_ink_vc(fb, cx, cy, r >= 24 ? 19 : 14, romans[3], EPD_DRAW_ALIGN_CENTER, UI_PRESS_INK);
+    } else if (tier == 2u) {
         /* Đồng: classic single press ring */
         ui_press_fill_circle_clipped(fb, cx, cy, r, 0, UI_PRESS_PAPER);
         ui_press_draw_ring_clipped(fb, cx, cy, r, 2, 0, UI_PRESS_CHARCOAL);
+        ui_text_fixed_ink_vc(fb, cx, cy, r >= 24 ? 20 : 15, romans[2], EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
+    } else {
+        /* Sơ Ấn: light inner hairline ring */
+        ui_press_fill_circle_clipped(fb, cx, cy, r, 0, UI_PRESS_PAPER);
+        ui_press_draw_ring_clipped(fb, cx, cy, r, 1, 0, UI_PRESS_MUTED);
+        ui_press_draw_ring_clipped(fb, cx, cy, r - 4, 1, 0, UI_PRESS_RULE_LIGHT);
         ui_text_fixed_ink_vc(fb, cx, cy, r >= 24 ? 20 : 15, romans[1], EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
     }
     (void)medal_id;
@@ -1133,7 +1230,7 @@ void ui_press_draw_magazine_masthead(uint8_t *fb, const char *kicker_left, const
     }
 
     /* 4. Right magazine ear: equipped Ex-Libris seal or bespoke "Z" colophon stamp */
-    if (equipped_seal_id < 10u) {
+    if (equipped_seal_id < ZBADGE_COUNT) {
         ui_press_draw_ex_libris_seal(fb, 624, 118, 21, equipped_seal_id, false, false);
     } else {
         EpdRect badge = { 602, 96, 46, 44 };
@@ -1168,7 +1265,7 @@ void ui_press_draw_hero_collector_frame(uint8_t *fb, EpdRect cov_box, uint8_t fr
                            2, UI_PRESS_BORDER);
         ui_press_draw_corner_ticks(fb, (EpdRect){ cov_box.x - 10, cov_box.y - 10, cov_box.width + 20, cov_box.height + 20 },
                                    16, UI_PRESS_INK);
-        if (equipped_seal_id < 10u) {
+        if (equipped_seal_id < ZBADGE_COUNT) {
             ui_press_draw_ex_libris_seal(fb, cov_box.x + cov_box.width - 6,
                                          cov_box.y + cov_box.height - 6, 15, equipped_seal_id, false, false);
         }
@@ -1238,7 +1335,7 @@ void ui_press_draw_blind_bag(uint8_t *fb, EpdRect bag_box, bool tearing) {
 
 void ui_press_draw_home_crest(uint8_t *fb, int cx, int cy, int r, uint8_t equipped_seal_id, bool ready_to_open) {
     if (!fb || r < 14) return;
-    if (equipped_seal_id < 10u) {
+    if (equipped_seal_id < ZBADGE_COUNT) {
         ui_press_draw_ex_libris_seal(fb, cx, cy, r, equipped_seal_id, false, false);
     } else {
         /* Bespoke Heraldic Open-Book + Crown Star Collector Crest */

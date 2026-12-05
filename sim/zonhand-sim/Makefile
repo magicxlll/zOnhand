@@ -16,6 +16,7 @@ CFLAGS := -std=gnu11 -O2 -Wall -Wextra -Wno-unused-parameter -Wno-unused-functio
           -I$(VENDOR_ROOT)/ui \
           -I$(VENDOR_ROOT)/book \
           -I$(VENDOR_ROOT)/net \
+          -I$(VENDOR_ROOT)/assets \
           -I$(VENDOR_ROOT)/factory \
           -I$(VENDOR_FW)/boards/metalio47/src/main \
           -I$(VENDOR_FW)/components/jpegdec/src \

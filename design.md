@@ -26,8 +26,9 @@ Hệ thống thiết kế độc bản (**single source of truth**) cho `zOnhand
    - **1/3 Trái (`GỢI Ý HÔM NAY`):** 1 bìa sách sạch (`134×176px` tại `x=69, y=892`).
    - **2/3 Phải (`ĐỌC GẦN ĐÂY` — 3 Hình Thang Phối Cảnh 3D `draw_home_cover_trapezoid`):** 3 quyển gần nhất đứng nghiêng cùng chiều sâu thực (cạnh trái lùi xa `y=906..1054` cao `148px`, cạnh phải gần mắt `y=888..1072` cao `184px`, bề rộng `132px` tại `x=268 / 384 / 500`), vẽ từ sau ra trước (`2 -> 1 -> 0`) với vạch cắt trắng `2px` tách lớp sắc nét và ánh xạ texture chuẩn phối cảnh `u = (t * k) / (1 + t * (k - 1))`.
 
-## Thư Phòng Tàng Thư & Tóm Tắt Chương (`zreading_awards`, `zrecap_chapter`)
-- **Ngôn ngữ thuần đọc sách:** Loại bỏ toàn bộ thuật ngữ "túi mù / nhân phẩm"; dùng **Giọt Mực**, **Phong Bì Tàng Thư** (**Phổ Bản 55% · Tuyển Bản 28% · Trân Bản 13% · Độc Bản 4%**, mốc đảm bảo `Trân 5` / `Độc 10`), 6 nhánh **Dấu Ấn × 4 cấp**, 12 ấn phẩm Ex-Libris & Khung bìa.
+## Thư Phòng Tàng Thư 100 Huy Hiệu & Tóm Tắt Chương (`zreading_awards`, `zrecap_chapter`)
+- **Kinh tế Mực Spec §5.1–§5.2 & Session RAM-only (`v0.0.2`):** Phiên đọc hợp lệ `>= 8 phút` tính `floor(phút/5)+2 Mực` (trần `16 Mực/phiên`, `40 Mực/ngày` thời gian đọc), chỉ giữ trên RAM trong Reader (idle `120s`, turn dwell `>= 2s`) và flush atomic 1 lần khi thoát qua `book_ticket_record_session()`; thưởng thêm `+3/chương`, `+20/cuốn` (chống trùng theo `book_hash` ring), `+5` quay lại sau 7 ngày, `+10` mục tiêu ngày, `+25` hoàn bộ `20/20`.
+- **Bộ 100 Huy Hiệu & Pity Kép Dual-Theme (`Mực Giấy` + `Phím Nổi`):** **`60 Mực`** = 1 **Khai Ấn** (`Thường 60% · Tinh 25% · Hiếm 12% · Di sản 3%`), `Pity 5` bảo đảm `Hiếm+`, `Pity 12` cho **Chọn 1 trong 3 huy hiệu mới**; trùng tách **Mảnh Huy Hiệu** (`+6..+35`) để đúc **Hiếm (30M) / Di sản (60M)**; đủ `19/20` bộ tự mở vĩnh viễn **`#20 Độc bản` (+25 Mực)**. Song hành **6 nhánh Dấu Ấn × 6 bậc (`Sơ Ấn -> Kỳ Tích = 36 Dấu Ấn`)** và **Tàng Thư 5 bộ × 3 trang** hiển thị trực tiếp sprite `64×64` 2bpp PackBits RLE (`ui_press_draw_badge_100`).
 - **Tóm tắt chương không spoil (`[Tóm tắt]` -> `HOME_RECAP`):** Chỉ đọc văn bản thực từ byte `0` tới `byte_off` của chương đang mở, hiển thị ngay tóm lược tại chỗ và tự động gọi AI BYOK (Gemini/Groq) khi có mạng.
 
 ## Theme Tokens (`UI_PRESS_*` · 16-Tone E-Ink Grayscale)

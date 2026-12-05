@@ -515,6 +515,9 @@ static int64_t s_poll_ms, s_last_turn_ms;
 static int64_t s_stats_last_ms, s_stats_activity_ms;
 static uint32_t s_stats_pending_ms, s_stats_pending_turns;
 static uint32_t s_session_read_ms, s_session_turns;
+static uint32_t s_session_book_hash, s_session_chapters_done;
+static bool s_session_book_finished;
+static int64_t s_last_valid_turn_ms;
 static int s_font_page;
 static int s_reader_slider = -1;
 static bool s_reader_slider_endpoint;
@@ -4960,25 +4963,38 @@ static bool reader_image_dims(void* ctx, int image, int* width, int* height) {
     if (height) *height = (int)h;
     return true;
 }
+static uint32_t hash_book_path_fnv(const char *s) {
+    uint32_t h = UINT32_C(2166136261);
+    if (!s) return 0u;
+    for (; *s; ++s) {
+        h ^= (uint8_t)(*s);
+        h *= UINT32_C(16777619);
+    }
+    return h ? h : 1u;
+}
 static void flush_ticket_stats(void) {
     uint32_t seconds = s_stats_pending_ms / 1000;
-    if (!seconds && !s_stats_pending_turns) return;
-    if (book_ticket_record(seconds, s_stats_pending_turns) == ESP_OK) {
+    if (!seconds && !s_stats_pending_turns && !s_session_chapters_done && !s_session_book_finished) return;
+    if (book_ticket_record_session(seconds, s_stats_pending_turns,
+                                   s_session_book_hash, s_session_chapters_done,
+                                   s_session_book_finished, false) == ESP_OK) {
         s_stats_pending_ms -= seconds * 1000;
         s_stats_pending_turns = 0;
+        s_session_chapters_done = 0;
+        s_session_book_finished = false;
     }
 }
 static void track_ticket_stats(app_ctx_t* ctx) {
     if (s_view != READING || !s_text) { s_stats_last_ms = ctx->now_ms; return; }
     if (s_stats_last_ms > 0 && ctx->now_ms >= s_stats_last_ms &&
         ctx->now_ms - s_stats_last_ms <= 5000 &&
-        ctx->now_ms - s_stats_activity_ms <= 300000 && !s_toolbar) {
+        ctx->now_ms - s_stats_activity_ms <= 120000 && !s_toolbar) {
         uint32_t elapsed = (uint32_t)(ctx->now_ms - s_stats_last_ms);
         s_stats_pending_ms += elapsed;
         s_session_read_ms += elapsed;
     }
     s_stats_last_ms = ctx->now_ms;
-    if (s_stats_pending_ms >= 30000) flush_ticket_stats();
+    /* RAM-only during active reading; atomic NVS/Ink commit runs on chapter/book/screen exit. */
 }
 static void free_book(void) {
     reader_font_recovery_reset();
@@ -5489,6 +5505,10 @@ static bool open_book_impl(app_ctx_t* ctx, const char* path) {
     s_reader_panel = READER_PANEL_NONE;
     s_clear_confirm = s_batch_confirm = false;
     s_session_read_ms = s_session_turns = 0;
+    s_session_book_hash = hash_book_path_fnv(s_path);
+    s_session_chapters_done = 0;
+    s_session_book_finished = false;
+    s_last_valid_turn_ms = 0;
     s_reader_notice[0] = 0;
     s_turns = s_unsaved = 0;
     pending_mark_latest(s_path);
@@ -6135,12 +6155,27 @@ static app_redraw_t turn_page(app_ctx_t* ctx, int dir) {
     bool from_image_frame = s_reader_image_frame;
 #endif
     bool changed = true;
+    bool ch_crossed = false;
+    bool hit_book_end = false;
     if (dir > 0 && s_page + 1 < book_layout_page_count()) ++s_page;
     else if (dir < 0 && s_page) --s_page;
-    else if (dir > 0 && s_chapter + 1 < book_chapter_count()) { save_progress(); changed = load_chapter(ctx, s_chapter + 1, 0, false); }
+    else if (dir > 0 && s_chapter + 1 < book_chapter_count()) {
+        save_progress();
+        changed = load_chapter(ctx, s_chapter + 1, 0, false);
+        if (changed) ch_crossed = true;
+    }
     else if (dir < 0 && s_chapter) { save_progress(); changed = load_chapter(ctx, s_chapter - 1, 0, true); }
-    else return reader_turn_chrome(ctx) ? APP_REDRAW_PAGE : APP_REDRAW_NONE;
+    else {
+        if (dir > 0 && s_chapter + 1 >= book_chapter_count() && s_page + 1 >= book_layout_page_count()) {
+            hit_book_end = true;
+        } else {
+            return reader_turn_chrome(ctx) ? APP_REDRAW_PAGE : APP_REDRAW_NONE;
+        }
+    }
     if (!changed) { set_reader_view(s_text ? TOC : SHELF); ctx->leaf = s_text ? s_chapter / BOOK_TOC_ROWS : 0; return APP_REDRAW_PAGE; }
+    if (dir > 0 && s_chapter + 1 >= book_chapter_count() && s_page + 1 >= book_layout_page_count()) {
+        hit_book_end = true;
+    }
     skip_hidden_image_pages(ctx, dir);
     if (!s_text) { s_view = SHELF; return APP_REDRAW_PAGE; }
     // 先选择目标页，再关闭工具栏，保留正文排版与目标位置。
@@ -6149,8 +6184,14 @@ static app_redraw_t turn_page(app_ctx_t* ctx, int dir) {
     if (!s_text) return APP_REDRAW_PAGE;
     s_jump_offset = SIZE_MAX;
     s_last_turn_ms = s_stats_activity_ms = ctx->now_ms;
-    ++s_stats_pending_turns;
-    ++s_session_turns;
+    bool dwell_ok = (s_last_valid_turn_ms == 0) || (ctx->now_ms - s_last_valid_turn_ms >= 2000);
+    if (dwell_ok) {
+        s_last_valid_turn_ms = ctx->now_ms;
+        ++s_stats_pending_turns;
+        ++s_session_turns;
+        if (ch_crossed) ++s_session_chapters_done;
+        if (hit_book_end) s_session_book_finished = true;
+    }
     uint8_t full_pages = app_settings_reader_full_pages();
     if (full_pages) ++s_turns;
     else s_turns = 0;

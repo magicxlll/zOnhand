@@ -153,6 +153,8 @@ expected_bmps = [
     "27_reader_share_quote.bmp",
     "28_tactile_ink_feed.bmp",
     "29_tactile_ink_detail.bmp",
+    "30_tang_thu_100.bmp",
+    "31_tactile_tang_thu.bmp",
 ]
 for name in expected_bmps:
     p = qa / name

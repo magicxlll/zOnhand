@@ -528,27 +528,30 @@ void vTaskDelay(uint32_t ticks) {
             } else if (s_test_frame == 68) {
                 sim_save_screen_bmp("build/qa/10_blind_bag.bmp");
             } else if (s_test_frame == 72) {
-                printf("[Test] 1c. Pulling Phong Bì Tàng Thư (100 Giọt Mực)...\n");
-                schedule_injected_tap(342, 820, 2); /* Mở Phong Bì button */
+                printf("[Test] 1c. Pulling Phong Bì Tàng Thư (60 Mực)...\n");
+                schedule_injected_tap(342, 815, 2); /* Khai Ấn button */
             } else if (s_test_frame == 80) {
                 schedule_injected_tap(342, 500, 2); /* Complete reveal immediately */
             } else if (s_test_frame == 88) {
                 sim_save_screen_bmp("build/qa/11_gacha_reveal.bmp");
             } else if (s_test_frame == 92) {
-                schedule_injected_tap(190, 820, 2); /* Trang bị lên Trang chủ */
+                schedule_injected_tap(190, 815, 2); /* Trang bị lên Trang chủ */
             } else if (s_test_frame == 100) {
-                schedule_injected_tap(342, 178, 2); /* Tab: Dấu Ấn */
+                schedule_injected_tap(342, 178, 2); /* Tab: Dấu Ấn (6x6) */
             } else if (s_test_frame == 112) {
                 sim_save_screen_bmp("build/qa/12_achievements.bmp");
+                schedule_injected_tap(546, 178, 2); /* Tab: Tàng Thư (100 Huy Hiệu) */
+            } else if (s_test_frame == 124) {
+                sim_save_screen_bmp("build/qa/30_tang_thu_100.bmp");
                 schedule_injected_tap(78, 1150, 2); /* Slot 0: Home */
-            } else if (s_test_frame == 130) {
+            } else if (s_test_frame == 134) {
                 printf("[Test] 2. Opening TTS Player via Hero [TTS] button...\n");
                 app_tts_player_set_source(
                     "Dế Mèn Phiêu Lưu Ký",
                     "Xin chào, đây là trình đọc sách nói zOnhand OS trên Metalio Plus.",
                     false);
                 schedule_injected_tap(380, 812, 2); /* [TTS] under Hero Cover */
-            } else if (s_test_frame == 144) {
+            } else if (s_test_frame == 146) {
                 (void)ztts_play_studio("/sdcard/books/sample_audiobook.mp3",
                                        "/sdcard/books/sample_audiobook.sync.json", NULL);
             } else if (s_test_frame == 208) {
@@ -682,16 +685,24 @@ void vTaskDelay(uint32_t ticks) {
                 schedule_injected_tap(342, 220, 2); /* Quick Tile 1: Trợ Lý AI */
             } else if (s_test_frame == 940) {
                 sim_save_screen_bmp("build/qa/20_tactile_ai.bmp");
+                printf("[Test] 7c. Capturing Phím Nổi Tàng Thư 100 Huy Hiệu...\n");
+                schedule_injected_tap(78, 1150, 2); /* Slot 0: Phím Nổi Home */
+            } else if (s_test_frame == 954) {
+                schedule_injected_tap(546, 107, 2); /* Tactile Rank Pill -> Salon */
+            } else if (s_test_frame == 968) {
+                schedule_injected_tap(546, 178, 2); /* Tab: Tàng Thư */
+            } else if (s_test_frame == 982) {
+                sim_save_screen_bmp("build/qa/31_tactile_tang_thu.bmp");
                 printf("[Test] 8. Restoring Theme 0 (Mực Giấy) & testing Comic (.cbz)...\n");
                 app_settings_set_ui_theme(APP_UI_THEME_INK_FOLIO);
                 schedule_injected_tap(210, 1150, 2); /* Slot 1: Tủ Sách */
-            } else if (s_test_frame == 958) {
+            } else if (s_test_frame == 998) {
                 schedule_injected_tap(93, 216, 2); /* Tile 0: Kho Tệp */
-            } else if (s_test_frame == 974) {
+            } else if (s_test_frame == 1014) {
                 schedule_injected_tap(342, 520, 2); /* Root Row 0: books */
-            } else if (s_test_frame == 990) {
+            } else if (s_test_frame == 1030) {
                 schedule_injected_tap(342, 258, 2); /* Row 0: 00_sample_comic.cbz */
-            } else if (s_test_frame == 1018) {
+            } else if (s_test_frame == 1058) {
                 sim_save_screen_bmp("build/qa/03_comic_cbz.bmp");
                 pico_ota_info_t ota_info = {0};
                 esp_err_t ota_err = pico_ota_inspect("/sdcard/zOnhand_metalio47_firmware.bin", &ota_info);

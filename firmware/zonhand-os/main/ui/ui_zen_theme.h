@@ -174,7 +174,11 @@ void ui_press_sanitize_cover_title(char *buf, size_t cap);
 /// Crisp physical cover drop shadow (down + right offset in soft 16-gray ink).
 void ui_press_draw_cover_shadow(uint8_t *fb, EpdRect box, int offset);
 
-/// Bespoke 12-relic vector Ex-Libris seal/frame emblem (dashed '?' if locked).
+/// Bespoke 100-badge PackBits 2bpp E-Ink raster blitter (supports scaling, locked ghost, and safe inversion).
+void ui_press_draw_badge_100(uint8_t *fb, int cx, int cy, int draw_size,
+                             uint8_t badge_id, bool locked, bool inverted);
+
+/// Bespoke 100-badge vector/sprite Ex-Libris seal/frame emblem (dashed '?' if locked).
 void ui_press_draw_ex_libris_seal(uint8_t *fb, int cx, int cy, int r, uint8_t seal_id, bool locked, bool inverted);
 
 /// Bespoke tiered medal badge with ribbon tails and Đồng/Bạc/Vàng/Bạch Kim engraving.

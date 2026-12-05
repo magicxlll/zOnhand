@@ -77,8 +77,26 @@ static void stats_load(ticket_stats_t *out) {
     nvs_close(h);
     if (err != ESP_OK || len != sizeof(*out) || out->magic != TICKET_MAGIC) memset(out, 0, sizeof(*out));
 }
-esp_err_t book_ticket_record(uint32_t seconds, uint32_t turns) {
-    if (!seconds && !turns) return ESP_OK;
+esp_err_t book_ticket_record_session(uint32_t seconds, uint32_t turns,
+                                     uint32_t book_hash, uint32_t chapters_done,
+                                     bool book_finished, bool returned_after_7d) {
+    if (!seconds && !turns && !chapters_done && !book_finished && !returned_after_7d) return ESP_OK;
+
+    if (!returned_after_7d) {
+        uint32_t pre30[30] = {0};
+        if (book_ticket_recent_days(pre30) && pre30[29] == 0u) {
+            bool had_gap7 = true;
+            for (int d = 22; d <= 28; ++d) {
+                if (pre30[d] > 0u) { had_gap7 = false; break; }
+            }
+            if (had_gap7) {
+                for (int d = 0; d < 22; ++d) {
+                    if (pre30[d] > 0u) { returned_after_7d = true; break; }
+                }
+            }
+        }
+    }
+
     ticket_stats_t stats; stats_load(&stats);
     stats.magic = TICKET_MAGIC;
     uint32_t day = local_day();
@@ -138,10 +156,15 @@ esp_err_t book_ticket_record(uint32_t seconds, uint32_t turns) {
                 --idx;
             }
         }
-        zreading_awards_record_reading(seconds, turns, (uint32_t)stats.today_seconds,
-                                       app_settings_home_goal_minutes(), streak, local_hour);
+        zreading_awards_record_session(seconds, turns, (uint32_t)stats.today_seconds,
+                                       app_settings_home_goal_minutes(), streak, local_hour,
+                                       book_hash, chapters_done, book_finished, returned_after_7d);
     }
     return err;
+}
+
+esp_err_t book_ticket_record(uint32_t seconds, uint32_t turns) {
+    return book_ticket_record_session(seconds, turns, 0u, 0u, false, false);
 }
 bool book_ticket_get_totals(book_ticket_totals_t *out) {
     if (!out) return false;
@@ -410,7 +433,7 @@ bool book_ticket_draw(uint8_t *fb, bool reader_background) {
     {
         zaward_state_t ast;
         zreading_awards_get_state(&ast);
-        if (ast.equipped_seal < 10u) {
+        if (ast.equipped_seal < ZAWARD_RELIC_COUNT) {
             ui_press_draw_ex_libris_seal(fb, 562, 114, 22, ast.equipped_seal, false, false);
         } else {
             ui_press_draw_diamond_mark(fb, 562, 114, 6, UI_PRESS_CHARCOAL);

@@ -154,7 +154,7 @@ idf_component_register(
     LDFRAGMENTS "metalio_crash.lf"
     SRCS ${kiiko_selected_sources}
     REQUIRES ${main_requires}
-    INCLUDE_DIRS "." "app" "apps" "font" "ui" "factory" "book" "net"
+    INCLUDE_DIRS "." "app" "apps" "font" "ui" "factory" "book" "net" "assets"
     EMBED_FILES
         "assets/lock_4bpp.bin"
         "assets/builtin.ttf"

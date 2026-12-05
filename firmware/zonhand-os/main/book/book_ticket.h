@@ -19,6 +19,9 @@ typedef struct {
 } book_ticket_totals_t;
 
 esp_err_t book_ticket_record(uint32_t seconds, uint32_t turns);
+esp_err_t book_ticket_record_session(uint32_t seconds, uint32_t turns,
+                                     uint32_t book_hash, uint32_t chapters_done,
+                                     bool book_finished, bool returned_after_7d);
 bool book_ticket_get_totals(book_ticket_totals_t *out);
 /// 近 30 天（最早到今天）的实测阅读秒数；时钟无效时返回 false 且清零。
 /// Measured seconds for the last 30 days, oldest to today; false and zeroed without a valid clock.
