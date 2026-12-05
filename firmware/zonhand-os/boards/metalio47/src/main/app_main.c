@@ -131,14 +131,14 @@ static void draw_startup_frame(uint8_t *framebuffer) {
     ui_clear_page(framebuffer);
     const int cx = epd_rotated_display_width() / 2;
     const int cy = epd_rotated_display_height() / 2;
-    static const char *const wordmark[] = {"d", "p", "R", "e", "a", "d", "e", "r"};
+    static const char *const wordmark[] = {"z", "O", "n", "h", "a", "n", "d"};
     static const char *const caption[] = {"Đ", "a", "n", "g", " ", "k", "h", "ở", "i", " ", "đ", "ộ", "n", "g", ".", ".", "."};
     const struct {
         const char *text;
         const char *const *letters;
         int count, px, tracking, gray, center_y;
     } lines[] = {
-        {"dpReader", wordmark, 8, 72, 2, 0, cy - 50},
+        {"zOnhand", wordmark, 7, 72, 2, 0, cy - 50},
         {"Đang khởi động...", caption, 17, 24, 2, 7, cy + 20},
     };
     // 以实际字宽居中，疏朗品牌字距与浅灰提示形成层次，不引入新的字体或位图。

@@ -2,28 +2,28 @@
   "schema": 1,
   "name": "zOnhand OS",
   "version": "2.0.0-zn",
-  "debug_build": "zOnhand v0.0.6",
+  "debug_build": "zOnhand v0.0.7",
   "project_name": "Kiikoread_Metalio_S31",
   "board": "Metalio-EINK4-Plus-S31",
   "chip": "ESP32-S31",
   "chip_id": 32,
   "layout": "metalio-s31-dual-5m-v1",
   "minimum_base_version": "1.0.0",
-  "notes": "zOnhand v0.0.6 (2.0.0-zn) — Bộ cài 1-Click Windows/macOS không cần lệnh cho máy đang chạy dpReader 1.8.9-vn Plus (tự sao lưu 16 MB, làm sạch NVS 0x9000, quay về firmware cũ 1 bấm).",
+  "notes": "zOnhand v0.0.7 (2.0.0-zn) — Vá dứt điểm bootloop tràn stack (31.4 KB -> 7.1 KB), đồng bộ bảng phân vùng 256 KiB NVS khớp 1:1 dpReader 1.8.9-vn, logo khởi động zOnhand, Web Flasher 3 bước + Live Boot Monitor 115200 & Báo cáo chẩn đoán.",
   "artifacts": {
     "app": {
       "file": "zOnhand_metalio47_firmware.bin",
       "path": "./releases/zOnhand_metalio47_firmware.bin",
       "offset": "0x10000",
-      "size": 4840512,
-      "sha256": "baba21218bbe967df9e923386dc12cb0763fd559d0c1d2484548fd89e0239e77"
+      "size": 4842384,
+      "sha256": "07776ae7ab1a2c855bf1e4b987f32e6ad3c034fdce587d8544d3565702977da8"
     },
     "full": {
       "file": "zOnhand_metalio47_full.bin",
       "path": "./releases/zOnhand_metalio47_full.bin",
       "offset": "0x0",
-      "size": 4906048,
-      "sha256": "4b264ddd8ada6ab695f91d35542168b4114b214db7c41eaa59c2742b3c9dda18"
+      "size": 4907920,
+      "sha256": "00530fcba2f68f3f11996ba4854be0f233dd58b1b01fe73ae26d4d129c48289c"
     },
     "bootloader": {
       "file": "bootloader.bin",
@@ -37,7 +37,7 @@
       "path": "./releases/partitions.bin",
       "offset": "0x8000",
       "size": 3072,
-      "sha256": "6a5500c826a7957e06233d2a580e8378106ce88a31db2857ccb5333a3c5f84bc"
+      "sha256": "5fb13c31d7bb5501fe7fbe00b34b12adfe1b304be8b3ce87f277efb613281ade"
     },
     "ota_data_initial": {
       "file": "ota_data_initial.bin",

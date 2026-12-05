@@ -20,6 +20,15 @@
 #include "zbadges_100_pack.h"
 #include "zpack_manager.h"
 
+#if defined(ESP_PLATFORM) && !defined(ZONHAND_SIM) && !defined(ZONHAND_HOST_TEST)
+#include "esp_attr.h"
+#endif
+#ifndef EXT_RAM_BSS_ATTR
+#define EXT_RAM_BSS_ATTR
+#endif
+
+static EXT_RAM_BSS_ATTR uint8_t s_ext_sprite_buf[ZPACK_RAW_2BPP_BYTES];
+
 static const uint8_t s_contrast_lut[11][16] = {
     /* -5 */ {0, 4, 6, 8, 9, 10, 11, 12, 13, 13, 14, 14, 14, 15, 15, 15},
     /* -4 */ {0, 3, 5, 7, 8,  9, 10, 11, 12, 13, 13, 14, 14, 14, 15, 15},
@@ -1274,14 +1283,14 @@ void ui_press_draw_hero_collector_frame(uint8_t *fb, EpdRect cov_box, uint8_t fr
                            2, UI_PRESS_BORDER);
         ui_press_draw_corner_ticks(fb, (EpdRect){ cov_box.x - 10, cov_box.y - 10, cov_box.width + 20, cov_box.height + 20 },
                                    16, UI_PRESS_INK);
-        uint8_t ext_raw[ZPACK_RAW_2BPP_BYTES];
         bool ext_uniq = false;
-        if (zpack_get_equipped_sprite(ext_raw, &ext_uniq)) {
+        if (zpack_has_equipped_item(NULL, 0u, NULL, 0u) &&
+            zpack_get_equipped_sprite(s_ext_sprite_buf, &ext_uniq)) {
             int cx = cov_box.x + cov_box.width - 6;
             int cy = cov_box.y + cov_box.height - 6;
             ui_press_fill_circle_clipped(fb, cx, cy, 15, 0, UI_PRESS_PAPER);
             ui_press_draw_ring_clipped(fb, cx, cy, 15, 2, 0, UI_PRESS_INK);
-            ui_press_draw_raw2bpp_64(fb, cx, cy, 20, ext_raw, ext_uniq, false, false);
+            ui_press_draw_raw2bpp_64(fb, cx, cy, 20, s_ext_sprite_buf, ext_uniq, false, false);
         } else if (equipped_seal_id < ZBADGE_COUNT) {
             ui_press_draw_ex_libris_seal(fb, cov_box.x + cov_box.width - 6,
                                          cov_box.y + cov_box.height - 6, 15, equipped_seal_id, false, false);
@@ -1545,15 +1554,15 @@ void ui_press_draw_time_sky_emblem(uint8_t *fb, int cx, int cy, int hour, uint8_
 
 void ui_press_draw_home_crest(uint8_t *fb, int cx, int cy, int r, uint8_t equipped_seal_id, bool ready_to_open) {
     if (!fb || r < 14) return;
-    uint8_t ext_raw[ZPACK_RAW_2BPP_BYTES];
     bool ext_uniq = false;
-    if (zpack_get_equipped_sprite(ext_raw, &ext_uniq)) {
+    if (zpack_has_equipped_item(NULL, 0u, NULL, 0u) &&
+        zpack_get_equipped_sprite(s_ext_sprite_buf, &ext_uniq)) {
         ui_press_fill_circle_clipped(fb, cx, cy, r, 0, UI_PRESS_PAPER);
         ui_press_draw_ring_clipped(fb, cx, cy, r, 2, 0, UI_PRESS_INK);
         ui_press_draw_ring_clipped(fb, cx, cy, r - 3, 1, 0, UI_PRESS_BORDER);
         int sz = (r * 130) / 100;
         if (sz < 16) sz = 16;
-        ui_press_draw_raw2bpp_64(fb, cx, cy, sz, ext_raw, ext_uniq, false, false);
+        ui_press_draw_raw2bpp_64(fb, cx, cy, sz, s_ext_sprite_buf, ext_uniq, false, false);
     } else if (equipped_seal_id < ZBADGE_COUNT) {
         ui_press_draw_ex_libris_seal(fb, cx, cy, r, equipped_seal_id, false, false);
     } else {

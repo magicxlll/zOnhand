@@ -1,16 +1,18 @@
 import { ESPLoader, Transport } from "./esptool-bundle.js";
 
+const FLASHER_VERSION = "v0.0.7";
 const FLASH_16MB_BYTES = 16 * 1024 * 1024;
 const OTA_0_MAX_BYTES = 5 * 1024 * 1024;
-const NVS_OFFSET = 0x9000;
-const NVS_SIZE = 0x4000;
+const NVS_256K_OFFSET = 0xfb0000;
+const NVS_256K_SIZE = 0x40000;
 const OTADATA_OFFSET = 0xd000;
 const OTADATA_SIZE = 0x2000;
 const APP_DEFAULT_OFFSET = 0x10000;
 
 const DEFAULT_MANIFEST = {
   version: "2.0.0-zn",
-  notes: "zOnhand OS · Metalio E-Ink 4.7 Plus (ESP32-S31).",
+  debug_build: "zOnhand v0.0.7",
+  notes: "zOnhand OS · Metalio E-Ink 4.7 Plus (ESP32-S31 · 256 KiB NVS @ 0xFB0000).",
   artifacts: {
     app: { file: "zOnhand_metalio47_firmware.bin", path: "./releases/zOnhand_metalio47_firmware.bin", offset: "0x10000", size: 0, sha256: "" },
     full: { file: "zOnhand_metalio47_full.bin", path: "./releases/zOnhand_metalio47_full.bin", offset: "0x0", size: 0, sha256: "" },
@@ -45,7 +47,9 @@ const chipNameEl = document.getElementById("chip-name");
 const macAddrEl = document.getElementById("mac-address");
 const connModeText = document.getElementById("conn-mode-text");
 const partitionStatusText = document.getElementById("partition-status-text");
+const partitionDetailBox = document.getElementById("partition-detail-box");
 const partitionGuidanceLine = document.getElementById("partition-guidance-line");
+const step2LockBadge = document.getElementById("step2-lock-badge");
 
 const baudRateSelect = document.getElementById("baud-rate");
 const connectBtn = document.getElementById("connect-btn");
@@ -58,6 +62,8 @@ const restoreBtn = document.getElementById("restore-btn");
 
 const modeCards = document.querySelectorAll(".mode-card");
 const cardModeApp = document.getElementById("card-mode-app");
+const cardModeFull = document.getElementById("card-mode-full");
+const cardModeCustom = document.getElementById("card-mode-custom");
 const radioApp = document.getElementById("mode-app");
 const radioFull = document.getElementById("mode-full");
 const radioCustom = document.getElementById("mode-custom");
@@ -71,6 +77,7 @@ const customClearOtaCheckbox = document.getElementById("custom-clear-ota");
 const shaVerifyBox = document.getElementById("sha-verify-box");
 const shaVerifyState = document.getElementById("sha-verify-state");
 const shaVerifyDetail = document.getElementById("sha-verify-detail");
+const autoBackupBeforeFlash = document.getElementById("auto-backup-before-flash");
 const riskConfirmCheckbox = document.getElementById("risk-confirm-checkbox");
 const flashBtn = document.getElementById("flash-btn");
 
@@ -80,6 +87,12 @@ const progressBarFill = document.getElementById("progress-bar-fill");
 const progressBytes = document.getElementById("progress-bytes");
 const progressSpeed = document.getElementById("progress-speed");
 const progressStatus = document.getElementById("progress-status");
+
+const bootMonitorBtn = document.getElementById("boot-monitor-btn");
+const bootMonitorStopBtn = document.getElementById("boot-monitor-stop-btn");
+const bootMonitorStatus = document.getElementById("boot-monitor-status");
+const bootMonitorStatusText = document.getElementById("boot-monitor-status-text");
+const downloadDiagBtn = document.getElementById("download-diag-btn");
 
 const terminalEl = document.getElementById("terminal");
 const copyTerminalBtn = document.getElementById("copy-terminal-btn");
@@ -94,28 +107,53 @@ const closeMacDrawerBtn = document.getElementById("close-mac-drawer-btn");
 const copyDiagCmdBtn = document.getElementById("copy-diag-cmd-btn");
 const diagCmdText = document.getElementById("diag-cmd-text");
 
-const expressInstallBtn = document.getElementById("express-install-btn");
-const expressRestoreBtn = document.getElementById("express-restore-btn");
-const expressRestoreFile = document.getElementById("express-restore-file");
-const expressAutoBackup = document.getElementById("express-auto-backup");
-const expressStatusBanner = document.getElementById("express-status-banner");
-const expStepConnect = document.getElementById("exp-step-connect");
-const expStepScan = document.getElementById("exp-step-scan");
-const expStepBackup = document.getElementById("exp-step-backup");
-const expStepFlash = document.getElementById("exp-step-flash");
-
 // Runtime state
 let device = null;
 let transport = null;
 let esploader = null;
 let isBusy = false;
 let hasSessionBackup = false;
-let detectedPartitionLayout = "unscanned"; // legacy | new | rc | blank | unknown | unscanned
+let detectedPartitionLayout = "unscanned"; // new | rc | legacy | blank | unknown | unreadable | unscanned
+let decodedPartitions = [];
 let manifestData = structuredClone(DEFAULT_MANIFEST);
 
+// Boot monitor & diagnostic report state
+let bootMonitorPort = null;
+let bootMonitorReader = null;
+let bootMonitorPipeClosed = null;
+let bootMonitorActive = false;
+let bootMonitorStopping = false;
+let bootMonitorHealth = "idle"; // idle | listening | ready | panic
+let bootMonitorLog = [];
+const flasherActionLog = [];
+
+let lastDeviceTelemetry = {
+  chipName: "Chưa kết nối",
+  mac: "—",
+  connMode: "—",
+  layout: "unscanned",
+  partitions: [],
+  scannedAt: null
+};
+
+function nowStamp() {
+  const d = new Date();
+  const pad = (n, w = 2) => String(n).padStart(w, "0");
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
+}
+
+function recordFlasherLine(line) {
+  flasherActionLog.push(`[${nowStamp()}] ${line}`);
+  if (flasherActionLog.length > 2000) flasherActionLog.shift();
+}
+
 const terminal = {
-  clean() { terminalEl.textContent = ""; },
+  clean() {
+    terminalEl.textContent = "";
+    recordFlasherLine("[CONSOLE CLEARED]");
+  },
   writeLine(line) {
+    recordFlasherLine(line);
     terminalEl.textContent += `${line}\n`;
     terminalEl.scrollTop = terminalEl.scrollHeight;
   },
@@ -131,6 +169,16 @@ function sleepMs(ms) {
 
 function formatBytesMB(bytes) {
   return (bytes / (1024 * 1024)).toFixed(2);
+}
+
+function formatSizeKiB(bytes) {
+  if (bytes >= 1024 * 1024 && bytes % (1024 * 1024) === 0) {
+    return `${bytes / (1024 * 1024)} MiB`;
+  }
+  if (bytes >= 1024) {
+    return `${Math.round(bytes / 1024)} KiB`;
+  }
+  return `${bytes} B`;
 }
 
 function formatEta(seconds) {
@@ -238,8 +286,7 @@ if ("serial" in navigator) {
   browserStatusText.textContent = "Trình duyệt chưa hỗ trợ Web Serial";
   browserWarningBanner.style.display = "flex";
   connectBtn.disabled = true;
-  if (expressInstallBtn) expressInstallBtn.disabled = true;
-  if (expressRestoreBtn) expressRestoreBtn.disabled = true;
+  bootMonitorBtn.disabled = true;
 }
 
 function normalizeManifest(raw) {
@@ -323,21 +370,38 @@ copyShaBtn.addEventListener("click", async () => {
 });
 
 // ============================================================================
-// Partition Table Scanner (Modeled after dpreader.pages.dev 0x8000 safety)
+// Partition Table Scanner (0x8000 · 256 KiB NVS @ 0xFB0000 aligned)
 // ============================================================================
 
-function classifyS31Partitions(raw) {
+function parseS31Partitions(raw) {
   const data = new Uint8Array(raw);
-  if (data.length !== 0x1000) return "unreadable";
-  if (data.every((v) => v === 0xff)) return "blank";
+  if (data.length !== 0x1000) return { layout: "unreadable", entries: [] };
+  if (data.every((v) => v === 0xff)) return { layout: "blank", entries: [] };
+
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const found = new Map();
-  let off = 0;
-  for (; off + 32 <= data.length && view.getUint16(off, true) === 0x50aa; off += 32) {
-    const label = String.fromCharCode(...data.subarray(off + 12, off + 28)).split("\0")[0];
-    if (found.has(label) || view.getUint32(off + 28, true) !== 0) return "unknown";
-    found.set(label, [data[off + 2], data[off + 3], view.getUint32(off + 4, true), view.getUint32(off + 8, true)].join(","));
+  const entries = [];
+  let invalidEntry = false;
+
+  for (let off = 0; off + 32 <= data.length && view.getUint16(off, true) === 0x50aa; off += 32) {
+    const type = data[off + 2];
+    const subtype = data[off + 3];
+    const offset = view.getUint32(off + 4, true);
+    const size = view.getUint32(off + 8, true);
+    const name = String.fromCharCode(...data.subarray(off + 12, off + 28)).split("\0")[0];
+    const flags = view.getUint32(off + 28, true);
+    entries.push({ name, type, subtype, offset, size, flags });
+    if (found.has(name) || flags !== 0) {
+      invalidEntry = true;
+    } else {
+      found.set(name, [type, subtype, offset, size].join(","));
+    }
   }
+
+  if (invalidEntry || entries.length === 0) {
+    return { layout: "unknown", entries };
+  }
+
   const common = {
     otadata: [1, 0, 0xd000, 0x2000],
     phy_init: [1, 1, 0xf000, 0x1000],
@@ -345,48 +409,124 @@ function classifyS31Partitions(raw) {
     ota_1: [0, 17, 0x510000, 0x500000],
     coredump: [1, 3, 0xff0000, 0x10000]
   };
-  if (Object.entries(common).some(([name, shape]) => found.get(name) !== shape.join(","))) return "unknown";
+  if (Object.entries(common).some(([name, shape]) => found.get(name) !== shape.join(","))) {
+    return { layout: "unknown", entries };
+  }
+
   const legacyNvs = [1, 2, 0x9000, 0x4000].join(",");
   if (found.size === 7 && found.get("nvs") === legacyNvs && found.get("storage") === [1, 129, 0xa10000, 0x5e0000].join(",")) {
-    return "legacy";
+    return { layout: "legacy", entries };
   }
   if (found.get("nvs") === [1, 2, 0xfb0000, 0x40000].join(",") && found.get("storage") === [1, 129, 0xa10000, 0x5a0000].join(",")) {
-    if (found.size === 7) return "new";
-    if (found.size === 8 && found.get("nvs_old") === legacyNvs) return "rc";
+    if (found.size === 7) return { layout: "new", entries };
+    if (found.size === 8 && found.get("nvs_old") === legacyNvs) return { layout: "rc", entries };
   }
-  return "unknown";
+  return { layout: "unknown", entries };
 }
 
-function applyPartitionGuidance(layout) {
+function escapeHtml(text) {
+  return String(text)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+function renderPartitionDetailBox(layout, entries) {
+  if (!partitionDetailBox) return;
+  const header = `
+    <div class="partition-detail-head">
+      <span>BẢNG PHÂN VÙNG 0x8000 GIẢI MÃ</span>
+      <span class="mono-val">${entries.length > 0 ? `${entries.length} phân vùng` : "16 MB Flash"}</span>
+    </div>
+  `;
+
+  if (layout === "unscanned") {
+    partitionDetailBox.innerHTML = `${header}<div class="partition-detail-empty">Kết nối thiết bị để đọc danh sách phân vùng (otadata, ota_0, ota_1, storage, nvs...).</div>`;
+    return;
+  }
+  if (layout === "unreadable") {
+    partitionDetailBox.innerHTML = `${header}<div class="partition-detail-empty">Chế độ <code>--no-stub</code> không đọc được bảng phân vùng 0x8000. Hãy dùng Stub 460,800 để soi chi tiết.</div>`;
+    return;
+  }
+  if (layout === "blank" || entries.length === 0) {
+    partitionDetailBox.innerHTML = `${header}<div class="partition-detail-empty">Flash 0x8000 trống hoặc chưa có bảng phân vùng ESP-IDF hợp lệ.</div>`;
+    return;
+  }
+
+  const chips = entries.map((e) => {
+    const highlight = e.name === "nvs" || e.name === "otadata" || e.name === "ota_0" || e.name === "ota_1" || e.name === "storage";
+    const hexAddr = `0x${e.offset.toString(16).toUpperCase()}`;
+    return `
+      <div class="partition-chip ${highlight ? "is-highlight" : ""}">
+        <span class="partition-chip-name">${escapeHtml(e.name)}</span>
+        <span class="partition-chip-meta">@ ${hexAddr} (${formatSizeKiB(e.size)})</span>
+      </div>
+    `;
+  }).join("");
+
+  partitionDetailBox.innerHTML = `${header}<div class="partition-grid">${chips}</div>`;
+}
+
+function applyPartitionGuidance(layout, entries = []) {
   detectedPartitionLayout = layout;
-  const appAllowed = (layout === "legacy" || layout === "unscanned");
+  decodedPartitions = entries;
+  renderPartitionDetailBox(layout, entries);
+
+  const connected = Boolean(esploader);
+  const appAllowed = connected && layout === "new";
 
   radioApp.disabled = !appAllowed;
-  cardModeApp.classList.toggle("is-disabled", !appAllowed);
+  radioFull.disabled = !connected;
+  radioCustom.disabled = !connected;
 
-  if (layout === "legacy") {
-    partitionStatusText.textContent = "Chuẩn 16 KiB NVS ✓ (Tương thích App-only)";
-    partitionGuidanceLine.innerHTML = "Máy đang dùng layout <strong>16 KiB NVS</strong> chuẩn: có thể chọn <strong>Nạp Ứng Dụng</strong> để giữ nguyên sách và VCOM.";
+  cardModeApp.classList.toggle("is-disabled", !appAllowed);
+  cardModeFull.classList.toggle("is-disabled", !connected);
+  cardModeCustom.classList.toggle("is-disabled", !connected);
+
+  if (!connected || layout === "unscanned") {
+    partitionStatusText.textContent = "Chờ đọc khi kết nối...";
+    partitionGuidanceLine.innerHTML = "Sau khi kết nối ở Bước 1, hệ thống tự quét <code>0x8000</code> để mở khóa và đề xuất chế độ an toàn nhất.";
+    step2LockBadge.textContent = "Chờ kết nối Bước 1";
+    step2LockBadge.className = "badge badge-muted";
     radioApp.checked = true;
-  } else if (layout === "new" || layout === "rc") {
-    partitionStatusText.textContent = "dpReader >= 1.4.2 (256 KiB NVS) — Cần Nạp Toàn Phần";
-    partitionGuidanceLine.innerHTML = "Phát hiện phân vùng <strong>NVS 256 KiB (dpReader mới)</strong>: hệ thống tự khóa chế độ App-only. Hãy <strong>Sao lưu 16 MB</strong> ở Bước 1 rồi chọn <strong>Nạp Toàn Phần 0x0</strong>.";
-    if (radioApp.checked) radioFull.checked = true;
+  } else if (layout === "new") {
+    partitionStatusText.textContent = "256 KiB NVS @ 0xFB0000 ✓ (Tương thích 100%)";
+    partitionGuidanceLine.innerHTML = "<strong>100% tương thích zOnhand v0.0.7 &amp; dpReader &gt;= 1.4.2–1.8.9-vn:</strong> hệ thống tự chọn <strong>Cập Nhật Ứng Dụng</strong> để giữ nguyên sách <code>/flash</code>, Wi-Fi, VCOM &amp; bảo toàn <code>dpReader</code> ở <code>ota_1</code>.";
+    step2LockBadge.textContent = "Đã mở khóa · Đề xuất: Cập Nhật Ứng Dụng";
+    step2LockBadge.className = "badge badge-emerald";
+    radioApp.checked = true;
+  } else if (layout === "legacy") {
+    partitionStatusText.textContent = "Layout cũ 16 KiB NVS @ 0x9000 — Cần Nạp Toàn Phần";
+    partitionGuidanceLine.innerHTML = "Phát hiện layout <strong>16 KiB NVS cũ (dpReader &lt;= 1.4.1)</strong>: tự khóa Cập Nhật Ứng Dụng và chọn <strong>Nạp Toàn Phần 0x0</strong> để nâng lên chuẩn <code>256 KiB NVS @ 0xFB0000</code> mới.";
+    step2LockBadge.textContent = "Đã mở khóa · Đề xuất: Nạp Toàn Phần 0x0";
+    step2LockBadge.className = "badge badge-amber";
+    radioFull.checked = true;
+  } else if (layout === "rc") {
+    partitionStatusText.textContent = "Layout chuyển tiếp (rc) — Đề xuất Nạp Toàn Phần";
+    partitionGuidanceLine.innerHTML = "Phát hiện phân vùng chuyển tiếp (<code>rc</code>): tự chọn <strong>Nạp Toàn Phần 0x0</strong> để chuẩn hóa hoàn toàn về <code>256 KiB NVS @ 0xFB0000</code>.";
+    step2LockBadge.textContent = "Đã mở khóa · Đề xuất: Nạp Toàn Phần 0x0";
+    step2LockBadge.className = "badge badge-amber";
+    radioFull.checked = true;
   } else if (layout === "blank") {
     partitionStatusText.textContent = "Flash trống — Cần Nạp Toàn Phần";
-    partitionGuidanceLine.innerHTML = "Flash chưa có bảng phân vùng: chọn <strong>Nạp Toàn Phần 0x0</strong>.";
-    if (radioApp.checked) radioFull.checked = true;
+    partitionGuidanceLine.innerHTML = "Flash chưa có bảng phân vùng: tự chọn <strong>Nạp Toàn Phần 0x0</strong>.";
+    step2LockBadge.textContent = "Đã mở khóa · Đề xuất: Nạp Toàn Phần 0x0";
+    step2LockBadge.className = "badge badge-amber";
+    radioFull.checked = true;
   } else if (layout === "unknown") {
-    partitionStatusText.textContent = "Máy gốc CloudZao / Layout lạ — Cần Nạp Toàn Phần";
-    partitionGuidanceLine.innerHTML = "Phân vùng khác chuẩn zOnhand: hãy <strong>Sao lưu 16 MB ROM</strong> ở Bước 1 trước, sau đó chọn <strong>Nạp Toàn Phần 0x0</strong>.";
-    if (radioApp.checked) radioFull.checked = true;
+    partitionStatusText.textContent = "CloudZao gốc / Layout lạ — Cần Nạp Toàn Phần";
+    partitionGuidanceLine.innerHTML = "Phân vùng chưa theo chuẩn 256 KiB NVS: tự chọn <strong>Nạp Toàn Phần 0x0</strong> (nên bật tự động sao lưu 16 MB trước khi nạp).";
+    step2LockBadge.textContent = "Đã mở khóa · Đề xuất: Nạp Toàn Phần 0x0";
+    step2LockBadge.className = "badge badge-amber";
+    radioFull.checked = true;
   } else if (layout === "unreadable") {
-    partitionStatusText.textContent = "Chưa đọc được 0x8000 (chế độ --no-stub)";
-    partitionGuidanceLine.innerHTML = "Không đọc bảng phân vùng qua Stub. Khuyên dùng kết nối Stub (460,800) để tự kiểm <code>0x8000</code> hoặc chọn <strong>Nạp Toàn Phần</strong>.";
-  } else {
-    partitionStatusText.textContent = "Chờ đọc khi kết nối...";
-    partitionGuidanceLine.innerHTML = "Sau khi kết nối ở Bước 1, hệ thống tự quét <code>0x8000</code> để đề xuất chế độ an toàn nhất.";
+    partitionStatusText.textContent = "Chưa đọc được 0x8000 (--no-stub)";
+    partitionGuidanceLine.innerHTML = "Không đọc bảng phân vùng qua <code>--no-stub</code>. Khuyên dùng kết nối Stub (460,800) để tự kiểm <code>0x8000</code> hoặc chọn <strong>Nạp Toàn Phần 0x0</strong>.";
+    step2LockBadge.textContent = "Đã mở khóa · --no-stub (Nạp Toàn Phần)";
+    step2LockBadge.className = "badge badge-amber";
+    radioFull.checked = true;
   }
+
   syncModeCardsUI();
   updateFlashReadiness();
 }
@@ -451,29 +591,18 @@ function parseConnectionSelection() {
   return { baudrate: parseInt(val, 10) || 460800, noStub: false };
 }
 
-function setExpressPipeline(states = {}) {
-  const map = {
-    connect: expStepConnect,
-    scan: expStepScan,
-    backup: expStepBackup,
-    flash: expStepFlash
-  };
-  for (const [k, el] of Object.entries(map)) {
-    if (el && states[k]) el.setAttribute("data-state", states[k]);
-  }
-}
-
 function describePartitionLayout(layout) {
   switch (layout) {
-    case "legacy":
-      return "dpReader <= 1.4.1 / zOnhand (16 KiB NVS) — giữ VCOM & sách";
     case "new":
+      return "256 KiB NVS @ 0xFB0000 (tương thích 100% zOnhand v0.0.7 & dpReader >= 1.4.2–1.8.9-vn)";
+    case "legacy":
+      return "16 KiB NVS cũ @ 0x9000 (dpReader <= 1.4.1) — cần Nạp Toàn Phần lên 256 KiB NVS";
     case "rc":
-      return "dpReader >= 1.4.2 / 1.8.9-vn Plus (256 KiB NVS) — Nạp Toàn Phần sạch NVS";
+      return "Phân vùng chuyển tiếp (rc) — cần Nạp Toàn Phần chuẩn hóa 256 KiB NVS";
     case "blank":
-      return "Flash trống — Nạp Toàn Phần";
+      return "Flash trống — cần Nạp Toàn Phần";
     case "unknown":
-      return "Máy gốc CloudZao hoặc phân vùng khác — Nạp Toàn Phần";
+      return "Máy gốc CloudZao hoặc phân vùng khác — cần Nạp Toàn Phần";
     default:
       return "Chế độ an toàn — Nạp Toàn Phần";
   }
@@ -483,12 +612,13 @@ function updateActionButtonsConnected(connected) {
   const serialOk = "serial" in navigator;
   connectBtn.style.display = connected ? "none" : "inline-flex";
   disconnectBtn.style.display = connected ? "inline-flex" : "none";
+  connectBtn.disabled = !serialOk || isBusy;
   backupBtn.disabled = !connected || isBusy;
   rollbackOta0Btn.disabled = !connected || isBusy;
   restoreBtn.disabled = !connected || isBusy || !restoreFileInput.files?.length;
   baudRateSelect.disabled = connected || isBusy;
-  if (expressInstallBtn) expressInstallBtn.disabled = !serialOk || isBusy;
-  if (expressRestoreBtn) expressRestoreBtn.disabled = !serialOk || isBusy;
+  bootMonitorBtn.disabled = !serialOk || isBusy || bootMonitorActive;
+  bootMonitorStopBtn.disabled = !bootMonitorActive;
   updateFlashReadiness();
 }
 
@@ -505,7 +635,7 @@ async function disconnectDevice(quiet = false) {
     chipNameEl.textContent = "—";
     macAddrEl.textContent = "—";
     connModeText.textContent = "";
-    applyPartitionGuidance("unscanned");
+    applyPartitionGuidance("unscanned", []);
     setDeviceVisualState("disconnected", "CHỜ USB", "ESP32-S31", "Chưa kết nối", "state-idle");
     updateActionButtonsConnected(false);
     if (!quiet) terminal.writeLine("[*] Đã ngắt kết nối thiết bị.");
@@ -516,8 +646,16 @@ async function connectAndIdentifyDevice({ baudrate, noStub }) {
   terminal.clean();
   resetRiskAgreement();
   terminal.writeLine("[*] Mở hộp thoại chọn cổng Web Serial...");
-  device = await navigator.serial.requestPort({});
 
+  // Must invoke requestPort() synchronously within user click gesture
+  const selectedPort = await navigator.serial.requestPort({});
+
+  if (bootMonitorActive) {
+    await stopBootMonitor(true);
+    await sleepMs(120);
+  }
+
+  device = selectedPort;
   setDeviceVisualState("busy", "ĐANG ĐỒNG BỘ", `${baudrate} baud`, "Đang đồng bộ...", "state-busy");
   progressLabel.textContent = "Đang kết nối Metalio 4.7 Plus...";
   progressStatus.textContent = "Đang đồng bộ cổng USB Serial/JTAG ESP32-S31...";
@@ -547,28 +685,44 @@ async function connectAndIdentifyDevice({ baudrate, noStub }) {
   let mac = "Không xác định";
   try { mac = await esploader.chip.readMac(esploader); } catch (_) {}
 
+  const connModeStr = esploader.IS_STUB ? `Stub · ${baudrate} baud` : "ROM --no-stub";
   chipNameEl.textContent = chipName || "ESP32-S31";
   macAddrEl.textContent = mac;
-  connModeText.textContent = esploader.IS_STUB ? `Stub · ${baudrate} baud` : "ROM --no-stub";
+  connModeText.textContent = connModeStr;
 
   let layout = "unreadable";
+  let entries = [];
   if (esploader.IS_STUB) {
     try {
       terminal.writeLine("[*] Đang đọc bảng phân vùng tại 0x8000...");
       const tbl = await esploader.readFlash(0x8000, 0x1000);
-      layout = classifyS31Partitions(tbl);
-      terminal.writeLine(`[+] Phân vùng 0x8000: ${layout}`);
+      const parsed = parseS31Partitions(tbl);
+      layout = parsed.layout;
+      entries = parsed.entries;
+      terminal.writeLine(`[+] Phân vùng 0x8000: ${layout} (${entries.length} entries)`);
+      for (const e of entries) {
+        terminal.writeLine(`    - ${e.name.padEnd(10)} @ 0x${e.offset.toString(16).padStart(6, "0")} (${formatSizeKiB(e.size)})`);
+      }
     } catch (e) {
       terminal.writeLine(`[!] Không đọc được 0x8000: ${e.message || e}`);
       layout = "unreadable";
     }
   }
-  applyPartitionGuidance(layout);
 
+  lastDeviceTelemetry = {
+    chipName: chipName || "ESP32-S31",
+    mac,
+    connMode: connModeStr,
+    layout,
+    partitions: entries,
+    scannedAt: new Date().toISOString()
+  };
+
+  applyPartitionGuidance(layout, entries);
   setDeviceVisualState("connected", "SẴN SÀNG", mac, "Đã kết nối ✓", "state-ok");
   updateActionButtonsConnected(true);
-  progressStatus.textContent = `Đã kết nối ESP32-S31 (${describePartitionLayout(layout)}).`;
-  return { chipName, mac, layout };
+  progressStatus.textContent = `Đã kết nối ESP32-S31 (${describePartitionLayout(layout)}). Tiếp tục Bước 2 ở bên dưới.`;
+  return { chipName, mac, layout, entries };
 }
 
 connectBtn.addEventListener("click", async () => {
@@ -577,12 +731,17 @@ connectBtn.addEventListener("click", async () => {
     const sel = parseConnectionSelection();
     await connectAndIdentifyDevice(sel);
   } catch (error) {
+    const userCancelled = error?.name === "NotFoundError";
     terminal.writeLine(`[!] Lỗi kết nối: ${error.message || error}`);
     await disconnectDevice(true);
-    alert(
-      `Không thể kết nối Metalio 4.7 Plus: ${error.message || error}\n\n` +
-      "Gợi ý:\n• Đưa máy về BOOT (Cài đặt → Nạp ROM hoặc giữ AI + Nguồn 3–5s).\n• Mac M4: dùng Hub USB-C → USB-A + cáp USB-A → USB-C."
-    );
+    if (!userCancelled) {
+      alert(
+        `Không thể kết nối Metalio 4.7 Plus: ${error.message || error}\n\n` +
+        "Gợi ý:\n• Đưa máy về BOOT (Cài đặt → Nạp ROM hoặc giữ AI + Nguồn 3–5s).\n• Mac M4: dùng Hub USB-C → USB-A + cáp USB-A → USB-C."
+      );
+    } else {
+      progressStatus.textContent = "Bạn đã đóng hộp thoại chọn cổng. Bấm 'Kết Nối Thiết Bị' và chọn COM5 (hoặc cu.usbmodem...).";
+    }
   }
 });
 
@@ -687,7 +846,7 @@ async function resetIntoApp() {
 
 async function releasePortAfterFlash() {
   await disconnectDevice(true);
-  terminal.writeLine("[*] Đã nhả cổng USB.");
+  terminal.writeLine("[*] Đã nhả cổng USB (sẵn sàng cho Boot Monitor nếu cần).");
 }
 
 // ============================================================================
@@ -700,8 +859,8 @@ function makeBackupFilename() {
   return `metalio4p-backup-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.bin`;
 }
 
-function triggerBinaryDownload(uint8Data, filename) {
-  const url = URL.createObjectURL(new Blob([uint8Data], { type: "application/octet-stream" }));
+function triggerDownloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
@@ -711,12 +870,16 @@ function triggerBinaryDownload(uint8Data, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
+function triggerBinaryDownload(uint8Data, filename) {
+  triggerDownloadBlob(new Blob([uint8Data], { type: "application/octet-stream" }), filename);
+}
+
 async function buildAppOnlySegments(artifacts) {
   const appArt = artifacts.app;
   const appBytes = await fetchReleaseBinary(appArt.path || `./releases/${appArt.file}`, appArt.file);
   await verifyBufferWithManifest(appArt.file, appBytes, appArt.sha256);
   await assertValidEspImage(appBytes, 0, OTA_0_MAX_BYTES, appArt.file);
-  terminal.writeLine("[*] Chuẩn bị Nạp Ứng Dụng @ 0x10000 + xóa otadata @ 0xD000.");
+  terminal.writeLine("[*] Chuẩn bị Cập Nhật Ứng Dụng @ 0x10000 + xóa 8 KiB otadata @ 0xD000.");
   return [
     { data: appBytes, address: APP_DEFAULT_OFFSET },
     { data: new Uint8Array(OTADATA_SIZE).fill(0xff), address: OTADATA_OFFSET }
@@ -738,9 +901,9 @@ async function buildFullSplitSegments(artifacts) {
     if (item.espLimit) await assertValidEspImage(bytes, 0, item.espLimit, fname);
     segments.push({ data: bytes, address: item.addr });
   }
-  // Xóa sạch 16 KiB NVS @ 0x9000 (quan trọng khi chuyển từ dpReader >= 1.4.2 / 1.8.9-vn dùng NVS 256 KiB @ 0xFB0000)
-  segments.push({ data: new Uint8Array(NVS_SIZE).fill(0xff), address: NVS_OFFSET });
-  terminal.writeLine("[*] Đã thêm bước làm sạch 16 KiB NVS @ 0x9000 để cài đặt sạch trên zOnhand OS.");
+  // Làm sạch 256 KiB NVS @ 0xFB0000 chuẩn dpReader >= 1.4.2 / zOnhand v0.0.7
+  segments.push({ data: new Uint8Array(NVS_256K_SIZE).fill(0xff), address: NVS_256K_OFFSET });
+  terminal.writeLine("[*] Đã thêm bước làm sạch 256 KiB NVS @ 0xFB0000 (0x40000 bytes 0xFF).");
   return segments;
 }
 
@@ -775,7 +938,7 @@ async function performRestoreFromFile(file) {
     `Xác nhận KHÔI PHỤC toàn bộ Flash từ 0x0?\n` +
     `Tệp: ${file.name} (${formatBytesMB(file.size)} MB)\n` +
     `SHA-256: ${sha}\n\n` +
-    "Máy sẽ quay lại đúng nguyên bản bản sao lưu cũ (bao gồm dpReader 1.8.9 nếu bạn sao lưu từ bản đó). Không rút cáp USB!"
+    "Máy sẽ quay lại đúng nguyên bản bản sao lưu cũ (bao gồm dpReader 1.8.9-vn nếu bạn sao lưu từ bản đó). Không rút cáp USB!"
   )) {
     return false;
   }
@@ -791,6 +954,21 @@ async function performRestoreFromFile(file) {
   return true;
 }
 
+async function writeFlashSegments(segments, actionLabel) {
+  const totalBytes = segments.reduce((sum, seg) => sum + seg.data.length, 0);
+  const offsets = [];
+  let acc = 0;
+  for (const seg of segments) { offsets.push(acc); acc += seg.data.length; }
+  const t0 = Date.now();
+  await esploader.writeFlash({
+    fileArray: segments,
+    flashSize: "keep",
+    eraseAll: false,
+    compress: Boolean(esploader.IS_STUB),
+    reportProgress: (idx, written) => updateProgress(Math.min(totalBytes, (offsets[idx] || 0) + written), totalBytes, t0, actionLabel)
+  });
+}
+
 backupBtn.addEventListener("click", async () => {
   if (!esploader || isBusy) return;
   try {
@@ -798,6 +976,7 @@ backupBtn.addEventListener("click", async () => {
     updateActionButtonsConnected(true);
     await performBackup16MB();
   } catch (err) {
+    terminal.writeLine(`[!] Lỗi sao lưu 16 MB: ${err.message || err}`);
     setProgressError("Sao lưu thất bại", err.message || String(err));
     alert(`Sao lưu 16 MB thất bại: ${err.message || err}`);
   } finally {
@@ -806,6 +985,7 @@ backupBtn.addEventListener("click", async () => {
   }
 });
 
+// Single listener for Quay Đầu ota_0
 rollbackOta0Btn.addEventListener("click", async () => {
   if (!esploader || isBusy) return;
   if (!confirm("Quay đầu về khe ota_0 (0x10000)?\nThao tác chỉ xóa 8 KiB otadata (0xD000), giữ nguyên dữ liệu sách & NVS.")) return;
@@ -829,29 +1009,19 @@ rollbackOta0Btn.addEventListener("click", async () => {
   }
 });
 
-async function writeFlashSegments(segments, actionLabel) {
-  const totalBytes = segments.reduce((sum, seg) => sum + seg.data.length, 0);
-  const offsets = [];
-  let acc = 0;
-  for (const seg of segments) { offsets.push(acc); acc += seg.data.length; }
-  const t0 = Date.now();
-  await esploader.writeFlash({
-    fileArray: segments,
-    flashSize: "keep",
-    eraseAll: false,
-    compress: Boolean(esploader.IS_STUB),
-    reportProgress: (idx, written) => updateProgress(Math.min(totalBytes, (offsets[idx] || 0) + written), totalBytes, t0, actionLabel)
-  });
-}
-
 restoreBtn.addEventListener("click", async () => {
   if (!esploader || isBusy) return;
   const file = restoreFileInput.files?.[0];
+  if (!file) {
+    alert("Hãy chọn tệp backup .bin trước khi bấm Khôi Phục.");
+    return;
+  }
   try {
     isBusy = true;
     updateActionButtonsConnected(true);
     await performRestoreFromFile(file);
   } catch (err) {
+    terminal.writeLine(`[!] Lỗi khôi phục: ${err.message || err}`);
     setProgressError("Khôi phục thất bại", err.message || String(err));
     alert(`Khôi phục thất bại: ${err.message || err}`);
   } finally {
@@ -867,23 +1037,49 @@ flashBtn.addEventListener("click", async () => {
     isBusy = true;
     updateActionButtonsConnected(true);
     setDeviceVisualState("busy", "KIỂM TRA...", "SHA-256 & Image", "Đang kiểm tra...", "state-busy");
-    progressStatus.textContent = "Đang tải và xác thực firmware trước khi ghi...";
+    progressStatus.textContent = "Đang chuẩn bị kiểm tra toàn vẹn firmware trước khi ghi...";
 
-    let fileArray = [];
     const artifacts = manifestData.artifacts;
+    const wantAutoBackup = Boolean(autoBackupBeforeFlash?.checked) && !hasSessionBackup;
 
-    if (radioApp.checked) {
-      if (detectedPartitionLayout !== "legacy" && detectedPartitionLayout !== "unscanned" && detectedPartitionLayout !== "unreadable") {
-        throw new Error(`Phân vùng máy là "${detectedPartitionLayout}", không hỗ trợ Nạp Ứng Dụng. Hãy chọn Nạp Toàn Phần.`);
-      }
-      fileArray = await buildAppOnlySegments(artifacts);
-    } else if (radioFull.checked) {
-      const backupWarn = hasSessionBackup ? "✓ Đã sao lưu 16 MB trong phiên này." : "⚠ Bạn CHƯA sao lưu 16 MB trong phiên này!";
-      if (!confirm(`Xác nhận NẠP TOÀN PHẦN (ghi đè bootloader, phân vùng & làm sạch NVS)?\n${backupWarn}`)) {
+    if (radioApp.checked && detectedPartitionLayout !== "new") {
+      throw new Error(`Phân vùng máy là "${detectedPartitionLayout}", không hỗ trợ Cập Nhật Ứng Dụng (yêu cầu 256 KiB NVS @ 0xFB0000). Hãy chọn Nạp Toàn Phần.`);
+    }
+
+    if (radioFull.checked) {
+      const backupNote = hasSessionBackup
+        ? "✓ Đã sao lưu 16 MB trong phiên này."
+        : (wantAutoBackup && esploader.IS_STUB
+          ? "✓ Sẽ tự động sao lưu 16 MB ROM về máy trước khi ghi Flash."
+          : "⚠ Bạn CHƯA sao lưu 16 MB trong phiên này!");
+      if (!confirm(`Xác nhận NẠP TOÀN PHẦN 0x0 (ghi đè bootloader, phân vùng & làm sạch 256 KiB NVS @ 0xFB0000)?\n${backupNote}`)) {
         setDeviceVisualState("connected", "SẴN SÀNG", macAddrEl.textContent, "Đã kết nối ✓", "state-ok");
         progressStatus.textContent = "Đã hủy thao tác.";
         return;
       }
+    }
+
+    let backupFilename = "";
+    if (wantAutoBackup) {
+      if (esploader.IS_STUB) {
+        backupFilename = await performBackup16MB();
+      } else {
+        terminal.writeLine("[!] Chế độ --no-stub không hỗ trợ tự động sao lưu 16 MB.");
+        if (!confirm("Chế độ --no-stub không hỗ trợ tự động sao lưu 16 MB. Bạn vẫn muốn tiếp tục ghi Flash không?")) {
+          setDeviceVisualState("connected", "SẴN SÀNG", macAddrEl.textContent, "Đã kết nối ✓", "state-ok");
+          progressStatus.textContent = "Đã hủy thao tác.";
+          return;
+        }
+      }
+    }
+
+    setDeviceVisualState("busy", "KIỂM TRA...", "SHA-256 & Image", "Đang kiểm tra...", "state-busy");
+    progressStatus.textContent = "Đang tải và xác thực SHA-256 firmware trước khi ghi...";
+
+    let fileArray = [];
+    if (radioApp.checked) {
+      fileArray = await buildAppOnlySegments(artifacts);
+    } else if (radioFull.checked) {
       if (fullVariantSplit.checked) {
         fileArray = await buildFullSplitSegments(artifacts);
       } else {
@@ -918,9 +1114,22 @@ flashBtn.addEventListener("click", async () => {
     setProgressComplete("Nạp hoàn tất 100%", "Đang khởi động lại Metalio 4.7 Plus...");
     const resetOk = await resetIntoApp();
     await releasePortAfterFlash();
-    alert(resetOk
-      ? "Nạp firmware thành công! Thiết bị đang khởi động lại vào zOnhand OS."
-      : "Nạp xong! Hãy rút cáp USB và nhấn giữ Nguồn ~3 giây để khởi động lại.");
+
+    const postHint = "Bấm 'Theo Dõi Log Khởi Động (Serial 115200)' bên dưới nếu muốn xem log boot.";
+    progressStatus.textContent = resetOk
+      ? `Nạp firmware hoàn tất! Thiết bị đang khởi động lại. ${postHint}`
+      : `Ghi Flash hoàn tất! Giữ Nguồn ~3s để bật máy. ${postHint}`;
+
+    const backupNote = backupFilename
+      ? `\n• File sao lưu ROM gốc 16 MB đã lưu tại Downloads/${backupFilename}.`
+      : "";
+    alert(
+      (resetOk
+        ? "Nạp firmware thành công! Thiết bị đang khởi động lại vào zOnhand OS."
+        : "Nạp xong! Hãy rút cáp USB và nhấn giữ Nguồn ~3 giây để khởi động lại.") +
+      backupNote +
+      "\n• Có thể bấm 'Theo Dõi Log Khởi Động (Serial 115200)' ngay bên dưới để kiểm tra log boot."
+    );
   } catch (err) {
     terminal.writeLine(`[!] LỖI: ${err.message || err}`);
     setProgressError("Nạp thất bại", err.message || String(err));
@@ -934,136 +1143,232 @@ flashBtn.addEventListener("click", async () => {
 });
 
 // ============================================================================
-// Express 1-Click End-User Installer & 1-Click Restore
+// Live Serial Boot Monitor (115200 baud) & Diagnostic Report Exporter
 // ============================================================================
 
-if (expressInstallBtn) {
-  expressInstallBtn.addEventListener("click", async () => {
-    if (isBusy) return;
-    setExpressPipeline({ connect: "idle", scan: "idle", backup: "idle", flash: "idle" });
-    try {
-      isBusy = true;
-      updateActionButtonsConnected(Boolean(esploader));
-
-      if (!esploader) {
-        setExpressPipeline({ connect: "active", scan: "idle", backup: "idle", flash: "idle" });
-        await connectAndIdentifyDevice({ baudrate: 460800, noStub: false });
-      }
-      setExpressPipeline({ connect: "done", scan: "done", backup: "idle", flash: "idle" });
-
-      const isLegacy = detectedPartitionLayout === "legacy";
-      const wantAutoBackup = Boolean(expressAutoBackup?.checked) && !hasSessionBackup;
-      const modeSummary = isLegacy
-        ? "Nạp Ứng Dụng (giữ nguyên sách trong máy & hiệu chuẩn VCOM)"
-        : "Nạp Toàn Phần chuẩn zOnhand (làm sạch phân vùng 256 KiB cũ -> 16 KiB NVS mới; thẻ nhớ microSD giữ nguyên 100%)";
-      const backupLine = wantAutoBackup
-        ? "• Bước kế tiếp: Tự động tải về file Sao Lưu 16 MB ROM cũ vào thư mục Downloads (để quay về dpReader 1.8.9 bất cứ lúc nào)."
-        : (hasSessionBackup ? "• Đã sao lưu 16 MB trong phiên này." : "• Bỏ qua bước sao lưu tự động theo lựa chọn của bạn.");
-
-      if (!confirm(
-        `Đã phát hiện Metalio 4.7 Plus (${macAddrEl.textContent})\n` +
-        `Hiện trạng: ${describePartitionLayout(detectedPartitionLayout)}\n\n` +
-        `• Chế độ tự động chọn: ${modeSummary}\n` +
-        `${backupLine}\n\n` +
-        "Bấm OK để bắt đầu tự động và KHÔNG rút cáp USB cho tới khi xong 100%."
-      )) {
-        progressStatus.textContent = "Đã hủy cài đặt tự động.";
-        setExpressPipeline({ connect: "done", scan: "done", backup: "idle", flash: "idle" });
-        return;
-      }
-
-      let backupFilename = "";
-      if (wantAutoBackup) {
-        setExpressPipeline({ connect: "done", scan: "done", backup: "active", flash: "idle" });
-        backupFilename = await performBackup16MB();
-      }
-      setExpressPipeline({ connect: "done", scan: "done", backup: "done", flash: "active" });
-
-      setDeviceVisualState("busy", "KIỂM TRA...", "SHA-256", "Đang kiểm chứng...", "state-busy");
-      progressStatus.textContent = "Đang kiểm chứng SHA-256 & nạp zOnhand OS vào Metalio 4.7 Plus...";
-      const artifacts = manifestData.artifacts;
-      const segments = isLegacy
-        ? await buildAppOnlySegments(artifacts)
-        : await buildFullSplitSegments(artifacts);
-
-      setDeviceVisualState("busy", "ĐANG CÀI", "Không rút cáp", "Đang ghi Flash...", "state-busy");
-      await writeFlashSegments(segments, "Đang cài đặt zOnhand OS");
-
-      setExpressPipeline({ connect: "done", scan: "done", backup: "done", flash: "done" });
-      setProgressComplete("Cài đặt zOnhand OS hoàn tất 100%!", "Đang khởi động lại Metalio 4.7 Plus...");
-      const resetOk = await resetIntoApp();
-      await releasePortAfterFlash();
-
-      const backupNote = backupFilename
-        ? `\n• File sao lưu ROM gốc 16 MB đã lưu tại Downloads/${backupFilename} (dùng nút "Quay Về Firmware Cũ" bất cứ lúc nào).`
-        : "";
-      alert(
-        (resetOk
-          ? "Cài đặt zOnhand OS thành công 100%! Thiết bị đang tự khởi động lại."
-          : "Ghi Flash hoàn tất 100%! Hãy rút cáp USB và nhấn giữ nút Nguồn ~3 giây để bật máy.") +
-        backupNote +
-        "\n• Mẹo E-Ink: Nếu màn hình hơi nhạt sau khi đổi phân vùng từ dpReader 1.8.9, giữ phím Âm lượng lúc bật nguồn để chỉnh VCOM (mặc định 1200 mV)."
-      );
-    } catch (err) {
-      terminal.writeLine(`[!] Lỗi 1-Click Install: ${err.message || err}`);
-      const userCancelled = err?.name === "NotFoundError";
-      setProgressError(userCancelled ? "Chưa chọn cổng USB" : "Cài đặt chưa hoàn tất", err.message || String(err));
-      if (!esploader) {
-        setExpressPipeline({ connect: userCancelled ? "idle" : "error", scan: "idle", backup: "idle", flash: "idle" });
-        await disconnectDevice(true);
-      } else {
-        setExpressPipeline({ flash: "error" });
-        setDeviceVisualState("connected", "LỖI NẠP", macAddrEl.textContent, "Có lỗi", "state-err");
-      }
-      if (!userCancelled) {
-        alert(
-          `Không thể hoàn tất cài đặt tự động:\n${err.message || err}\n\n` +
-          "Đừng lo — thiết bị không thể bị brick.\nHãy kiểm tra máy đang ở chế độ BOOT (Cài đặt → Nạp ROM hoặc giữ AI + Nguồn 3–5s) và bấm thử lại."
-        );
-      } else {
-        progressStatus.textContent = "Bạn đã đóng hộp thoại chọn cổng. Hãy bấm lại nút Cài Đặt Tự Động và chọn COM5 (hoặc cu.usbmodem...).";
-      }
-    } finally {
-      isBusy = false;
-      updateActionButtonsConnected(Boolean(esploader));
-    }
-  });
+function setBootMonitorPill(kind, label) {
+  bootMonitorStatus.className = "status-pill";
+  if (kind === "ok") bootMonitorStatus.classList.add("status-ok");
+  else if (kind === "error") bootMonitorStatus.classList.add("status-error");
+  else if (kind === "checking") bootMonitorStatus.classList.add("status-checking");
+  bootMonitorStatusText.textContent = label;
 }
 
-if (expressRestoreBtn && expressRestoreFile) {
-  expressRestoreBtn.addEventListener("click", () => {
-    if (isBusy) return;
-    expressRestoreFile.value = "";
-    expressRestoreFile.click();
-  });
-
-  expressRestoreFile.addEventListener("change", async () => {
-    const file = expressRestoreFile.files?.[0];
-    if (!file || isBusy) return;
-    setExpressPipeline({ connect: "idle", scan: "idle", backup: "idle", flash: "idle" });
-    try {
-      isBusy = true;
-      updateActionButtonsConnected(Boolean(esploader));
-      if (!esploader) {
-        setExpressPipeline({ connect: "active", scan: "idle", backup: "idle", flash: "idle" });
-        await connectAndIdentifyDevice({ baudrate: 460800, noStub: false });
-      }
-      setExpressPipeline({ connect: "done", scan: "done", backup: "done", flash: "active" });
-      const ok = await performRestoreFromFile(file);
-      if (ok) {
-        setExpressPipeline({ connect: "done", scan: "done", backup: "done", flash: "done" });
-      } else {
-        progressStatus.textContent = "Đã hủy khôi phục.";
-      }
-    } catch (err) {
-      terminal.writeLine(`[!] Lỗi khôi phục 1-Click: ${err.message || err}`);
-      setProgressError("Khôi phục thất bại", err.message || String(err));
-      setExpressPipeline({ flash: "error" });
-      if (!esploader) await disconnectDevice(true);
-      alert(`Khôi phục thất bại:\n${err.message || err}`);
-    } finally {
-      isBusy = false;
-      updateActionButtonsConnected(Boolean(esploader));
-    }
-  });
+function inspectBootLogLine(line) {
+  if (/guru meditation|stack overflow|abort\(\)|backtrace:|panic'ed|loadprohibited|storeprohibited|instrfetchprohibited/i.test(line)) {
+    bootMonitorHealth = "panic";
+    setBootMonitorPill("error", "⚠ Phát hiện Panic/Crash!");
+    return;
+  }
+  if (bootMonitorHealth !== "panic" && /ui ready/i.test(line)) {
+    bootMonitorHealth = "ready";
+    setBootMonitorPill("ok", "✓ Khởi động thành công");
+    return;
+  }
+  if (bootMonitorHealth === "listening" && /boot_state|psram|vcom/i.test(line)) {
+    setBootMonitorPill("checking", "Đang khởi động ESP-IDF...");
+  }
 }
+
+function appendBootLogLine(cleanLine) {
+  const stamped = `[${nowStamp()}] [BOOT] ${cleanLine}`;
+  bootMonitorLog.push(stamped);
+  if (bootMonitorLog.length > 5000) bootMonitorLog.shift();
+  terminalEl.textContent += `${stamped}\n`;
+  terminalEl.scrollTop = terminalEl.scrollHeight;
+  inspectBootLogLine(cleanLine);
+}
+
+async function stopBootMonitor(quiet = false) {
+  if (!bootMonitorActive && !bootMonitorPort) return;
+  bootMonitorStopping = true;
+  try {
+    if (bootMonitorReader) {
+      try { await bootMonitorReader.cancel(); } catch (_) {}
+    }
+    if (bootMonitorPipeClosed) {
+      try { await bootMonitorPipeClosed.catch(() => {}); } catch (_) {}
+    }
+    if (bootMonitorReader) {
+      try { bootMonitorReader.releaseLock(); } catch (_) {}
+    }
+    if (bootMonitorPort) {
+      try { await bootMonitorPort.close(); } catch (_) {}
+    }
+  } finally {
+    bootMonitorReader = null;
+    bootMonitorPipeClosed = null;
+    bootMonitorPort = null;
+    bootMonitorActive = false;
+    bootMonitorStopping = false;
+    updateActionButtonsConnected(Boolean(esploader));
+    if (bootMonitorHealth === "listening") {
+      bootMonitorHealth = "idle";
+      setBootMonitorPill("idle", "Đã dừng theo dõi");
+    }
+    if (!quiet) {
+      terminal.writeLine("[MON] Đã dừng theo dõi Serial 115200.");
+    }
+  }
+}
+
+async function readBootMonitorLoop(port) {
+  if (!port.readable) throw new Error("Cổng Serial không hỗ trợ đọc dữ liệu.");
+  const decoder = new TextDecoderStream("utf-8", { fatal: false });
+  bootMonitorPipeClosed = port.readable.pipeTo(decoder.writable);
+  bootMonitorReader = decoder.readable.getReader();
+
+  let lineBuf = "";
+  try {
+    while (true) {
+      const { value, done } = await bootMonitorReader.read();
+      if (done) break;
+      if (value) {
+        lineBuf += value;
+        let nlIdx = lineBuf.indexOf("\n");
+        while (nlIdx !== -1) {
+          const rawLine = lineBuf.slice(0, nlIdx).replace(/\r$/, "");
+          lineBuf = lineBuf.slice(nlIdx + 1);
+          if (rawLine.length > 0) appendBootLogLine(rawLine);
+          nlIdx = lineBuf.indexOf("\n");
+        }
+      }
+    }
+  } catch (err) {
+    if (!bootMonitorStopping) {
+      terminal.writeLine(`[MON] Ngắt luồng Serial: ${err.message || err}`);
+    }
+  } finally {
+    if (lineBuf.trim().length > 0) {
+      appendBootLogLine(lineBuf.replace(/\r$/, ""));
+    }
+    if (bootMonitorPipeClosed) {
+      await bootMonitorPipeClosed.catch(() => {});
+    }
+    if (bootMonitorReader) {
+      try { bootMonitorReader.releaseLock(); } catch (_) {}
+    }
+    if (bootMonitorPort === port) {
+      try { await port.close(); } catch (_) {}
+      bootMonitorPort = null;
+      bootMonitorReader = null;
+      bootMonitorPipeClosed = null;
+      bootMonitorActive = false;
+      updateActionButtonsConnected(Boolean(esploader));
+      if (bootMonitorHealth === "listening") {
+        bootMonitorHealth = "idle";
+        setBootMonitorPill("idle", "Cổng đã đóng");
+      }
+    }
+  }
+}
+
+bootMonitorBtn.addEventListener("click", async () => {
+  if (isBusy || bootMonitorActive) return;
+  try {
+    // Must invoke requestPort() directly inside synchronous user click gesture
+    const port = await navigator.serial.requestPort({});
+
+    if (transport || esploader) {
+      await disconnectDevice(true);
+      await sleepMs(150);
+    }
+
+    if (!port.readable && !port.writable) {
+      await port.open({ baudRate: 115200 });
+    }
+
+    bootMonitorPort = port;
+    bootMonitorActive = true;
+    bootMonitorStopping = false;
+    bootMonitorHealth = "listening";
+    bootMonitorLog = [`[${nowStamp()}] === BẮT ĐẦU THEO DÕI SERIAL 115200 ===`];
+
+    setBootMonitorPill("checking", "Đang lắng nghe 115200...");
+    updateActionButtonsConnected(Boolean(esploader));
+    terminal.writeLine("[MON] Đã mở Serial 115200 baud — đang lắng nghe log khởi động ESP-IDF...");
+
+    // Run read loop without blocking UI handler
+    readBootMonitorLoop(port).catch((err) => {
+      if (!bootMonitorStopping) {
+        terminal.writeLine(`[MON] Lỗi đọc Serial: ${err.message || err}`);
+      }
+    });
+  } catch (err) {
+    if (err?.name !== "NotFoundError") {
+      terminal.writeLine(`[MON] Không mở được Boot Monitor: ${err.message || err}`);
+      setBootMonitorPill("error", "Lỗi mở cổng Serial");
+      alert(`Không thể mở Serial Boot Monitor: ${err.message || err}`);
+    }
+    bootMonitorActive = false;
+    updateActionButtonsConnected(Boolean(esploader));
+  }
+});
+
+bootMonitorStopBtn.addEventListener("click", async () => {
+  await stopBootMonitor(false);
+});
+
+function makeDiagFilename() {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `zonhand-debug-report-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.txt`;
+}
+
+downloadDiagBtn.addEventListener("click", () => {
+  const now = new Date();
+  const platform = navigator.userAgentData?.platform || navigator.platform || "unknown";
+  const verLabel = manifestData.debug_build || `v${manifestData.version}`;
+  const partLines = lastDeviceTelemetry.partitions.length > 0
+    ? lastDeviceTelemetry.partitions.map((p) =>
+      `  - ${p.name.padEnd(12)} | type=${p.type} subtype=${p.subtype} | offset=0x${p.offset.toString(16).padStart(6, "0")} | size=0x${p.size.toString(16)} (${formatSizeKiB(p.size)})`
+    )
+    : ["  (Chưa đọc hoặc chưa kết nối thiết bị)"];
+
+  const artifactLines = Object.entries(manifestData.artifacts || {}).map(([key, art]) =>
+    `  - ${key.padEnd(16)} | ${art.file || "?"} | offset=${art.offset || "?"} | size=${art.size || 0} B | sha256=${art.sha256 || "n/a"}`
+  );
+
+  const report = [
+    "====================================================================",
+    "zOnhand OS Flasher — Diagnostic Telemetry & Boot Report",
+    "====================================================================",
+    `Flasher UI Version : ${FLASHER_VERSION}`,
+    `Manifest Version   : ${verLabel}`,
+    `Generated At       : ${now.toISOString()} (${now.toLocaleString()})`,
+    `OS Platform        : ${platform}`,
+    `User Agent         : ${navigator.userAgent}`,
+    `Web Serial API     : ${"serial" in navigator ? "Supported" : "Unsupported"}`,
+    "",
+    "--- Connected / Last Scanned Device ---",
+    `Chip               : ${lastDeviceTelemetry.chipName}`,
+    `MAC Address        : ${lastDeviceTelemetry.mac}`,
+    `Mode / Baud        : ${lastDeviceTelemetry.connMode}`,
+    `Detected Layout    : ${lastDeviceTelemetry.layout}`,
+    `Scanned At         : ${lastDeviceTelemetry.scannedAt || "n/a"}`,
+    "Decoded 0x8000 Partition Table:",
+    ...partLines,
+    "",
+    "--- Manifest Firmware Artifacts ---",
+    ...artifactLines,
+    "",
+    "--- Flasher Action Log ---",
+    ...(flasherActionLog.length > 0 ? flasherActionLog : ["  (No timestamped actions recorded)"]),
+    "",
+    "--- Full Console Output ---",
+    terminalEl.textContent || "(Empty)",
+    "",
+    "--- Serial Boot Monitor Log (115200 baud) ---",
+    `Boot Monitor Status: ${bootMonitorStatusText.textContent} (health=${bootMonitorHealth})`,
+    ...(bootMonitorLog.length > 0 ? bootMonitorLog : ["  (Chưa thu thập log Boot Monitor trong phiên này)"]),
+    ""
+  ].join("\n");
+
+  const fname = makeDiagFilename();
+  triggerDownloadBlob(new Blob([report], { type: "text/plain;charset=utf-8" }), fname);
+  terminal.writeLine(`[+] Đã xuất báo cáo chẩn đoán: ${fname}`);
+});
+
+// Initialize Step 2 & button states cleanly on load
+applyPartitionGuidance("unscanned", []);
+updateActionButtonsConnected(false);

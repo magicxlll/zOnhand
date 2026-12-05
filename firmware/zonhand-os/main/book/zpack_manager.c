@@ -19,11 +19,20 @@
 
 #if defined(ESP_PLATFORM) && !defined(ZONHAND_SIM) && !defined(ZONHAND_HOST_TEST)
 #include "esp_attr.h"
+#include "esp_heap_caps.h"
 #else
 #ifndef EXT_RAM_BSS_ATTR
 #define EXT_RAM_BSS_ATTR
 #endif
 #endif
+
+static void *zpack_alloc_psram(size_t sz) {
+#if defined(ESP_PLATFORM) && !defined(ZONHAND_SIM) && !defined(ZONHAND_HOST_TEST)
+    void *p = heap_caps_calloc(1, sz, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (p) return p;
+#endif
+    return calloc(1, sz);
+}
 
 #ifndef ZONHAND_HOST_TEST
 #include "cJSON.h"
@@ -263,14 +272,19 @@ static void inv_load(void) {
     snprintf(path, sizeof(path), "%s/.zonhand/state/pack_inventory.bin", sd_mount_root());
     FILE *f = fopen(path, "rb");
     if (!f) return;
-    zpack_inventory_t tmp;
-    size_t got = fread(&tmp, 1, sizeof(tmp), f);
-    fclose(f);
-    if (got == sizeof(tmp) && tmp.magic == ZPACK_INV_MAGIC && tmp.version == ZPACK_INV_VER &&
-        tmp.count <= ZPACK_INV_MAX &&
-        tmp.crc32 == crc32_compute(&tmp, offsetof(zpack_inventory_t, crc32))) {
-        s_inv = tmp;
+    zpack_inventory_t *tmp = (zpack_inventory_t *)zpack_alloc_psram(sizeof(*tmp));
+    if (!tmp) {
+        fclose(f);
+        return;
     }
+    size_t got = fread(tmp, 1, sizeof(*tmp), f);
+    fclose(f);
+    if (got == sizeof(*tmp) && tmp->magic == ZPACK_INV_MAGIC && tmp->version == ZPACK_INV_VER &&
+        tmp->count <= ZPACK_INV_MAX &&
+        tmp->crc32 == crc32_compute(tmp, offsetof(zpack_inventory_t, crc32))) {
+        s_inv = *tmp;
+    }
+    free(tmp);
 }
 
 static void lru_invalidate_pack(const char *pack_id) {
@@ -357,31 +371,39 @@ bool zpack_validate_file(const char *path, zpack_mounted_t *out_meta, char *err_
         return false;
     }
 
-    zpack_mounted_t parsed;
-    memset(&parsed, 0, sizeof(parsed));
-    parsed.mounted = true;
-    parsed.flags = flags;
-    parsed.item_count = item_count;
-    parsed.header_bytes = header_bytes;
-    parsed.table_bytes = table_bytes;
-    parsed.payload_bytes = payload_bytes;
-    parsed.file_bytes = file_bytes;
-    copy_fixed_str(parsed.pack_id, sizeof(parsed.pack_id), hdr + 24, 40u);
-    copy_fixed_str(parsed.ns, sizeof(parsed.ns), hdr + 64, 24u);
-    copy_fixed_str(parsed.version, sizeof(parsed.version), hdr + 88, 16u);
-    copy_fixed_str(parsed.title_vi, sizeof(parsed.title_vi), hdr + 104, 48u);
-    copy_fixed_str(parsed.key_id, sizeof(parsed.key_id), hdr + 152, 24u);
-    memcpy(parsed.sha256, hdr + 176, 32u);
-    snprintf(parsed.filepath, sizeof(parsed.filepath), "%s", path);
-    const char *base = strrchr(path, '/');
-    snprintf(parsed.filename, sizeof(parsed.filename), "%s", base ? base + 1 : path);
-
-    if (!is_safe_ident(parsed.pack_id, sizeof(parsed.pack_id)) ||
-        !is_safe_ident(parsed.ns, sizeof(parsed.ns)) ||
-        is_forbidden_core_ns(parsed.ns)) {
+    zpack_mounted_t *parsed = (zpack_mounted_t *)zpack_alloc_psram(sizeof(*parsed));
+    uint8_t *io_buf = (uint8_t *)zpack_alloc_psram(2048u);
+    if (!parsed || !io_buf) {
+        free(io_buf);
+        free(parsed);
         fclose(f);
-        set_str_cap(err_out, err_cap, "Namespace hoặc pack_id bị từ chối (cấm core.*)");
+        set_str_cap(err_out, err_cap, "Thiếu bộ nhớ tạm kiểm định gói");
         return false;
+    }
+
+    bool ok = false;
+    parsed->mounted = true;
+    parsed->flags = flags;
+    parsed->item_count = item_count;
+    parsed->header_bytes = header_bytes;
+    parsed->table_bytes = table_bytes;
+    parsed->payload_bytes = payload_bytes;
+    parsed->file_bytes = file_bytes;
+    copy_fixed_str(parsed->pack_id, sizeof(parsed->pack_id), hdr + 24, 40u);
+    copy_fixed_str(parsed->ns, sizeof(parsed->ns), hdr + 64, 24u);
+    copy_fixed_str(parsed->version, sizeof(parsed->version), hdr + 88, 16u);
+    copy_fixed_str(parsed->title_vi, sizeof(parsed->title_vi), hdr + 104, 48u);
+    copy_fixed_str(parsed->key_id, sizeof(parsed->key_id), hdr + 152, 24u);
+    memcpy(parsed->sha256, hdr + 176, 32u);
+    snprintf(parsed->filepath, sizeof(parsed->filepath), "%s", path);
+    const char *base = strrchr(path, '/');
+    snprintf(parsed->filename, sizeof(parsed->filename), "%s", base ? base + 1 : path);
+
+    if (!is_safe_ident(parsed->pack_id, sizeof(parsed->pack_id)) ||
+        !is_safe_ident(parsed->ns, sizeof(parsed->ns)) ||
+        is_forbidden_core_ns(parsed->ns)) {
+        set_str_cap(err_out, err_cap, "Namespace hoặc pack_id bị từ chối (cấm core.*)");
+        goto cleanup;
     }
 
     /* Stream remaining bytes (item_table + payload) through SHA-256 and parse item table */
@@ -392,13 +414,12 @@ bool zpack_validate_file(const char *path, zpack_mounted_t *out_meta, char *err_
     uint8_t rec_buf[ZPACK_ITEM_REC_BYTES];
     for (uint16_t i = 0u; i < item_count; ++i) {
         if (fread(rec_buf, 1, sizeof(rec_buf), f) != sizeof(rec_buf)) {
-            fclose(f);
             set_str_cap(err_out, err_cap, "Lỗi đọc bảng vật phẩm");
-            return false;
+            goto cleanup;
         }
         zpack_sha256_update(&sha, rec_buf, sizeof(rec_buf));
 
-        zpack_item_meta_t *it = &parsed.items[i];
+        zpack_item_meta_t *it = &parsed->items[i];
         copy_fixed_str(it->id, sizeof(it->id), rec_buf, 44u);
         copy_fixed_str(it->name_vi, sizeof(it->name_vi), rec_buf + 44, 48u);
         copy_fixed_str(it->desc_vi, sizeof(it->desc_vi), rec_buf + 92, 96u);
@@ -411,66 +432,67 @@ bool zpack_validate_file(const char *path, zpack_mounted_t *out_meta, char *err_
         it->rle_len = rd_le32(rec_buf + 236);
 
         if (!is_safe_ident(it->id, sizeof(it->id)) || strncmp(it->id, "core_", 5) == 0) {
-            fclose(f);
             set_str_cap(err_out, err_cap, "ID vật phẩm không hợp lệ");
-            return false;
+            goto cleanup;
         }
         if (it->rarity > 4u || it->category > 5u || it->format_bpp != 2u ||
             it->rle_len == 0u || it->rle_len > ZPACK_MAX_RLE_BYTES ||
             it->rle_offset > payload_bytes || it->rle_len > payload_bytes - it->rle_offset) {
-            fclose(f);
             set_str_cap(err_out, err_cap, "Thông số sprite RLE vượt giới hạn");
-            return false;
+            goto cleanup;
         }
         for (uint16_t j = 0u; j < i; ++j) {
-            if (strcmp(parsed.items[j].id, it->id) == 0) {
-                fclose(f);
+            if (strcmp(parsed->items[j].id, it->id) == 0) {
                 set_str_cap(err_out, err_cap, "Trùng ID vật phẩm trong gói");
-                return false;
+                goto cleanup;
             }
         }
-        if (has_global_item_conflict(it->id, parsed.pack_id)) {
-            fclose(f);
+        if (has_global_item_conflict(it->id, parsed->pack_id)) {
             set_str_cap(err_out, err_cap, "Trùng ID với gói khác đã cài");
-            return false;
+            goto cleanup;
         }
     }
 
-    uint8_t io_buf[2048];
     uint32_t left = payload_bytes;
     while (left > 0u) {
-        size_t chunk = left > sizeof(io_buf) ? sizeof(io_buf) : (size_t)left;
+        size_t chunk = left > 2048u ? 2048u : (size_t)left;
         if (fread(io_buf, 1, chunk, f) != chunk) {
-            fclose(f);
             set_str_cap(err_out, err_cap, "Lỗi đọc dữ liệu ảnh RLE");
-            return false;
+            goto cleanup;
         }
         zpack_sha256_update(&sha, io_buf, chunk);
         left -= (uint32_t)chunk;
     }
     fclose(f);
+    f = NULL;
 
     uint8_t calc_sha[32];
     zpack_sha256_final(&sha, calc_sha);
-    if (memcmp(calc_sha, parsed.sha256, 32u) != 0) {
+    if (memcmp(calc_sha, parsed->sha256, 32u) != 0) {
         set_str_cap(err_out, err_cap, "Sai mã kiểm tra SHA-256 (tệp bị hỏng)");
-        return false;
+        goto cleanup;
     }
 
     if ((flags & ZPACK_FLAG_SIGNED_ED25519) == 0u) {
         set_str_cap(err_out, err_cap, "Gói chưa được ký chữ ký số Ed25519");
-        return false;
+        goto cleanup;
     }
     uint8_t sign_msg[12 + 32];
     memcpy(sign_msg, "ZPK1-SIGN-V1", 12u);
     memcpy(sign_msg + 12u, calc_sha, 32u);
     if (!zpack_ed25519_verify(hdr + 208, sign_msg, sizeof(sign_msg), zpack_crypto_trusted_pubkey())) {
         set_str_cap(err_out, err_cap, "Chữ ký số Ed25519 không hợp lệ");
-        return false;
+        goto cleanup;
     }
 
-    if (out_meta) *out_meta = parsed;
-    return true;
+    if (out_meta) *out_meta = *parsed;
+    ok = true;
+
+cleanup:
+    if (f) fclose(f);
+    free(io_buf);
+    free(parsed);
+    return ok;
 }
 
 static bool has_zpk_ext(const char *name) {
@@ -512,6 +534,13 @@ void zpack_rescan(void) {
     DIR *dir = opendir(packs_dir);
     if (!dir) return;
 
+    zpack_mounted_t *cand = (zpack_mounted_t *)zpack_alloc_psram(sizeof(*cand));
+    if (!cand) {
+        closedir(dir);
+        set_str_cap(s_last_error, sizeof(s_last_error), "Thiếu bộ nhớ tạm quét gói");
+        return;
+    }
+
     struct dirent *ent;
     while ((ent = readdir(dir)) != NULL) {
         if (!has_zpk_ext(ent->d_name)) continue;
@@ -527,11 +556,11 @@ void zpack_rescan(void) {
             break;
         }
 
-        zpack_mounted_t cand;
+        memset(cand, 0, sizeof(*cand));
         char err[96];
-        if (zpack_validate_file(full_path, &cand, err, sizeof(err))) {
-            s_packs[s_pack_count++] = cand;
-            sync_tombstones_for_mounted_pack(&cand);
+        if (zpack_validate_file(full_path, cand, err, sizeof(err))) {
+            s_packs[s_pack_count++] = *cand;
+            sync_tombstones_for_mounted_pack(cand);
         } else {
             /* Quarantine invalid/corrupted `.zpk` cleanly */
             char q_path[512];
@@ -542,6 +571,7 @@ void zpack_rescan(void) {
         }
     }
     closedir(dir);
+    free(cand);
 
     /* Ensure catalog list knows mounted order deterministically */
     s_initialized = true;
@@ -614,14 +644,21 @@ bool zpack_install_staged_file(const char *pack_id, const char *staged_path,
     }
 
     ensure_sd_dirs();
-    zpack_mounted_t validated;
+    zpack_mounted_t *validated = (zpack_mounted_t *)zpack_alloc_psram(sizeof(*validated));
+    if (!validated) {
+        unlink(staged_path);
+        set_str_cap(status_out, status_cap, "Thiếu bộ nhớ tạm kiểm định gói");
+        return false;
+    }
     char err[96];
-    if (!zpack_validate_file(staged_path, &validated, err, sizeof(err))) {
+    if (!zpack_validate_file(staged_path, validated, err, sizeof(err))) {
+        free(validated);
         unlink(staged_path);
         snprintf(status_out, status_cap, "Kiểm định gói thất bại: %.80s", err);
         return false;
     }
-    if (strcmp(validated.pack_id, pack_id) != 0) {
+    if (strcmp(validated->pack_id, pack_id) != 0) {
+        free(validated);
         unlink(staged_path);
         set_str_cap(status_out, status_cap, "pack_id không khớp danh mục");
         return false;
@@ -630,6 +667,7 @@ bool zpack_install_staged_file(const char *pack_id, const char *staged_path,
     char final_path[320];
     snprintf(final_path, sizeof(final_path), "%s/.zonhand/packs/%s.zpk", sd_mount_root(), pack_id);
     if (rename(staged_path, final_path) != 0) {
+        free(validated);
         unlink(staged_path);
         set_str_cap(status_out, status_cap, "Không thể lưu gói lên thẻ nhớ");
         return false;
@@ -638,8 +676,9 @@ bool zpack_install_staged_file(const char *pack_id, const char *staged_path,
     lru_invalidate_pack(pack_id);
     zpack_rescan();
     snprintf(status_out, status_cap, "Đã cài %.40s (%u huy hiệu · %.1f KiB)",
-             validated.title_vi, (unsigned)validated.item_count,
-             (double)validated.file_bytes / 1024.0);
+             validated->title_vi, (unsigned)validated->item_count,
+             (double)validated->file_bytes / 1024.0);
+    free(validated);
     return true;
 }
 
@@ -1033,13 +1072,20 @@ bool zpack_get_sprite_2bpp(uint32_t mounted_idx, uint16_t item_idx,
     }
 
     const zpack_item_meta_t *it = &p->items[item_idx];
-    uint8_t rle[ZPACK_MAX_RLE_BYTES];
+    uint8_t *rle = (uint8_t *)zpack_alloc_psram(it->rle_len);
+    if (!rle) return false;
     FILE *f = fopen(p->filepath, "rb");
-    if (!f) return false;
+    if (!f) {
+        free(rle);
+        return false;
+    }
     long off = (long)(p->header_bytes + p->table_bytes + it->rle_offset);
     bool ok = (fseek(f, off, SEEK_SET) == 0) && (fread(rle, 1, it->rle_len, f) == it->rle_len);
     fclose(f);
-    if (!ok) return false;
+    if (!ok) {
+        free(rle);
+        return false;
+    }
 
     /* Select empty or oldest LRU slot */
     uint32_t evict = 0u;
@@ -1056,6 +1102,7 @@ bool zpack_get_sprite_2bpp(uint32_t mounted_idx, uint16_t item_idx,
     }
 
     decode_packbits_rle(rle, it->rle_len, s_lru[evict].raw);
+    free(rle);
     s_lru[evict].valid = true;
     s_lru[evict].lru_stamp = ++s_lru_tick;
     snprintf(s_lru[evict].pack_id, sizeof(s_lru[evict].pack_id), "%s", p->pack_id);

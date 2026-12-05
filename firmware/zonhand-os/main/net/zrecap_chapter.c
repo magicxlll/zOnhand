@@ -172,20 +172,26 @@ static void build_offline_recap(const char *chapter_title, uint16_t chap_no,
         return;
     }
 
-    char head[1200] = {0};
-    char tail[1200] = {0};
     size_t elen = strlen(excerpt);
     const char *mid = strstr(excerpt, "\n[...]\n");
     if (mid) {
+        char *head = (char *)calloc(1u, 1200u);
+        char *tail = (char *)calloc(1u, 1200u);
+        if (!head || !tail) {
+            free(head);
+            free(tail);
+            snprintf(s_view.body, sizeof(s_view.body), "Thiếu bộ nhớ tạm để tóm tắt chương.");
+            return;
+        }
         size_t hlen = (size_t)(mid - excerpt);
-        if (hlen >= sizeof(head)) hlen = sizeof(head) - 1u;
+        if (hlen >= 1200u) hlen = 1199u;
         memcpy(head, excerpt, snap_utf8_end(excerpt, hlen));
         const char *tp = mid + 7;
         size_t tlen = strlen(tp);
-        if (tlen >= sizeof(tail)) {
-            tp = tp + snap_utf8_start(tp, tlen, tlen - (sizeof(tail) - 1u));
+        if (tlen >= 1200u) {
+            tp = tp + snap_utf8_start(tp, tlen, tlen - 1199u);
         }
-        snprintf(tail, sizeof(tail), "%.1190s", tp);
+        snprintf(tail, 1200u, "%.1190s", tp);
         snprintf(s_view.body, sizeof(s_view.body),
                  "— MỞ ĐẦU CHƯƠNG %u (%.100s)\n%.1190s\n\n— DIỄN BIẾN ĐẾN VỊ TRÍ ĐỌC (%u%%)\n%.1190s",
                  (unsigned)chap_no,
@@ -193,10 +199,16 @@ static void build_offline_recap(const char *chapter_title, uint16_t chap_no,
                  head,
                  (unsigned)pct,
                  tail);
+        free(head);
+        free(tail);
     } else {
         size_t take = snap_utf8_end(excerpt, 2400u);
-        char clip[2420] = {0};
-        if (take >= sizeof(clip)) take = sizeof(clip) - 1u;
+        char *clip = (char *)calloc(1u, 2420u);
+        if (!clip) {
+            snprintf(s_view.body, sizeof(s_view.body), "Thiếu bộ nhớ tạm để tóm tắt chương.");
+            return;
+        }
+        if (take >= 2420u) take = 2419u;
         memcpy(clip, excerpt, take);
         snprintf(s_view.body, sizeof(s_view.body),
                  "— TÓM LƯỢC TỪ ĐẦU CHƯƠNG %u ĐẾN VỊ TRÍ HIỆN TẠI (%u%%)\n%.2400s%s",
@@ -204,6 +216,7 @@ static void build_offline_recap(const char *chapter_title, uint16_t chap_no,
                  (unsigned)pct,
                  clip,
                  (elen > take) ? "..." : "");
+        free(clip);
     }
 }
 

@@ -6991,11 +6991,23 @@ static void extract_page_quote_candidates(void) {
     s_share_quote_sel = 0;
     s_share_quote_page = 0;
 
-    char buf[2048];
-    extract_current_page_excerpt(buf, sizeof(buf));
-    if (!buf[0]) return;
+    char *buf = (char *)malloc(2048u);
+    char (*fallback_lines)[600] = (char (*)[600])calloc(READER_SHARE_QUOTES_MAX, 600u);
+    char *cand = (char *)malloc(600u);
+    if (!buf || !fallback_lines || !cand) {
+        free(buf);
+        free(fallback_lines);
+        free(cand);
+        return;
+    }
+    extract_current_page_excerpt(buf, 2048u);
+    if (!buf[0]) {
+        free(buf);
+        free(fallback_lines);
+        free(cand);
+        return;
+    }
 
-    char fallback_lines[READER_SHARE_QUOTES_MAX][600];
     int fallback_count = 0;
 
     const char *p = buf;
@@ -7020,7 +7032,6 @@ static void extract_page_quote_candidates(void) {
                len > 0 && ((unsigned char)start[len] & 0xC0u) == 0x80u) {
             --len;
         }
-        char cand[600];
         memcpy(cand, start, len);
         cand[len] = '\0';
         reader_share_trim_utf8(cand);
@@ -7040,17 +7051,19 @@ static void extract_page_quote_candidates(void) {
     }
 
     if (s_share_quote_count == 0) {
-        char fallback[600];
         size_t flen = strnlen(buf, 520);
         while (flen > 0 && ((unsigned char)buf[flen] & 0xC0u) == 0x80u) --flen;
-        memcpy(fallback, buf, flen);
-        fallback[flen] = '\0';
-        reader_share_trim_utf8(fallback);
-        if (fallback[0]) {
-            strlcpy(s_share_quotes[0], fallback, 600);
+        memcpy(cand, buf, flen);
+        cand[flen] = '\0';
+        reader_share_trim_utf8(cand);
+        if (cand[0]) {
+            strlcpy(s_share_quotes[0], cand, 600);
             s_share_quote_count = 1;
         }
     }
+    free(buf);
+    free(fallback_lines);
+    free(cand);
 }
 
 static void reader_share_resolve_meta(char *title_out, size_t tcap, char *author_out, size_t acap) {
@@ -7321,18 +7334,28 @@ static app_redraw_t reader_panel_action(app_ctx_t* ctx, uint16_t x, uint16_t y) 
         return reader_share_ink_action(ctx, x, y);
     if (s_reader_panel == READER_PANEL_TOOLS) {
         if (ui_rect_hit((EpdRect){24, 1030, 204, 52}, x, y)) {
-            char excerpt[2048];
-            extract_current_page_excerpt(excerpt, sizeof(excerpt));
-            app_tts_player_set_source(s_book_title[0] ? s_book_title : s_title, excerpt, true);
+            char *excerpt = (char *)malloc(2048u);
+            if (excerpt) {
+                extract_current_page_excerpt(excerpt, 2048u);
+                app_tts_player_set_source(s_book_title[0] ? s_book_title : s_title, excerpt, true);
+                free(excerpt);
+            } else {
+                app_tts_player_set_source(s_book_title[0] ? s_book_title : s_title, "", true);
+            }
             s_reader_panel = READER_PANEL_NONE;
             pause_reader_prep();
             ctx->request_app = &app_tts_player;
             return APP_REDRAW_NONE;
         }
         if (ui_rect_hit((EpdRect){240, 1030, 204, 52}, x, y)) {
-            char excerpt[1200];
-            extract_current_page_excerpt(excerpt, sizeof(excerpt));
-            app_ai_open_with_context(excerpt);
+            char *excerpt = (char *)malloc(1200u);
+            if (excerpt) {
+                extract_current_page_excerpt(excerpt, 1200u);
+                app_ai_open_with_context(excerpt);
+                free(excerpt);
+            } else {
+                app_ai_open_with_context("");
+            }
             s_reader_panel = READER_PANEL_NONE;
             pause_reader_prep();
             ctx->request_app = &app_ai_assistant;
@@ -7389,25 +7412,25 @@ static app_redraw_t reader_panel_action(app_ctx_t* ctx, uint16_t x, uint16_t y) 
                 s_bookmark_page = 0;
             } else reader_chapter_jump_begin();
         } else {
-            reader_bookmarks_t marks = {0};
-            bool valid = bookmark_load(&marks);
-            int pages = bookmark_pages(valid ? marks.count : 0);
+            reader_bookmarks_t *marks = (reader_bookmarks_t *)calloc(1u, sizeof(*marks));
+            bool valid = marks ? bookmark_load(marks) : false;
+            int pages = bookmark_pages(valid ? marks->count : 0);
             if (s_bookmark_edit && y >= top + 520 && y < top + 584) {
-                if (x < 303) {
+                if (x < 303 && marks) {
                     int first = s_bookmark_page * bookmark_rows();
-                    for (int row = 0; row < bookmark_rows() && first + row < marks.count; ++row)
-                        s_bookmark_selected |= UINT32_C(1) << (marks.count - 1 - (first + row));
+                    for (int row = 0; row < bookmark_rows() && first + row < marks->count; ++row)
+                        s_bookmark_selected |= UINT32_C(1) << (marks->count - 1 - (first + row));
                 } else if (s_bookmark_selected) s_bookmark_delete_confirm = true;
             } else if (y >= top + (s_bookmark_edit ? 590 : 570)) {
                 if (x < UI_LOCK_WIDTH / 2 && s_bookmark_page > 0) --s_bookmark_page;
                 else if (x >= UI_LOCK_WIDTH / 2 && s_bookmark_page + 1 < pages) ++s_bookmark_page;
-            } else if (valid && y >= top + 96) {
+            } else if (valid && marks && y >= top + 96) {
                 int row = ((int)y - (top + 96)) / bookmark_row_step();
                 int position = s_bookmark_page * bookmark_rows() + row;
-                if (row >= 0 && row < bookmark_rows() && position < marks.count &&
+                if (row >= 0 && row < bookmark_rows() && position < marks->count &&
                     ui_rect_hit(bookmark_row_rect(row),x,y)) {
-                    int newest = (int)marks.count - 1 - position;
-                    reader_bookmark_entry_t mark = marks.entries[newest];
+                    int newest = (int)marks->count - 1 - position;
+                    reader_bookmark_entry_t mark = marks->entries[newest];
                     if (s_bookmark_edit) s_bookmark_selected ^= UINT32_C(1) << newest;
                     else if (mark.chapter < book_chapter_count() && load_chapter(ctx, mark.chapter, mark.byte_off, false)) {
                         s_reader_panel = READER_PANEL_NONE;
@@ -7415,6 +7438,7 @@ static app_redraw_t reader_panel_action(app_ctx_t* ctx, uint16_t x, uint16_t y) 
                     }
                 }
             }
+            free(marks);
         }
         invalidate_prep();
         return APP_REDRAW_PAGE;

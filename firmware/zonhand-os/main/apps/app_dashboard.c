@@ -1721,22 +1721,23 @@ static void draw_recap_paginated(uint8_t *fb, const char *text, int x, int y, in
     if (out_total_pages) *out_total_pages = total_pages;
 }
 
+static EXT_RAM_BSS_ATTR zrecap_view_t s_recap_draw;
+
 static void render_recap(uint8_t *fb) {
-    zrecap_view_t rv;
-    zrecap_chapter_get(&rv);
+    zrecap_chapter_get(&s_recap_draw);
 
     ui_nav_status(fb);
     ui_nav_back(fb, 36, 78);
 
     char btitle[128];
-    snprintf(btitle, sizeof(btitle), "%s", rv.book_title);
+    snprintf(btitle, sizeof(btitle), "%s", s_recap_draw.book_title);
     for (size_t k = 0; btitle[k]; ++k) if (btitle[k] == '_') btitle[k] = ' ';
     fit(btitle, 26, 444);
     ui_text_fixed_vc(fb, 114, 100, 26, btitle, EPD_DRAW_ALIGN_LEFT, false);
 
     char sub[96];
     snprintf(sub, sizeof(sub), "Tóm tắt chương %u · Đến %u%%",
-             (unsigned)rv.chapter_no, (unsigned)rv.pct);
+             (unsigned)s_recap_draw.chapter_no, (unsigned)s_recap_draw.pct);
     ui_text_fixed_ink_vc(fb, 114, 128, 14, sub, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     ui_press_draw_icon_stamp(fb, recap_refresh_btn_rect(), UI_ICON_REFRESH_CW, false);
     ui_press_draw_double_rule(fb, 36, 146, 612);
@@ -1745,17 +1746,17 @@ static void render_recap(uint8_t *fb) {
     ui_press_draw_folio_card(fb, (EpdRect){ 36, 162, 612, 822 }, UI_PRESS_PAPER, UI_PRESS_BORDER);
 
     char ctitle[128];
-    snprintf(ctitle, sizeof(ctitle), "%s", rv.chapter_title[0] ? rv.chapter_title : "Tóm Lược Chương Đọc");
+    snprintf(ctitle, sizeof(ctitle), "%s", s_recap_draw.chapter_title[0] ? s_recap_draw.chapter_title : "Tóm Lược Chương Đọc");
     fit(ctitle, 22, 540);
     ui_text_fixed_vc(fb, 342, 194, 22, ctitle, EPD_DRAW_ALIGN_CENTER, false);
     ui_press_draw_diamond_mark(fb, 342, 222, 5, UI_PRESS_CHARCOAL);
 
     int total_pgs = 1;
-    draw_recap_paginated(NULL, rv.body, 54, 254, 34, 18, 22, 576, 0, &total_pgs);
+    draw_recap_paginated(NULL, s_recap_draw.body, 54, 254, 34, 18, 22, 576, 0, &total_pgs);
     if (s_recap_page >= total_pgs) s_recap_page = total_pgs - 1;
     if (s_recap_page < 0) s_recap_page = 0;
     s_recap_pages = total_pgs;
-    draw_recap_paginated(fb, rv.body, 54, 254, 34, 18, 22, 576, s_recap_page, &total_pgs);
+    draw_recap_paginated(fb, s_recap_draw.body, 54, 254, 34, 18, 22, 576, s_recap_page, &total_pgs);
 
     if (total_pgs > 1) {
         char pg_str[32];
@@ -1766,7 +1767,7 @@ static void render_recap(uint8_t *fb) {
     }
 
     char st_lbl[96];
-    snprintf(st_lbl, sizeof(st_lbl), "%s", rv.status);
+    snprintf(st_lbl, sizeof(st_lbl), "%s", s_recap_draw.status);
     fit(st_lbl, 13, 576);
     ui_text_fixed_ink_vc(fb, 342, 962, 13, st_lbl, EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
 

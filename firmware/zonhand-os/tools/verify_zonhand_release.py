@@ -67,15 +67,15 @@ def main() -> int:
     # Check bootloader chip & header
     assert boot_data[0] == 0xE9 and struct.unpack_from("<H", boot_data, 12)[0] == 32, "invalid S31 bootloader.bin"
 
-    # Check partition table matches dpReader31 exactly
-    fw_csv = (FW_ROOT / "boards/metalio47/partitions.csv").read_text()
-    vendor_csv = (REPO_ROOT / "vendor/dpReader31/boards/metalio47/partitions.csv").read_text()
-    assert fw_csv == vendor_csv, "boards/metalio47/partitions.csv diverged from vendor/dpReader31!"
-
+    # Check partition table matches dpReader >= 1.4.2..1.8.9-vn (256 KiB NVS @ 0xFB0000, storage @ 0xA10000)
     parts = parse_partitions(part_data)
-    assert parts["ota_0"][2:] == (0x10000, OTA_SLOT_BYTES), f"bad ota_0: {parts.get('ota_0')}"
-    assert parts["ota_1"][2:] == (0x510000, OTA_SLOT_BYTES), f"bad ota_1: {parts.get('ota_1')}"
-    assert parts["otadata"][2:] == (0xD000, 0x2000), f"bad otadata: {parts.get('otadata')}"
+    assert parts.get("otadata") == (1, 0, 0xD000, 0x2000), f"bad otadata: {parts.get('otadata')}"
+    assert parts.get("phy_init") == (1, 1, 0xF000, 0x1000), f"bad phy_init: {parts.get('phy_init')}"
+    assert parts.get("ota_0") == (0, 16, 0x10000, OTA_SLOT_BYTES), f"bad ota_0: {parts.get('ota_0')}"
+    assert parts.get("ota_1") == (0, 17, 0x510000, OTA_SLOT_BYTES), f"bad ota_1: {parts.get('ota_1')}"
+    assert parts.get("storage") == (1, 129, 0xA10000, 0x5A0000), f"bad storage: {parts.get('storage')}"
+    assert parts.get("nvs") == (1, 2, 0xFB0000, 0x40000), f"bad nvs: {parts.get('nvs')}"
+    assert parts.get("coredump") == (1, 3, 0xFF0000, 0x10000), f"bad coredump: {parts.get('coredump')}"
 
     # Verify full.bin layout stitches bootloader @ 0x2000, partitions @ 0x8000, otadata @ 0xD000, app @ 0x10000
     assert full_data[0x2000:0x2000 + len(boot_data)] == boot_data, "full.bin bootloader mismatch"
@@ -116,7 +116,7 @@ def main() -> int:
         "verified": True,
         "app": app_info,
         "ota_slot_free_bytes": OTA_SLOT_BYTES - len(app_data),
-        "partitions_match_dpreader31": True,
+        "partitions_match_dpreader_256k_nvs": True,
         "zero_usb_ota_compatible": True,
         "full_image_verified": True,
         "flasher_mirror_sha256_verified": True,

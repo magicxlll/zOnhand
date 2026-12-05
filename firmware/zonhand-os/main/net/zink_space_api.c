@@ -999,35 +999,38 @@ zink_sync_status_t zink_space_sync_and_fetch(zink_feed_mode_t mode, const char *
             if (len > 0 && http_status >= 200 && http_status < 300) break;
         }
         if (len > 0 && http_status >= 200 && http_status < 300) {
-            zink_book_post_t parsed[ZINK_FEED_PAGE_LIMIT];
+            zink_book_post_t *parsed = (zink_book_post_t *)alloc_psram_zero(sizeof(zink_book_post_t) * ZINK_FEED_PAGE_LIMIT);
             size_t count = 0;
             char next_cur[48] = {0};
-            if (zink_parse_feed_json(resp, (size_t)len, parsed, ZINK_FEED_PAGE_LIMIT,
-                                     &count, next_cur, sizeof(next_cur))) {
+            if (parsed && zink_parse_feed_json(resp, (size_t)len, parsed, ZINK_FEED_PAGE_LIMIT,
+                                               &count, next_cur, sizeof(next_cur))) {
                 st.online_ok = true;
                 if (s_feed_cache) {
                     /* Preserve unsent local pending posts at the top while updating server feed */
-                    zink_book_post_t merged[ZINK_FEED_CACHE_MAX];
-                    size_t m = 0;
-                    for (uint16_t i = 0; i < s_feed_cache->count && m < ZINK_FEED_CACHE_MAX; ++i) {
-                        if (s_feed_cache->posts[i].pending_local) {
-                            /* Check if outbox item for it already became SENT */
-                            merged[m++] = s_feed_cache->posts[i];
+                    zink_book_post_t *merged = (zink_book_post_t *)alloc_psram_zero(sizeof(zink_book_post_t) * ZINK_FEED_CACHE_MAX);
+                    if (merged) {
+                        size_t m = 0;
+                        for (uint16_t i = 0; i < s_feed_cache->count && m < ZINK_FEED_CACHE_MAX; ++i) {
+                            if (s_feed_cache->posts[i].pending_local) {
+                                /* Check if outbox item for it already became SENT */
+                                merged[m++] = s_feed_cache->posts[i];
+                            }
                         }
+                        for (size_t i = 0; i < count && m < ZINK_FEED_CACHE_MAX; ++i) {
+                            merged[m++] = parsed[i];
+                        }
+                        /* If we actually got server items, drop pending_local ones that match outbox SENT */
+                        size_t final_n = 0;
+                        for (size_t i = 0; i < m; ++i) {
+                            if (merged[i].pending_local && st.outbox_pending == 0) continue;
+                            s_feed_cache->posts[final_n++] = merged[i];
+                        }
+                        s_feed_cache->count = (uint16_t)final_n;
+                        s_feed_cache->synced_at_s = now_sec();
+                        snprintf(s_feed_cache->next_cursor, sizeof(s_feed_cache->next_cursor), "%s", next_cur);
+                        save_feed_cache();
+                        free(merged);
                     }
-                    for (size_t i = 0; i < count && m < ZINK_FEED_CACHE_MAX; ++i) {
-                        merged[m++] = parsed[i];
-                    }
-                    /* If we actually got server items, drop pending_local ones that match outbox SENT */
-                    size_t final_n = 0;
-                    for (size_t i = 0; i < m; ++i) {
-                        if (merged[i].pending_local && st.outbox_pending == 0) continue;
-                        s_feed_cache->posts[final_n++] = merged[i];
-                    }
-                    s_feed_cache->count = (uint16_t)final_n;
-                    s_feed_cache->synced_at_s = now_sec();
-                    snprintf(s_feed_cache->next_cursor, sizeof(s_feed_cache->next_cursor), "%s", next_cur);
-                    save_feed_cache();
                 }
                 snprintf(st.status_msg, sizeof(st.status_msg),
                          "Không gian Mực · %u tin mới", (unsigned)count);
@@ -1036,6 +1039,7 @@ zink_sync_status_t zink_space_sync_and_fetch(zink_feed_mode_t mode, const char *
                 snprintf(st.status_msg, sizeof(st.status_msg),
                          "Không gian Mực — bản đã lưu (dữ liệu vượt giới hạn)");
             }
+            free(parsed);
         } else {
             st.using_cached_offline = true;
             snprintf(st.status_msg, sizeof(st.status_msg),

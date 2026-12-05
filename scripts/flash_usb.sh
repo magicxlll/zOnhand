@@ -180,17 +180,18 @@ echo "[*] Đang đọc bảng phân vùng 0x8000 để kiểm tra an toàn..."
 LAYOUT="$(classify_device_partitions "$PORT" || echo "unreadable")"
 echo -n "[*] Trạng thái máy: "
 case "$LAYOUT" in
-    legacy) echo "Tương thích 16 KiB NVS (dpReader <= 1.4.1 / zOnhand) -> Hỗ trợ [1] Nạp Ứng Dụng & [2] Nạp Toàn Phần" ;;
-    new|rc) echo "Phân vùng NVS 256 KiB (dpReader >= 1.4.2-vn) -> BẮT BUỘC [B] Sao lưu rồi [2] Nạp Toàn Phần" ;;
+    new)    echo "Tương thích chuẩn 256 KiB NVS @ 0xFB0000 (zOnhand v0.0.7 / dpReader >= 1.4.2–1.8.9-vn) -> Hỗ trợ [1] Nạp Ứng Dụng & [2] Nạp Toàn Phần" ;;
+    legacy) echo "Layout cũ 16 KiB NVS @ 0x9000 (dpReader <= 1.4.1) -> BẮT BUỘC [B] Sao lưu rồi [2] Nạp Toàn Phần (chuyển lên chuẩn 256 KiB NVS mới)" ;;
+    rc)     echo "Layout chuyển tiếp (rc) -> BẮT BUỘC [B] Sao lưu rồi [2] Nạp Toàn Phần (chuẩn hóa 256 KiB NVS @ 0xFB0000)" ;;
     blank)  echo "Flash trống -> Chọn [2] Nạp Toàn Phần" ;;
-    *)      echo "Không khớp chuẩn zOnhand (máy gốc CloudZao hoặc lạ) -> BẮT BUỘC [B] Sao lưu rồi [2] Nạp Toàn Phần" ;;
+    *)      echo "Không khớp chuẩn 256 KiB NVS (máy gốc CloudZao hoặc lạ) -> BẮT BUỘC [B] Sao lưu rồi [2] Nạp Toàn Phần" ;;
 esac
 
 echo ""
 echo "Chọn thao tác:"
 echo "  [B] Sao lưu toàn bộ 16 MB ROM ra ./backups/ (KHUYÊN DÙNG TRƯỚC TIÊN)"
-echo "  [1] Nạp Ứng Dụng @ 0x10000 (giữ sách & VCOM — chỉ cho máy legacy 16 KiB NVS)"
-echo "  [2] Nạp Toàn Phần (0x2000 + 0x8000 + 0xD000 + 0x10000 — máy gốc / dpReader >= 1.4.2)"
+echo "  [1] Nạp Ứng Dụng @ 0x10000 (giữ sách /flash, Wi-Fi & VCOM — cho máy chuẩn 256 KiB NVS: dpReader 1.4.2–1.8.9-vn / zOnhand)"
+echo "  [2] Nạp Toàn Phần (0x2000 + 0x8000 + 0xD000 + 0x10000 + NVS 256 KiB @ 0xFB0000 — máy gốc CloudZao / dpReader <= 1.4.1 / cứu máy)"
 echo "  [Q] Quay đầu nhanh về khe ota_0 (xóa 8 KiB otadata @ 0xD000, không ghi đè dữ liệu)"
 echo "  [R] Khôi phục từ file Backup 16 MB (.bin @ 0x0)"
 echo ""
@@ -206,9 +207,9 @@ case "$CHOICE" in
         echo "[OK] Sao lưu hoàn tất: $OUT_BIN"
         ;;
     1)
-        if [ "$LAYOUT" != "legacy" ]; then
-            echo "[!] TỪ CHỐI AN TOÀN: Máy hiện có phân vùng '$LAYOUT' (khác layout 16 KiB NVS của zOnhand)."
-            echo "    Hãy chọn [B] Sao lưu 16 MB rồi chạy [2] Nạp Toàn Phần để tránh hỏng NVS!"
+        if [ "$LAYOUT" != "new" ]; then
+            echo "[!] TỪ CHỐI AN TOÀN: Máy hiện có phân vùng '$LAYOUT' (khác chuẩn 256 KiB NVS @ 0xFB0000)."
+            echo "    Hãy chọn [B] Sao lưu 16 MB rồi chạy [2] Nạp Toàn Phần để chuyển lên chuẩn 256 KiB NVS mới!"
             exit 1
         fi
         OTA_CLR="$(mktemp /tmp/zonhand_otaclr_XXXXXX.bin)"
@@ -220,18 +221,18 @@ case "$CHOICE" in
         echo "[OK] Nạp hoàn tất! Nếu máy chưa tự khởi động lại, giữ nút Nguồn ~3 giây."
         ;;
     2)
-        echo "CẢNH BÁO: Nạp Toàn Phần sẽ ghi đè Bootloader (0x2000), Bảng phân vùng (0x8000), làm sạch NVS (0x9000), OTA Data (0xD000) và App (0x10000)."
+        echo "CẢNH BÁO: Nạp Toàn Phần sẽ ghi đè Bootloader (0x2000), Bảng phân vùng (0x8000), OTA Data (0xD000), App (0x10000) và làm sạch NVS 256 KiB (0xFB0000)."
         read -r -p "Bạn đã sao lưu 16 MB chưa? Gõ FULL để tiếp tục: " OK
         [ "$OK" = "FULL" ] || { echo "Đã hủy."; exit 0; }
         NVS_CLR="$(mktemp /tmp/zonhand_nvsclr_XXXXXX.bin)"
         trap 'rm -f "$NVS_CLR"' EXIT
-        "$PY_ESP" -c "from pathlib import Path; Path('$NVS_CLR').write_bytes(b'\xff' * 0x4000)"
+        "$PY_ESP" -c "from pathlib import Path; Path('$NVS_CLR').write_bytes(b'\xff' * 0x40000)"
         run_esp "$PORT" --after hard-reset write-flash \
-            0x2000  "$REL_DIR/bootloader.bin" \
-            0x8000  "$REL_DIR/partitions.bin" \
-            0x9000  "$NVS_CLR" \
-            0xd000  "$REL_DIR/ota_data_initial.bin" \
-            0x10000 "$REL_DIR/zOnhand_metalio47_firmware.bin"
+            0x2000   "$REL_DIR/bootloader.bin" \
+            0x8000   "$REL_DIR/partitions.bin" \
+            0xd000   "$REL_DIR/ota_data_initial.bin" \
+            0x10000  "$REL_DIR/zOnhand_metalio47_firmware.bin" \
+            0xfb0000 "$NVS_CLR"
         echo "[OK] Nạp Toàn Phần hoàn tất! Nếu máy chưa tự khởi động lại, giữ nút Nguồn ~3 giây."
         ;;
     Q)

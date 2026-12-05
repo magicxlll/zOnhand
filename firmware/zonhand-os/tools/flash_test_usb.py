@@ -13,10 +13,10 @@ import tempfile
 APP_NAME = 'dpReader_metalio47_firmware.bin'
 PARTITION_TYPES = {'nvs': (1, 2), 'otadata': (1, 0), 'phy_init': (1, 1),
                    'ota_0': (0, 16), 'ota_1': (0, 17), 'storage': (1, 129), 'coredump': (1, 3)}
-EXPECTED = {'nvs': (0x9000, 0x4000), 'otadata': (0xd000, 0x2000),
+EXPECTED = {'otadata': (0xd000, 0x2000),
             'phy_init': (0xf000, 0x1000), 'ota_0': (0x10000, 0x500000),
-            'ota_1': (0x510000, 0x500000), 'storage': (0xa10000, 0x5e0000),
-            'coredump': (0xff0000, 0x10000)}
+            'ota_1': (0x510000, 0x500000), 'storage': (0xa10000, 0x5a0000),
+            'nvs': (0xfb0000, 0x40000), 'coredump': (0xff0000, 0x10000)}
 
 
 def validate_bundle(folder):

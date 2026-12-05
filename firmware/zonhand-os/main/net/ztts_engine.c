@@ -294,6 +294,14 @@ typedef struct {
     void *progress_ctx;
 } mp3_stream_t;
 
+static void *ztts_alloc_psram(size_t sz) {
+#if defined(ESP_PLATFORM) && !defined(ZONHAND_SIM) && !defined(ZONHAND_HOST_TEST)
+    void *p = heap_caps_calloc(1, sz, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (p) return p;
+#endif
+    return calloc(1, sz);
+}
+
 static bool mp3_stream_init(mp3_stream_t *st) {
     memset(st, 0, sizeof(*st));
     mp3dec_init(&st->dec);
@@ -472,8 +480,9 @@ static esp_err_t stream_edge_neural_sentence(const char *sentence) {
     cJSON_Delete(root);
     if (!body) return ESP_ERR_NO_MEM;
 
-    mp3_stream_t mp3;
-    if (!mp3_stream_init(&mp3)) {
+    mp3_stream_t *mp3 = (mp3_stream_t *)ztts_alloc_psram(sizeof(*mp3));
+    if (!mp3 || !mp3_stream_init(mp3)) {
+        free(mp3);
         free(body);
         return ESP_ERR_NO_MEM;
     }
@@ -489,7 +498,7 @@ static esp_err_t stream_edge_neural_sentence(const char *sentence) {
         curl_easy_setopt(curl, CURLOPT_HTTPHEADER, hdrs);
         curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body);
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curl_mp3_cb);
-        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &mp3);
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, mp3);
         curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, (long)ZTTS_HTTP_TIMEOUT_MS);
         CURLcode rc = curl_easy_perform(curl);
         long status = 0;
@@ -497,9 +506,9 @@ static esp_err_t stream_edge_neural_sentence(const char *sentence) {
         curl_slist_free_all(hdrs);
         curl_easy_cleanup(curl);
         if (rc == CURLE_OK && status == 200) {
-            mp3_stream_drain(&mp3, true);
+            mp3_stream_drain(mp3, true);
             res = ESP_OK;
-        } else if (mp3.aborted) {
+        } else if (mp3->aborted) {
             res = ESP_OK;
         } else {
             ESP_LOGW(TAG, "Edge TTS HTTP rc=%d status=%ld", (int)rc, status);
@@ -507,7 +516,8 @@ static esp_err_t stream_edge_neural_sentence(const char *sentence) {
     }
 #else
     if (!wifi_available_for_tts()) {
-        mp3_stream_deinit(&mp3);
+        mp3_stream_deinit(mp3);
+        free(mp3);
         free(body);
         return ESP_ERR_INVALID_STATE;
     }
@@ -533,10 +543,10 @@ static esp_err_t stream_edge_neural_sentence(const char *sentence) {
                     for (;;) {
                         int n = esp_http_client_read(client, (char *)rx, 2048);
                         if (n <= 0) break;
-                        if (!mp3_stream_feed(&mp3, rx, (size_t)n)) break;
+                        if (!mp3_stream_feed(mp3, rx, (size_t)n)) break;
                     }
                     heap_caps_free(rx);
-                    if (!mp3.aborted) mp3_stream_drain(&mp3, true);
+                    if (!mp3->aborted) mp3_stream_drain(mp3, true);
                     res = ESP_OK;
                 } else {
                     res = ESP_ERR_NO_MEM;
@@ -550,7 +560,8 @@ static esp_err_t stream_edge_neural_sentence(const char *sentence) {
     }
 #endif
 
-    mp3_stream_deinit(&mp3);
+    mp3_stream_deinit(mp3);
+    free(mp3);
     free(body);
     return res;
 }
@@ -1024,8 +1035,9 @@ static void studio_worker(void *arg) {
         return;
     }
 
-    mp3_stream_t mp3;
-    if (!mp3_stream_init(&mp3)) {
+    mp3_stream_t *mp3 = (mp3_stream_t *)ztts_alloc_psram(sizeof(*mp3));
+    if (!mp3 || !mp3_stream_init(mp3)) {
+        free(mp3);
         fclose(fp);
         notify_state(ZTTS_STATE_ERROR, -1, "", "Thiếu PSRAM giải mã Studio MP3");
         s_tts.running = false;
@@ -1033,9 +1045,20 @@ static void studio_worker(void *arg) {
         return;
     }
 
+    uint8_t *buf = (uint8_t *)ztts_alloc_psram(2048);
+    if (!buf) {
+        fclose(fp);
+        mp3_stream_deinit(mp3);
+        free(mp3);
+        notify_state(ZTTS_STATE_ERROR, -1, "", "Thiếu PSRAM đọc Studio MP3");
+        s_tts.running = false;
+        vTaskDelete(NULL);
+        return;
+    }
+
     studio_sync_ctx_t sc = { .last_idx = -1 };
-    mp3.on_progress = on_studio_progress;
-    mp3.progress_ctx = &sc;
+    mp3->on_progress = on_studio_progress;
+    mp3->progress_ctx = &sc;
 
     if (s_tts.segment_count > 0) {
         notify_state(ZTTS_STATE_PLAYING, 0, s_tts.segments[0].text, "Đang phát Studio Audiobook");
@@ -1043,11 +1066,10 @@ static void studio_worker(void *arg) {
         notify_state(ZTTS_STATE_PLAYING, 0, "Đang phát Studio MP3", "Đang phát Studio Audiobook");
     }
 
-    uint8_t buf[2048];
     while (!s_tts.stop_req) {
-        size_t n = fread(buf, 1, sizeof(buf), fp);
+        size_t n = fread(buf, 1, 2048, fp);
         if (n == 0) break;
-        if (!mp3_stream_feed(&mp3, buf, n)) {
+        if (!mp3_stream_feed(mp3, buf, n)) {
             if (s_tts.skip_delta != 0 && s_tts.segment_count > 0) {
                 int delta = s_tts.skip_delta;
                 s_tts.skip_delta = 0;
@@ -1060,10 +1082,10 @@ static void studio_worker(void *arg) {
                     int64_t total_ms = s_tts.segments[s_tts.segment_count - 1].end_ms;
                     long off = (long)((s_tts.segments[target].start_ms * st.st_size) / total_ms);
                     fseek(fp, off, SEEK_SET);
-                    mp3.inlen = 0;
-                    mp3dec_init(&mp3.dec);
-                    mp3.decoded_frames = (uint64_t)((s_tts.segments[target].start_ms *
-                                                     (mp3.sample_rate > 0 ? mp3.sample_rate : 24000)) / 1000LL);
+                    mp3->inlen = 0;
+                    mp3dec_init(&mp3->dec);
+                    mp3->decoded_frames = (uint64_t)((s_tts.segments[target].start_ms *
+                                                      (mp3->sample_rate > 0 ? mp3->sample_rate : 24000)) / 1000LL);
                     sc.last_idx = target;
                     notify_state(ZTTS_STATE_PLAYING, target, s_tts.segments[target].text,
                                  "Đang phát Studio Audiobook");
@@ -1073,12 +1095,14 @@ static void studio_worker(void *arg) {
             break;
         }
     }
-    if (!mp3.aborted && !s_tts.stop_req) {
-        mp3_stream_drain(&mp3, true);
+    if (!mp3->aborted && !s_tts.stop_req) {
+        mp3_stream_drain(mp3, true);
     }
 
+    free(buf);
     fclose(fp);
-    mp3_stream_deinit(&mp3);
+    mp3_stream_deinit(mp3);
+    free(mp3);
     zonhand_audio_close();
     notify_state(ZTTS_STATE_IDLE, -1, "", s_tts.stop_req ? "Đã dừng phát" : "Đã đọc xong chương");
     s_tts.running = false;
@@ -1098,11 +1122,17 @@ static void tts_worker(void *arg) {
     free(cfg);
 
 #if ZTTS_HAVE_VTTS
-    vtts_session_t vs;
-    memset(&vs, 0, sizeof(vs));
+    vtts_session_t *vs = (vtts_session_t *)ztts_alloc_psram(sizeof(*vs));
+    if (!vs) {
+        notify_state(ZTTS_STATE_ERROR, -1, "", "Thiếu PSRAM khởi tạo VTTS");
+        s_tts.running = false;
+        vTaskDelete(NULL);
+        return;
+    }
     if (use_vtts) {
         notify_state(ZTTS_STATE_LOADING, 0, "Đang nạp giọng đọc offline...", "Đang nạp mô hình VTTS vào PSRAM...");
-        if (!vtts_session_load(&vs, vtts_path)) {
+        if (!vtts_session_load(vs, vtts_path)) {
+            free(vs);
             notify_state(ZTTS_STATE_ERROR, -1, "", "Lỗi nạp gói giọng offline (.vtts)");
             s_tts.running = false;
             vTaskDelete(NULL);
@@ -1130,7 +1160,7 @@ static void tts_worker(void *arg) {
 
         if (use_vtts || mode == ZTTS_MODE_VTTS_OFFLINE) {
 #if ZTTS_HAVE_VTTS
-            if (!vs.valid) {
+            if (!vs->valid) {
                 notify_state(ZTTS_STATE_ERROR, -1, "",
                              "Chưa có gói giọng offline (/sdcard/voices/*.vtts)");
                 break;
@@ -1138,15 +1168,15 @@ static void tts_worker(void *arg) {
             s_tts.active_tier = ZTTS_MODE_VTTS_OFFLINE;
             notify_state(ZTTS_STATE_PLAYING, idx, sentence, "Đang đọc Offline (VTTS Core 1)");
             vtts_synth_ctx_t sctx = {
-                .model = &vs.model,
-                .arena = vs.arena,
-                .arena_bytes = vs.arena_bytes,
+                .model = &vs->model,
+                .arena = vs->arena,
+                .arena_bytes = vs->arena_bytes,
             };
             vtts_text_opts opts = {
-                .lang = vs.lang,
-                .lex = vs.has_lex ? &vs.lex : NULL,
+                .lang = vs->lang,
+                .lex = vs->has_lex ? &vs->lex : NULL,
             };
-            (void)vtts_text_to_ids_ex(sentence, vs.ws, &opts, on_vtts_ids_chunk, &sctx);
+            (void)vtts_text_to_ids_ex(sentence, vs->ws, &opts, on_vtts_ids_chunk, &sctx);
             if (!sctx.aborted && !s_tts.stop_req && s_tts.skip_delta == 0) {
                 zonhand_audio_flush();
             }
@@ -1182,23 +1212,23 @@ static void tts_worker(void *arg) {
             }
             if (err != ESP_OK && !s_tts.stop_req && s_tts.skip_delta == 0) {
 #if ZTTS_HAVE_VTTS
-                if (!vs.valid && find_first_vtts_file(vtts_path, sizeof(vtts_path))) {
+                if (!vs->valid && find_first_vtts_file(vtts_path, sizeof(vtts_path))) {
                     (void)zonhand_audio_open(22050, 1);
-                    (void)vtts_session_load(&vs, vtts_path);
+                    (void)vtts_session_load(vs, vtts_path);
                 }
-                if (vs.valid) {
+                if (vs->valid) {
                     s_tts.active_tier = ZTTS_MODE_VTTS_OFFLINE;
                     notify_state(ZTTS_STATE_PLAYING, idx, sentence, "Đang đọc Offline (VTTS Core 1)");
                     vtts_synth_ctx_t sctx = {
-                        .model = &vs.model,
-                        .arena = vs.arena,
-                        .arena_bytes = vs.arena_bytes,
+                        .model = &vs->model,
+                        .arena = vs->arena,
+                        .arena_bytes = vs->arena_bytes,
                     };
                     vtts_text_opts opts = {
-                        .lang = vs.lang,
-                        .lex = vs.has_lex ? &vs.lex : NULL,
+                        .lang = vs->lang,
+                        .lex = vs->has_lex ? &vs->lex : NULL,
                     };
-                    (void)vtts_text_to_ids_ex(sentence, vs.ws, &opts, on_vtts_ids_chunk, &sctx);
+                    (void)vtts_text_to_ids_ex(sentence, vs->ws, &opts, on_vtts_ids_chunk, &sctx);
                     if (!sctx.aborted) zonhand_audio_flush();
                     err = ESP_OK;
                 }
@@ -1217,7 +1247,8 @@ static void tts_worker(void *arg) {
     }
 
 #if ZTTS_HAVE_VTTS
-    vtts_session_free(&vs);
+    vtts_session_free(vs);
+    free(vs);
 #endif
     zonhand_audio_close();
     if (s_tts.state != ZTTS_STATE_ERROR) {
@@ -1293,13 +1324,15 @@ esp_err_t ztts_speak_text_ex(const char *title, const char *text,
 #ifndef ZONHAND_SIM
     if (cfg->use_vtts || s_tts.mode == ZTTS_MODE_AUTO) {
         ok = xTaskCreatePinnedToCoreWithCaps(
-            tts_worker, "ztts_core1", 16384, cfg, 4, NULL, 1,
+            tts_worker, "ztts_core1", 28672, cfg, 4, NULL, 1,
             MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     } else {
-        ok = xTaskCreatePinnedToCore(tts_worker, "ztts_net", 8192, cfg, 4, NULL, 0);
+        ok = xTaskCreatePinnedToCoreWithCaps(
+            tts_worker, "ztts_net", 28672, cfg, 4, NULL, 0,
+            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     }
 #else
-    ok = xTaskCreatePinnedToCore(tts_worker, "ztts_sim", 16384, cfg, 4, NULL, 1);
+    ok = xTaskCreatePinnedToCore(tts_worker, "ztts_sim", 28672, cfg, 4, NULL, 1);
 #endif
     if (ok != pdPASS) {
         free(cfg);
@@ -1331,7 +1364,14 @@ esp_err_t ztts_play_studio(const char *mp3_path, const char *sync_json_path,
 
     (void)zonhand_audio_open(24000, 1);
     s_tts.running = true;
-    if (xTaskCreatePinnedToCore(studio_worker, "ztts_studio", 8192, NULL, 4, NULL, 0) != pdPASS) {
+#ifndef ZONHAND_SIM
+    BaseType_t ok = xTaskCreatePinnedToCoreWithCaps(
+        studio_worker, "ztts_studio", 28672, NULL, 4, NULL, 0,
+        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+#else
+    BaseType_t ok = xTaskCreatePinnedToCore(studio_worker, "ztts_studio", 28672, NULL, 4, NULL, 0);
+#endif
+    if (ok != pdPASS) {
         s_tts.running = false;
         zonhand_audio_close();
         return ESP_ERR_NO_MEM;

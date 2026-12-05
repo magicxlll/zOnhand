@@ -106,4 +106,13 @@
     - **RCA:** Người dùng cuối trên Windows thường không cài Python/Node, lệnh `python` mặc định mở bẫy Windows Store giả, còn `.NET HttpListener` có thể bị từ chối quyền `URLACL` khi không chạy Administrator; mở thẳng `index.html` qua `file://` lại bị chặn ES Module & Web Serial API.
     - **Quy chuẩn:** Đóng gói máy chủ loopback cục bộ `127.0.0.1` viết thuần PowerShell + `System.Net.Sockets.TcpListener` (có sẵn trên mọi Windows 10/11, hỗ trợ `GET`/`HEAD`, tách query string `?t=`, chống path traversal, MIME `application/javascript` chuẩn ES module) kèm file `.bat` đuôi CRLF để người dùng cuối chỉ cần click đúp là trình duyệt Web Serial (Brave/Chrome/Edge) tự bật.
 
+27. **Kiểm Định Stack Frame RISC-V ELF Bằng `objdump` Trước Khi Nạp Máy Thật ESP32 `[GLOBAL:security]` (`2026-12-06`)**:
+    - **RCA:** Simulator macOS có stack ~8 MB nên không phát hiện lỗi biến cục bộ khổng lồ trên stack (`zink_book_post_t[120]` = `97.9 KB`, `zpack_inventory_t` = `15.1 KB`, `zpack_mounted_t` = `9–11 KB`, `mp3_stream_t` = `11–14 KB`), nhưng trên ESP32-S31 thật (`CONFIG_ESP_MAIN_TASK_STACK_SIZE = 24,576 B`), ngay khung Home đầu tiên đã gọi chuỗi `zpack_rescan -> inv_load` đạt **`31,384 B`**, kích hoạt `FREERTOS_CHECK_STACKOVERFLOW_CANARY` gây bootloop lặp vô tận. Ngoài ra compiler RISC-V tạo prologue `li/lui + add sp, sp, reg` với frame >= `2,048 B` nên script chỉ grep `addi sp, sp, -IMM` sẽ bỏ sót các hàm nặng nhất.
+    - **Quy chuẩn:** Mọi struct/mảng `> 512 B` trong firmware C phải đặt ở PSRAM (`heap_caps_calloc(..., MALLOC_CAP_SPIRAM)`) hoặc `static EXT_RAM_BSS_ATTR`; bắt buộc biên dịch kèm `-Wframe-larger-than=2500` và chạy script quét toàn bộ prologue `dpReader.elf` (bao gồm cả cặp `lui + addi + add sp, sp, reg`) trước khi đóng gói phát hành lên thiết bị thật.
+
+28. **Ràng Buộc User-Gesture Của Web Serial `requestPort()` & Kênh Thu Log Khởi Động 115200 `[GLOBAL:uiux]` (`2026-12-06`)**:
+    - **RCA:** Trình duyệt Chromium đánh dấu hết hạn transient user activation sau khi người dùng chọn tệp trong OS File Dialog; do đó gọi `navigator.serial.requestPort()` bên trong sự kiện `change` của `<input type="file">` (hoặc sau chuỗi `await` dài chưa có kết nối) bị chặn với lỗi `SecurityError: Must be handling a user gesture to show a permission request`.
+    - **Quy chuẩn:** Tổ chức Web Flasher thành đúng 3 bước tách biệt (**Bước 1 Kết nối & đọc `0x8000` -> Bước 2 Chọn chế độ -> Bước 3 Nạp & theo dõi**); `requestPort()` chỉ được gọi đồng bộ ngay đầu sự kiện `click` của nút `Kết Nối` hoặc nút `Theo Dõi Log Khởi Động (Serial 115200)`, và trang phải có nút xuất báo cáo chẩn đoán `.txt` gộp sẵn metadata phần cứng + log Web Flasher + log Serial boot từ máy thật.
+
+
 

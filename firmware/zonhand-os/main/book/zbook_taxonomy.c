@@ -17,11 +17,20 @@
 
 #if defined(ESP_PLATFORM) && !defined(ZONHAND_SIM) && !defined(ZONHAND_HOST_TEST)
 #include "esp_attr.h"
+#include "esp_heap_caps.h"
 #else
 #ifndef EXT_RAM_BSS_ATTR
 #define EXT_RAM_BSS_ATTR
 #endif
 #endif
+
+static void *ztax_alloc_psram(size_t sz) {
+#if defined(ESP_PLATFORM) && !defined(ZONHAND_SIM) && !defined(ZONHAND_HOST_TEST)
+    void *p = heap_caps_calloc(1, sz, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (p) return p;
+#endif
+    return calloc(1, sz);
+}
 
 #define ZTAX_MAGIC UINT32_C(0x5A544158) /* 'ZTAX' */
 #define ZTAX_VER   1u
@@ -143,14 +152,19 @@ void zbook_taxonomy_init(void) {
     snprintf(path, sizeof(path), "%s/.zonhand/state/book_taxonomy.bin", tax_root());
     FILE *f = fopen(path, "rb");
     if (!f) return;
-    ztax_state_t tmp;
-    size_t got = fread(&tmp, 1, sizeof(tmp), f);
-    fclose(f);
-    if (got == sizeof(tmp) && tmp.magic == ZTAX_MAGIC && tmp.version == ZTAX_VER &&
-        tmp.book_count <= ZTAX_MAX_BOOKS && tmp.evidence_count <= ZTAX_MAX_EVIDENCE &&
-        tmp.crc32 == crc32_buf(&tmp, offsetof(ztax_state_t, crc32))) {
-        s_tax = tmp;
+    ztax_state_t *tmp = (ztax_state_t *)ztax_alloc_psram(sizeof(*tmp));
+    if (!tmp) {
+        fclose(f);
+        return;
     }
+    size_t got = fread(tmp, 1, sizeof(*tmp), f);
+    fclose(f);
+    if (got == sizeof(*tmp) && tmp->magic == ZTAX_MAGIC && tmp->version == ZTAX_VER &&
+        tmp->book_count <= ZTAX_MAX_BOOKS && tmp->evidence_count <= ZTAX_MAX_EVIDENCE &&
+        tmp->crc32 == crc32_buf(tmp, offsetof(ztax_state_t, crc32))) {
+        s_tax = *tmp;
+    }
+    free(tmp);
 }
 
 void zbook_taxonomy_get_state(ztax_state_t *out) {
