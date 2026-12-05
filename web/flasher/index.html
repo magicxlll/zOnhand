@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=0.0.7">
+  <link rel="stylesheet" href="style.css?v=0.0.8">
 </head>
 <body>
   <div class="page-shell wizard-shell">
@@ -21,7 +21,7 @@
           <div class="z-monogram" aria-hidden="true">Z</div>
           <div class="brand-titles">
             <div class="eyebrow">CÔNG CỤ CÀI ĐẶT USB TRỰC TIẾP · METALIO E-INK 4.7 PLUS</div>
-            <h1>zOnhand OS USB Flasher <span id="manifest-version-badge" class="badge badge-amber">v0.0.7</span></h1>
+            <h1>zOnhand OS USB Flasher <span id="manifest-version-badge" class="badge badge-amber">v0.0.8</span></h1>
           </div>
         </div>
 
@@ -119,8 +119,8 @@
               <div class="form-field">
                 <label for="baud-rate">Tốc độ &amp; Chế độ Web Serial</label>
                 <select id="baud-rate">
-                  <option value="460800" selected>460,800 baud (Stub · Khuyến nghị)</option>
-                  <option value="115200">115,200 baud (Stub · Cáp dài)</option>
+                  <option value="115200" selected>115,200 baud (Stub · Khuyến nghị ổn định)</option>
+                  <option value="460800">460,800 baud (Stub · Thử nghiệm, dễ lỗi cáp dài)</option>
                   <option value="115200-nostub">115,200 baud (--no-stub · ROM an toàn)</option>
                 </select>
               </div>
@@ -457,6 +457,6 @@
     </div>
   </aside>
 
-  <script type="module" src="app.js?v=0.0.7"></script>
+  <script type="module" src="app.js?v=0.0.8"></script>
 </body>
 </html>

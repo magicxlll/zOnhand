@@ -30,6 +30,10 @@
    - **Tabler Icons** (`tabler/`) → **Menu cài đặt chi tiết & Bảng dàn trang trình đọc (Font, Lề trang, Đèn nền, Làm mới, Kết nối)**.
    - **Pixelarticons** (`pixelarticons/`, Nearest-Neighbor 1-bit không AA) → **Thông báo nhỏ (Popup, Dialog, Toast, Lock badge) & Giao diện chế độ tiết kiệm pin / Nguồn**.
    Khi thêm/sửa icon luôn chạy `python3 firmware/zonhand-os/tools/gen_ui_icons.py --board all` và kiểm định bằng `python3 firmware/zonhand-os/tools/ui_icon_generator_host_test.py`.
+6. **Luật Chuẩn Vàng Build & Flash Máy Thật (`Project_memory.md` §9, bắt buộc từ `v0.0.7+`):**
+   - Firmware thật luôn build bằng `ESP-IDF v6.1` (`16 MB DIO @ 80 MHz`, `PROJECT_NAME="Kiikoread_Metalio_S31"`), giữ phân vùng **`256 KiB NVS @ 0xFB0000` + `storage 5,760 KiB @ 0xA10000`**.
+   - **Cấm** buffer/struct `> 512 B` trên stack; phải kiểm định `verify_zonhand_release.py`, **RISC-V ELF full-prologue stack audit** (`dpReader.elf`, boot `< 10 KB` / hàm `< 4 KB`), `sim/test_zonhand.sh` và `pack_1click_installer.sh` trước mọi bản phát hành.
+   - Web Serial (`web/flasher/`) **bắt buộc mặc định `115,200 baud (Stub)`** (đã kiểm chứng trên Metalio 4.7 Plus: `460,800 baud` lỗi nạp, `115,200 baud` thành công 100%).
 
 ## 4. TỰ ĐỘNG ĐỒNG BỘ BÀI HỌC VỀ `zapp-brain` (SAU DEBUG / KẾT THÚC PHIÊN)
 - **Sau MỖI lần debug xong, hoàn thành feature hoặc khi kết thúc phiên (BẮT BUỘC):**

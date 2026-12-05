@@ -1,6 +1,6 @@
 import { ESPLoader, Transport } from "./esptool-bundle.js";
 
-const FLASHER_VERSION = "v0.0.7";
+const FLASHER_VERSION = "v0.0.8";
 const FLASH_16MB_BYTES = 16 * 1024 * 1024;
 const OTA_0_MAX_BYTES = 5 * 1024 * 1024;
 const NVS_256K_OFFSET = 0xfb0000;
@@ -11,7 +11,7 @@ const APP_DEFAULT_OFFSET = 0x10000;
 
 const DEFAULT_MANIFEST = {
   version: "2.0.0-zn",
-  debug_build: "zOnhand v0.0.7",
+  debug_build: "zOnhand v0.0.8",
   notes: "zOnhand OS · Metalio E-Ink 4.7 Plus (ESP32-S31 · 256 KiB NVS @ 0xFB0000).",
   artifacts: {
     app: { file: "zOnhand_metalio47_firmware.bin", path: "./releases/zOnhand_metalio47_firmware.bin", offset: "0x10000", size: 0, sha256: "" },
@@ -588,13 +588,13 @@ restoreFileInput.addEventListener("change", () => {
 function parseConnectionSelection() {
   const val = baudRateSelect.value;
   if (val === "115200-nostub") return { baudrate: 115200, noStub: true };
-  return { baudrate: parseInt(val, 10) || 460800, noStub: false };
+  return { baudrate: parseInt(val, 10) || 115200, noStub: false };
 }
 
 function describePartitionLayout(layout) {
   switch (layout) {
     case "new":
-      return "256 KiB NVS @ 0xFB0000 (tương thích 100% zOnhand v0.0.7 & dpReader >= 1.4.2–1.8.9-vn)";
+      return "256 KiB NVS @ 0xFB0000 (tương thích 100% zOnhand v0.0.7+ & dpReader >= 1.4.2–1.8.9-vn)";
     case "legacy":
       return "16 KiB NVS cũ @ 0x9000 (dpReader <= 1.4.1) — cần Nạp Toàn Phần lên 256 KiB NVS";
     case "rc":

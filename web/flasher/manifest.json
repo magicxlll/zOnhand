@@ -2,14 +2,14 @@
   "schema": 1,
   "name": "zOnhand OS",
   "version": "2.0.0-zn",
-  "debug_build": "zOnhand v0.0.7",
+  "debug_build": "zOnhand v0.0.8",
   "project_name": "Kiikoread_Metalio_S31",
   "board": "Metalio-EINK4-Plus-S31",
   "chip": "ESP32-S31",
   "chip_id": 32,
   "layout": "metalio-s31-dual-5m-v1",
   "minimum_base_version": "1.0.0",
-  "notes": "zOnhand v0.0.7 (2.0.0-zn) — Vá dứt điểm bootloop tràn stack (31.4 KB -> 7.1 KB), đồng bộ bảng phân vùng 256 KiB NVS khớp 1:1 dpReader 1.8.9-vn, logo khởi động zOnhand, Web Flasher 3 bước + Live Boot Monitor 115200 & Báo cáo chẩn đoán.",
+  "notes": "zOnhand v0.0.8 (2.0.0-zn) — Đã kiểm chứng cài & chạy thành công trên máy thật Metalio 4.7 Plus (ESP32-S31, 256 KiB NVS @ 0xFB0000); mặc định Web Serial 115,200 baud (Stub) ổn định.",
   "artifacts": {
     "app": {
       "file": "zOnhand_metalio47_firmware.bin",

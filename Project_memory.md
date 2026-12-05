@@ -18,7 +18,7 @@ Mục tiêu (chốt 2026-10-28, sau phỏng vấn intent):
 - Tiêu chí "thông" pha 1: cùng commit → cùng hành vi với máy thật. File SD thật đặt vào thư mục sim đọc được.
 - Pha 2: Wi-Fi/cloud/USB MSC. Pha 3: AI voice, BT audio, frontlight, checklist.
 - Out of scope hiện tại: chạy binary .bin đóng; Web/iOS/Windows.
-- **User chưa có máy thật** → baseline hành vi = docs CloudZao + code + bằng chứng RickyOS (đã chạy tốt trên máy thật).
+- **Đã kiểm chứng trên máy thật Metalio E-Ink 4.7 Plus (`ESP32-S31`) từ `2026-12-06` (`zOnhand v0.0.7+`)** — mọi bản build phát hành về sau bắt buộc tuân thủ **Chuẩn Vàng Build & Flash Máy Thật** tại §9.
 
 ## 3. HW Metalio E-INK 4 Plus (để shim đúng)
 
@@ -238,3 +238,39 @@ Mục tiêu (chốt 2026-10-28, sau phỏng vấn intent):
   - **Splash & Phân Vùng 1:1 `dpReader 1.8.9-vn`:** Đổi logo khởi động sang **`zOnhand`** (`app_main.c`), đồng bộ `partitions.csv` lên `nvs 256 KiB @ 0xFB0000` + `storage 5,760 KiB @ 0xA10000` để cài từ `dpReader 1.8.9-vn` qua **Cập Nhật Ứng Dụng (`0x10000`)** giữ nguyên dữ liệu/VCOM & giữ `dpReader 1.8.9` ở `ota_1`.
   - **Web Flasher 3 Bước & Chẩn Đoán (`web/flasher/`):** Tách đúng 3 bước (`Kết nối + hiện thông tin/phân vùng 0x8000 -> Chọn chế độ -> Cài đặt`), sửa triệt để lỗi `requestPort` khi khôi phục backup, bổ sung **Theo Dõi Log Khởi Động (Serial 115200)** + xuất **`zonhand-debug-report-*.txt`**.
   - **Kiểm chứng:** `build_zonhand.py` + `verify_zonhand_release.py` PASS (`size=4,842,384 B`, `ota_slot_free_bytes=400,496 B`, `sha256=07776ae7...`, `partitions_match_dpreader_256k_nvs=true`), RISC-V ELF audit PASS, `zpack/zink_space/zreading_awards` host tests PASS, `sim/test_zonhand.sh` **35/35** PASS, `zOnhand-1Click-Installer.zip` (`5.2 MB`, 17 files) **PASS 100%**.
+- **Phiên `zOnhand v0.0.8` — Cài Đặt Thành Công Trên Máy Thật Metalio 4.7 Plus, Khóa Chuẩn Vàng Build & Đổi Mặc Định Web Serial `115,200 baud (Stub)` (`2026-12-06`):**
+  - **Cột mốc máy thật:** Người dùng xác nhận đã cài đặt và chạy thành công `zOnhand OS` (`app.bin` `4,842,384 B`, `sha256=07776ae7ab1a2c855bf1e4b987f32e6ad3c034fdce587d8544d3565702977da8`) lên máy thật **Metalio E-Ink 4.7 Plus (`ESP32-S31`)** ở chế độ **`115,200 baud (Stub)`** (trong khi `460,800 baud` lỗi không nạp được firmware).
+  - **Chuẩn hóa mặc định Web Flasher (`web/flasher/`):** Chuyển mặc định dropdown Web Serial sang **`115,200 baud (Stub · Khuyến nghị ổn định)`**, fallback JS `115200`, bổ sung lưu ý vào `HUONG_DAN_NHANH.txt`, đồng bộ `build_zonhand.py` ghi cả 3 file `manifest.json`, và đóng gói lại `releases/zOnhand-1Click-Installer.zip` (`zOnhand-v0.0.8-1Click-Installer`, giữ nguyên toàn bộ binary firmware đã chạy thật ở `v0.0.7`).
+  - **Chốt luật phát triển lâu dài:** Ban hành §9 **Chuẩn Vàng Build & Flash Máy Thật**, cập nhật `.claude/rules/project-rules.md`, `AGENTS.md`, `GEMINI.md` và ghi `docs/ARCHITECTURE_DECISIONS.md` làm cổng bắt buộc trước mọi bản phát hành về sau.
+
+## 9. Chuẩn Vàng Build & Flash Máy Thật Metalio E-Ink 4.7 Plus (Bắt Buộc Tuân Thủ Từ `v0.0.7+`)
+
+> **Tình trạng dự án hiện tại (`2026-12-06`):** Đã cài đặt & chạy thực tế thành công trên máy thật **Metalio E-Ink 4.7 Plus (`ESP32-S31`)**; Simulator E2E (**35/35**), Web Flasher 1-Click, Gateway Z-Hub & Ink Space Worker sẵn sàng cho các chu kỳ phát triển tính năng tiếp theo. Mọi thay đổi firmware C từ nay về sau **BẮT BUỘC** tuân thủ 6 nguyên tắc dưới đây trước khi phát hành.
+
+1. **Môi Trường & Cấu Hình Build Bất Biến (`firmware/zonhand-os/`):**
+   - SDK: `ESP-IDF v6.1` (`IDF_PATH="$HOME/esp/esp-idf"`), Python `$HOME/.espressif/python_env/idf6.1_py*_env/bin/python`.
+   - Target & Flash: `ESP32-S31 (chip_id=32)`, Flash `16 MB DIO @ 80 MHz`, Octal PSRAM `@ 200 MHz`, CPU `320 MHz`, giữ `sdkconfig.defaults`.
+   - Danh tính OTA & Splash: Giữ nguyên `PROJECT_NAME = "Kiikoread_Metalio_S31"` trong `boards/metalio47/src/CMakeLists.txt` để tương thích Zero-USB OTA; giữ màn hình khởi động `"zOnhand"` trong `boards/metalio47/src/main/app_main.c` (`draw_startup_frame()`).
+2. **Bảng Phân Vùng Khóa 1:1 Với `dpReader 1.4.2–1.8.9-vn` (`boards/metalio47/partitions.csv`):**
+   - `otadata @ 0xD000 (8 KiB)`, `phy_init @ 0xF000 (4 KiB)`, `ota_0 @ 0x10000 (5 MiB)`, `ota_1 @ 0x510000 (5 MiB)`, `storage @ 0xA10000 (5,760 KiB = 0x5A0000)`, **`nvs @ 0xFB0000 (256 KiB = 0x40000)`**, `coredump @ 0xFF0000 (64 KiB)`.
+   - Khi nâng cấp từ `dpReader 1.4.2–1.8.9-vn`, chỉ cần chế độ **Cập Nhật Ứng Dụng (`0x10000` + xóa `0xD000`)** — giữ nguyên sách `/flash`, Wi-Fi, VCOM (`1200 mV`) và giữ `dpReader` ở khe dự phòng `ota_1`.
+   - **Bắt buộc** xóa cache `firmware/zonhand-os/build_out/metalio47/build/partition_table/partition-table.bin` bất cứ khi nào sửa `partitions.csv`.
+3. **Kỷ Luật Stack & Bộ Nhớ ESP32-S31 (Chống Bootloop Tuyệt Đối):**
+   - Máy thật chạy `CONFIG_ESP_MAIN_TASK_STACK_SIZE = 24,576 B` kèm FreeRTOS stack canary (`PANIC_PRINT_REBOOT`). **CẤM** khai báo biến/struct/mảng cục bộ **`> 512 B`** trên stack — phải cấp phát trên PSRAM (`heap_caps_calloc(..., MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)`) hoặc `static EXT_RAM_BSS_ATTR`.
+   - Mọi task gọi `minimp3` (`mp3dec_decode_frame` ~ `16.6 KB`) phải cấp stack **`>= 28,672 B`** trên PSRAM và **không** gọi `nvs_*` trong thân worker.
+   - Mọi subsystem đọc/ghi `/sdcard` hoặc `/flash` phải lazy-init *sau* khi `read_pico_init(&hw)` mount xong VFS.
+   - Giữ `app.bin < 5 MiB` (khuyến nghị dư `>= 250 KiB`), `Internal DIRAM` trống `>= 200 KiB`, đẩy các gói tài nguyên lớn ra thẻ microSD (`.zpk`).
+4. **Quy Trình Build & Cổng Kiểm Định Bắt Buộc Trước Khi Đóng Gói:**
+   - **Build ESP-IDF v6.1:**
+     `IDF_PATH="$HOME/esp/esp-idf" "$HOME/.espressif/python_env/idf6.1_py3.14_env/bin/python" firmware/zonhand-os/tools/build_zonhand.py`
+   - **Kiểm chứng nhị phân, phân vùng & Zero-PII:**
+     `python3 firmware/zonhand-os/tools/verify_zonhand_release.py` (`verified=true`, `partitions_match_dpreader_256k_nvs=true`, `zero_usb_ota_compatible=true`, `binary_zero_pii_verified=true`).
+   - **Kiểm toán RISC-V ELF Stack Frame (`build_out/metalio47/build/dpReader.elf`):** dùng `riscv32-esp-elf-objdump -d` quét cả `addi sp, sp, -IMM` lẫn cặp `li/lui + addi + add sp, sp, reg` (frame `>= 2,048 B`); yêu cầu mọi hàm `zOnhand` `< 4 KB` (khuyến nghị biên dịch `-Wframe-larger-than=2500`) và tổng chuỗi boot `app_main -> render Home` **`< 10 KB`** (mốc đã chạy thật: `7,136 B`).
+   - **Simulator E2E & Host Tests:** `bash sim/test_zonhand.sh` (`35/35` PNGs + `tts_capture.wav` + `pico_ota_inspect`), `python3 firmware/zonhand-os/tools/ui_icon_generator_host_test.py`, cùng `zpack_host_test`, `zink_space_host_test`, `zreading_awards_host_test`.
+   - **Đóng gói 1-Click:** `bash scripts/pack_1click_installer.sh` + `unzip -t releases/zOnhand-1Click-Installer.zip` + `bash scripts/launch_flasher.sh --check` + `bash scripts/flash_usb.sh --check`.
+5. **Chuẩn Nạp USB Thực Tế (Đã Kiểm Chứng Trên Metalio E-Ink 4.7 Plus):**
+   - **Web Serial BẮT BUỘC mặc định `115,200 baud (Stub)`** — kiểm chứng thực tế trên máy thật (`COM5` Windows): **`460,800 baud` gây lỗi không nạp được firmware**, **`115,200 baud (Stub)` nạp thành công 100%**.
+   - Quy trình 3 bước chuẩn `dpreader.pages.dev` (`web/flasher/`): Bước 1 Kết nối & giải mã `0x8000` -> Bước 2 Tự đề xuất chế độ -> Bước 3 Tự sao lưu 16 MB + SHA-256 + Nạp + Live Boot Monitor 115200 & Báo cáo `.txt`.
+   - Windows dùng `CAI_ZONHAND_WINDOWS.bat` (PowerShell `.NET TcpListener`, không cần Python/CLI); macOS dùng Hub USB-C→USB-A + cáp USB-A→USB-C Data (`CAI_ZONHAND_MACOS.command` hoặc `Nap_USB_zOnhand.command` chạy `esptool --chip esp32s31 --baud 115200 --no-stub`).
+   - Mạng an toàn quay đầu 4 lớp: Mask-ROM ESP32-S31 (`AI + Nguồn 3–5s`), Backup 16 MB & Khôi phục tại Bước 1, Quay đầu nhanh `ota_0` (`erase 0xD000`), và khe `ota_1` bảo toàn `dpReader`.
+6. **Mốc Tham Chiếu Thành Công Lần Đầu (`2026-12-06`):** `zOnhand v0.0.7` (`app.bin = 4,842,384 B`, `ota_slot_free_bytes = 400,496 B`, `sha256 = 07776ae7ab1a2c855bf1e4b987f32e6ad3c034fdce587d8544d3565702977da8`, `DIRAM = 269,484 B / 53.5%`, chuỗi boot stack `7,136 B`) đã nạp qua Web Serial `115,200 baud (Stub)` và chạy ổn định trên máy thật Metalio E-Ink 4.7 Plus.

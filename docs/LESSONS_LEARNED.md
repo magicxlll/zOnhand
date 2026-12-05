@@ -114,5 +114,10 @@
     - **RCA:** Trình duyệt Chromium đánh dấu hết hạn transient user activation sau khi người dùng chọn tệp trong OS File Dialog; do đó gọi `navigator.serial.requestPort()` bên trong sự kiện `change` của `<input type="file">` (hoặc sau chuỗi `await` dài chưa có kết nối) bị chặn với lỗi `SecurityError: Must be handling a user gesture to show a permission request`.
     - **Quy chuẩn:** Tổ chức Web Flasher thành đúng 3 bước tách biệt (**Bước 1 Kết nối & đọc `0x8000` -> Bước 2 Chọn chế độ -> Bước 3 Nạp & theo dõi**); `requestPort()` chỉ được gọi đồng bộ ngay đầu sự kiện `click` của nút `Kết Nối` hoặc nút `Theo Dõi Log Khởi Động (Serial 115200)`, và trang phải có nút xuất báo cáo chẩn đoán `.txt` gộp sẵn metadata phần cứng + log Web Flasher + log Serial boot từ máy thật.
 
+29. **Web Serial ESP32-S31 Phải Mặc Định `115,200 baud (Stub)` Thay Vì `460,800 baud` `[GLOBAL:uiux]` (`2026-12-06`)**:
+    - **RCA:** Trên phần cứng thật Metalio E-Ink 4.7 Plus qua cầu nối `USB JTAG/serial debug unit (COM5)` (và các dây cáp USB dài hơn chuẩn ngắn), tốc độ cao `460,800 baud` trong Web Serial (`esptool-js`) gây mất đồng bộ gói SLIP/timeout nên quá trình ghi Flash thất bại, dù kết nối ban đầu vẫn nhận chip; hạ về **`115,200 baud (Stub)`** giúp nạp trọn bộ `zOnhand OS` thành công ổn định 100%.
+    - **Quy chuẩn:** Mọi Web Serial Flasher nhắm tới ESP32-S31 / Metalio E-Ink **bắt buộc đặt `115,200 baud (Stub)` làm tùy chọn mặc định (`selected`) và fallback**, đồng thời ghi chú rõ tốc độ `460,800` chỉ là chế độ thử nghiệm và dễ lỗi trên cáp dài.
+
+
 
 

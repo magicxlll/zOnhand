@@ -104,5 +104,16 @@
   - `build_zonhand.py` + `verify_zonhand_release.py` + `esp_idf_size`: **PASS** (`size=4,842,384 B`, `ota_slot_free_bytes=400,496 B`, `DIRAM=269,484 B / 53.5%`, `External RAM .bss=246,152 B`, `sha256=07776ae7ab1a2c855bf1e4b987f32e6ad3c034fdce587d8544d3565702977da8`, `partitions_match_dpreader_256k_nvs=true`, `zero_usb_ota_compatible=true`, `binary_zero_pii_verified=true`).
   - Host tests (`zpack_host_test`, `zink_space_host_test`, `zreading_awards_host_test`, `clang -Wframe-larger-than=2500`), `bash sim/test_zonhand.sh` (**`35/35`** PNGs + `tts_capture.wav rms=1723.4` + `pico_ota_inspect -> ready=1`), `node --check`, 73 DOM IDs, `launch_flasher.sh --check`, `flash_usb.sh --check`, `pack_1click_installer.sh` + `unzip -t` (`17 files`, `0 errors`): **PASS 100%**.
 
+---
+
+## `zOnhand v0.0.8` (`2026-12-06`)
+- **Phạm vi (Xác Nhận Cài Đặt Thành Công Trên Máy Thật Metalio 4.7 Plus, Khóa Chuẩn Vàng Build & Flash Máy Thật, Mặc Định Web Serial `115,200 baud`):**
+  - **Xác nhận triển khai máy thật:** Bản firmware `zOnhand v0.0.7` (`app.bin` `4,842,384 B`, `sha256=07776ae7ab1a2c855bf1e4b987f32e6ad3c034fdce587d8544d3565702977da8`) đã được cài đặt qua Web Serial **`115,200 baud (Stub)`** và khởi chạy thành công trên máy thật **Metalio E-Ink 4.7 Plus (`ESP32-S31`)**.
+  - **Sửa mặc định Web Serial ([web/flasher/index.html](web/flasher/index.html), [web/flasher/app.js](web/flasher/app.js), [web/flasher/HUONG_DAN_NHANH.txt](web/flasher/HUONG_DAN_NHANH.txt)):** Chuyển mặc định cổng Web Serial từ `460,800 baud` (lỗi nạp trên máy thật / cáp dài) sang **`115,200 baud (Stub · Khuyến nghị ổn định)`**, fallback JS `115200`, đồng bộ [build_zonhand.py](firmware/zonhand-os/tools/build_zonhand.py) ghi đủ 3 bản `manifest.json`, và đóng gói lại [zOnhand-1Click-Installer.zip](releases/zOnhand-1Click-Installer.zip) (`zOnhand-v0.0.8-1Click-Installer`).
+  - **Khóa chuẩn build & flash dài hạn ([Project_memory.md](Project_memory.md), [.claude/rules/project-rules.md](.claude/rules/project-rules.md), [AGENTS.md](AGENTS.md), [GEMINI.md](GEMINI.md), [ARCHITECTURE_DECISIONS.md](docs/ARCHITECTURE_DECISIONS.md), [LESSONS_LEARNED.md](docs/LESSONS_LEARNED.md)):** Ghi thành luật bắt buộc cho toàn bộ các phiên phát triển về sau (`ESP-IDF v6.1`, `16 MB DIO 80M`, `256 KiB NVS @ 0xFB0000`, `PROJECT_NAME="Kiikoread_Metalio_S31"`, không buffer `> 512 B` trên stack, RISC-V ELF stack audit `< 10 KB` boot / `< 4 KB` per fn, `verify_zonhand_release.py`, Web Serial default `115,200 baud`).
+- **Trạng thái firmware C:** Giữ nguyên 100% các tệp nhị phân đã chạy thật ở `v0.0.7` (`app_sha256=07776ae7ab1a2c855bf1e4b987f32e6ad3c034fdce587d8544d3565702977da8`).
+- **Kiểm định:** `node --check web/flasher/app.js`, `bash -n scripts/pack_1click_installer.sh`, `verify_zonhand_release.py` (3 manifest khớp byte-tới-byte, SHA-256 & Zero-PII PASS), `launch_flasher.sh --check`, `flash_usb.sh --check`, `pack_1click_installer.sh` + `unzip -t` (`17 files`, `0 errors`): **PASS 100%**.
+
+
 
 

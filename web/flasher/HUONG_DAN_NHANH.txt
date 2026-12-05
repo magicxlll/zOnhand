@@ -23,7 +23,9 @@
 
 4. QUY TRÌNH 3 BƯỚC TRỰC QUAN
    • BƯỚC 1 — Kết nối & Kiểm tra Thiết bị:
-     1) Bấm nút "Kết Nối Thiết Bị" -> chọn cổng COM5 (hoặc cu.usbmodem...) -> Connect.
+     1) Giữ nguyên tốc độ mặc định "115,200 baud (Stub · Khuyến nghị ổn định)"
+        (KHÔNG nâng lên 460,800 baud vì dễ lỗi gói tin khi nạp trên cáp USB/Metalio 4.7 Plus).
+     2) Bấm nút "Kết Nối Thiết Bị" -> chọn cổng COM5 (hoặc cu.usbmodem...) -> Connect.
      2) Trình nạp tự giải mã bảng phân vùng 0x8000:
         - Nếu thấy 256 KiB NVS @ 0xFB0000 (dpReader 1.4.2–1.8.9-vn / zOnhand):
           tự mở khóa & chọn "Cập Nhật Ứng Dụng" (giữ sách /flash, Wi-Fi, VCOM & ota_1).

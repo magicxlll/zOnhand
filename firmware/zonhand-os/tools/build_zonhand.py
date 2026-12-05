@@ -144,6 +144,7 @@ def main() -> int:
     manifest_json = json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
     manifest_path.write_text(manifest_json)
     (rel_dir / "manifest.json").write_text(manifest_json)
+    (flasher_rel_dir / "manifest.json").write_text(manifest_json)
 
     print(
         json.dumps(
