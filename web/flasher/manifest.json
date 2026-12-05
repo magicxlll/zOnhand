@@ -2,27 +2,28 @@
   "schema": 1,
   "name": "zOnhand OS",
   "version": "2.0.0-zn",
+  "debug_build": "zOnhand v0.0.5",
   "project_name": "Kiikoread_Metalio_S31",
   "board": "Metalio-EINK4-Plus-S31",
   "chip": "ESP32-S31",
   "chip_id": 32,
   "layout": "metalio-s31-dual-5m-v1",
   "minimum_base_version": "1.0.0",
-  "notes": "zOnhand OS v1.0 (2.0.0-zn) — Bản phát hành cho Metalio E-Ink 4.7 Plus (ESP32-S31). Giữ nguyên phân vùng 5 MiB, hỗ trợ nâng cấp Zero-USB qua SD/Wi-Fi và nạp Web Serial.",
+  "notes": "zOnhand v0.0.5 (2.0.0-zn) — Home Đèn Bàn & bầu trời theo giờ, Hộp Kho Báu phong thư sáp Châu Âu, Không Gian Mực tinh giản không viền, vá boot storage trước mount SD/Flash & Web/CLI USB Flasher quét 0x8000.",
   "artifacts": {
     "app": {
       "file": "zOnhand_metalio47_firmware.bin",
       "path": "./releases/zOnhand_metalio47_firmware.bin",
       "offset": "0x10000",
-      "size": 4832960,
-      "sha256": "843bb519b0c9f691a8845a354c68b72ceea979149377ed1f86d05b0dbdc3ccdb"
+      "size": 4840512,
+      "sha256": "baba21218bbe967df9e923386dc12cb0763fd559d0c1d2484548fd89e0239e77"
     },
     "full": {
       "file": "zOnhand_metalio47_full.bin",
       "path": "./releases/zOnhand_metalio47_full.bin",
       "offset": "0x0",
-      "size": 4898496,
-      "sha256": "9f33072c7f69c21a501edfcf0f07c8ad7df654a1cf551a7b5f376c944f89e8b6"
+      "size": 4906048,
+      "sha256": "4b264ddd8ada6ab695f91d35542168b4114b214db7c41eaa59c2742b3c9dda18"
     },
     "bootloader": {
       "file": "bootloader.bin",

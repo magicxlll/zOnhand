@@ -197,8 +197,14 @@ void ui_press_draw_magazine_masthead(uint8_t *fb, const char *kicker_left, const
 /// Equippable Hero Cover collector frame (0=corner ticks, 1=SR brass double frame, 2=SSR museum mat + seal).
 void ui_press_draw_hero_collector_frame(uint8_t *fb, EpdRect cov_box, uint8_t frame_style, uint8_t equipped_seal_id);
 
-/// Artisanal paper Blind Bag ("Phong Bì Tàng Thư") in sealed or tearing state.
+/// Artisanal European wax-sealed envelope ("Phong Bì Khai Ấn") in sealed or tearing state.
 void ui_press_draw_blind_bag(uint8_t *fb, EpdRect bag_box, bool tearing);
+
+/// Compact unopened vintage wax-sealed envelope hiding locked/unrevealed collection items.
+void ui_press_draw_mystery_envelope(uint8_t *fb, int cx, int cy, int size, bool is_unique, bool inverted);
+
+/// Poetic layered sky illustration (sun / crescent moon / overlapping clouds by hour).
+void ui_press_draw_time_sky_emblem(uint8_t *fb, int cx, int cy, int hour, uint8_t canvas_bg);
 
 /// Clickable Home heraldic reader crest (equipped Ex-Libris seal or open-book crest + optional '+1' wax dot).
 void ui_press_draw_home_crest(uint8_t *fb, int cx, int cy, int r, uint8_t equipped_seal_id, bool ready_to_open);

@@ -202,14 +202,14 @@ static int nav_slot_center_x(int slot) {
 
 static void icon(uint8_t *fb, int slot, int cx, int cy, bool active) {
     static const ui_icon_t tabs_duotone[5] = {
-        UI_ICON_PH_HOUSE_DUOTONE,
+        UI_ICON_PH_LAMP_DUOTONE,
         UI_ICON_PH_BOOKS_DUOTONE,
         UI_ICON_PH_COMPASS_DUOTONE,
         UI_ICON_PH_DROP_DUOTONE,
         UI_ICON_PH_FADERS_HORIZONTAL_DUOTONE,
     };
     static const ui_icon_t tabs_fill[5] = {
-        UI_ICON_PH_HOUSE_FILL,
+        UI_ICON_PH_LAMP_FILL,
         UI_ICON_PH_BOOKS_FILL,
         UI_ICON_PH_COMPASS_FILL,
         UI_ICON_PH_DROP_FILL,

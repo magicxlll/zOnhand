@@ -1274,3 +1274,151 @@ input[type="text"],
     padding: 16px 14px 28px;
   }
 }
+
+/* ==========================================================================
+   SINGLE-COLUMN 3-STEP WIZARD FLOW (dpreader.pages.dev simplicity)
+   ========================================================================== */
+
+.wizard-shell {
+  max-width: 920px;
+}
+
+.wizard-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.step-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.step-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.step-badge {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--accent-amber-soft);
+  color: var(--accent-amber);
+  border: 1px solid var(--accent-amber);
+}
+
+.step-head h2 {
+  font-family: var(--font-display);
+  font-size: 19px;
+  line-height: 1.25;
+}
+
+.step1-grid {
+  display: grid;
+  grid-template-columns: minmax(250px, 0.95fr) minmax(300px, 1.05fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.step1-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.safety-block {
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  background: var(--bg-inset);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.safety-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.safety-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.restore-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 220px;
+}
+
+.mode-card.is-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.risk-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-inset);
+  font-size: 13px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.risk-box input {
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.terminal-details summary,
+.zero-usb-summary {
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+}
+
+.zero-usb-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.zero-usb-sub {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.zero-usb-body {
+  margin-top: 14px;
+}
+
+@media (max-width: 720px) {
+  .step1-grid {
+    grid-template-columns: 1fr;
+  }
+}

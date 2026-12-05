@@ -1289,65 +1289,258 @@ void ui_press_draw_hero_collector_frame(uint8_t *fb, EpdRect cov_box, uint8_t fr
     }
 }
 
+static void press_draw_sharp_rect(uint8_t *fb, EpdRect r, uint8_t gray) {
+    if (!fb || r.width <= 0 || r.height <= 0) return;
+    ui_fill_rect_fast((EpdRect){ r.x, r.y, r.width, 1 }, gray, fb);
+    ui_fill_rect_fast((EpdRect){ r.x, r.y + r.height - 1, r.width, 1 }, gray, fb);
+    ui_fill_rect_fast((EpdRect){ r.x, r.y, 1, r.height }, gray, fb);
+    ui_fill_rect_fast((EpdRect){ r.x + r.width - 1, r.y, 1, r.height }, gray, fb);
+}
+
+static void press_fill_triangle_horiz_v(uint8_t *fb, int lx, int rx, int top_y, int apex_x, int apex_y, uint8_t gray) {
+    if (!fb || rx <= lx || apex_y == top_y) return;
+    int y_min = top_y < apex_y ? top_y : apex_y;
+    int y_max = top_y > apex_y ? top_y : apex_y;
+    int dy_total = apex_y - top_y;
+    for (int y = y_min; y <= y_max; ++y) {
+        if (y < 0 || y >= UI_LOCK_HEIGHT) continue;
+        int num = y - top_y;
+        int x_left = lx + ((apex_x - lx) * num) / dy_total;
+        int x_right = rx + ((apex_x - rx) * num) / dy_total;
+        if (x_left > x_right) { int t = x_left; x_left = x_right; x_right = t; }
+        if (x_left < 0) x_left = 0;
+        if (x_right >= UI_LOCK_WIDTH) x_right = UI_LOCK_WIDTH - 1;
+        if (x_right >= x_left) {
+            ui_fill_rect_fast((EpdRect){ x_left, y, x_right - x_left + 1, 1 }, gray, fb);
+        }
+    }
+}
+
+static void press_draw_wax_crest(uint8_t *fb, int cx, int cy, int r_seal, bool broken) {
+    /* Poured scalloped wax puddle shadow */
+    for (int i = 0; i < 12; ++i) {
+        double ang = (double)i * (6.2831853 / 12.0);
+        int lx = cx + 2 + (int)lround(cos(ang) * (double)(r_seal - 3));
+        int ly = cy + 3 + (int)lround(sin(ang) * (double)(r_seal - 3));
+        ui_press_fill_circle_clipped(fb, lx, ly, r_seal / 4 + 2, 0, UI_PRESS_BORDER);
+    }
+    ui_press_fill_circle_clipped(fb, cx + 2, cy + 3, r_seal, 0, UI_PRESS_BORDER);
+
+    /* Organic scalloped dark sealing wax puddle */
+    for (int i = 0; i < 12; ++i) {
+        double ang = (double)i * (6.2831853 / 12.0);
+        int lx = cx + (int)lround(cos(ang) * (double)(r_seal - 4));
+        int ly = cy + (int)lround(sin(ang) * (double)(r_seal - 4));
+        ui_press_fill_circle_clipped(fb, lx, ly, r_seal / 4 + 2, 0, 0x10);
+    }
+    ui_press_fill_circle_clipped(fb, cx, cy, r_seal, 0, 0x10);
+
+    /* Raised embossed inner rim + stamp basin */
+    int r_rim = (r_seal * 76) / 100;
+    int r_in  = (r_seal * 66) / 100;
+    if (r_rim >= 6) {
+        ui_press_draw_ring_clipped(fb, cx, cy, r_rim, 2, 0, 0x88);
+        ui_press_fill_circle_clipped(fb, cx, cy, r_in, 0, 0x08);
+        ui_press_draw_ring_clipped(fb, cx, cy, r_in - 2, 1, 0, 0xC8);
+    }
+
+    if (broken) {
+        press_draw_thick_line(fb, cx - r_in, cy - r_in / 2, cx + r_in, cy + r_in / 2,
+                              2, 0, UI_LOCK_HEIGHT, UI_PRESS_PAPER);
+        return;
+    }
+
+    /* Crisp European heraldic open-book + fleur diamond inside the wax matrix */
+    int bw = (r_seal * 34) / 100;
+    int bh = (r_seal * 24) / 100;
+    if (bw >= 6) {
+        int by = cy + bh / 4;
+        press_draw_thick_line(fb, cx - bw, by - bh, cx, by - bh / 3, 2, 0, UI_LOCK_HEIGHT, 0xF0);
+        press_draw_thick_line(fb, cx + bw, by - bh, cx, by - bh / 3, 2, 0, UI_LOCK_HEIGHT, 0xF0);
+        press_draw_thick_line(fb, cx - bw, by + bh, cx, by + (bh * 3) / 2, 2, 0, UI_LOCK_HEIGHT, 0xF0);
+        press_draw_thick_line(fb, cx + bw, by + bh, cx, by + (bh * 3) / 2, 2, 0, UI_LOCK_HEIGHT, 0xF0);
+        press_draw_thick_line(fb, cx - bw, by - bh, cx - bw, by + bh, 2, 0, UI_LOCK_HEIGHT, 0xF0);
+        press_draw_thick_line(fb, cx + bw, by - bh, cx + bw, by + bh, 2, 0, UI_LOCK_HEIGHT, 0xF0);
+        press_draw_thick_line(fb, cx, by - bh / 3, cx, by + (bh * 3) / 2, 1, 0, UI_LOCK_HEIGHT, 0xD8);
+        /* Tiny upper crown diamond */
+        int cy_cr = by - bh - 4;
+        for (int dy = -3; dy <= 3; ++dy) {
+            int sp = 3 - (dy < 0 ? -dy : dy);
+            ui_fill_rect_fast((EpdRect){ cx - sp, cy_cr + dy, sp * 2 + 1, 1 }, 0xF0, fb);
+        }
+    }
+}
+
 void ui_press_draw_blind_bag(uint8_t *fb, EpdRect bag_box, bool tearing) {
-    if (!fb || bag_box.width < 120 || bag_box.height < 160) return;
+    if (!fb || bag_box.width < 160 || bag_box.height < 140) return;
 
-    int tear_y = bag_box.y + 48;
-    /* Offset heavy ink shadow */
-    ui_fill_round_rect(fb, (EpdRect){ bag_box.x + 6, bag_box.y + 6, bag_box.width, bag_box.height },
-                       UI_PRESS_RADIUS_MD, UI_PRESS_RULE_LIGHT);
+    int ew = bag_box.width < 388 ? bag_box.width : 388;
+    int eh = 240;
+    if (eh > bag_box.height - 16) eh = bag_box.height - 16;
+    int ex = bag_box.x + (bag_box.width - ew) / 2;
+    int ey = bag_box.y + (bag_box.height - eh) / 2 + (tearing ? 14 : 0);
+    int cx = ex + ew / 2;
 
-    /* Main archival paper packet body */
-    EpdRect body = { bag_box.x, tear_y, bag_box.width, bag_box.height - 48 };
-    ui_fill_round_rect(fb, body, UI_PRESS_RADIUS_SM, UI_PRESS_WASH);
-    ui_draw_round_rect(fb, body, UI_PRESS_RADIUS_SM, UI_PRESS_INK);
-    ui_draw_round_rect(fb, (EpdRect){ body.x + 1, body.y + 1, body.width - 2, body.height - 2 },
-                       UI_PRESS_RADIUS_SM, UI_PRESS_INK);
+    /* Two-tier soft European paper shadow */
+    ui_fill_round_rect(fb, (EpdRect){ ex + 6, ey + 7, ew, eh }, 4, 0xD8);
+    ui_fill_round_rect(fb, (EpdRect){ ex + 3, ey + 3, ew, eh }, 4, 0xB8);
 
-    /* Subtle paper pleat vertical hairlines */
-    ui_fill_rect_fast((EpdRect){ body.x + 18, body.y + 16, 1, body.height - 32 }, UI_PRESS_RULE_LIGHT, fb);
-    ui_fill_rect_fast((EpdRect){ body.x + body.width - 19, body.y + 16, 1, body.height - 32 }, UI_PRESS_RULE_LIGHT, fb);
+    /* Parchment envelope base body */
+    EpdRect body = { ex, ey, ew, eh };
+    ui_fill_rect_fast(body, 0xEC, fb);
 
-    /* Top flap (sealed vs lifted + sunburst rays when tearing) */
-    int flap_y = tearing ? (bag_box.y - 12) : bag_box.y;
-    EpdRect flap = { bag_box.x + (tearing ? 6 : 0), flap_y, bag_box.width - (tearing ? 12 : 0), 48 };
-    ui_fill_round_rect(fb, flap, UI_PRESS_RADIUS_SM, tearing ? UI_PRESS_CHARCOAL : UI_PRESS_PAPER);
-    ui_draw_round_rect(fb, flap, UI_PRESS_RADIUS_SM, UI_PRESS_INK);
-    for (int x = flap.x + 8; x < flap.x + flap.width - 12; x += 14) {
-        press_draw_thick_line(fb, x, tear_y, x + 7, tear_y - 7, 2, 0, UI_LOCK_HEIGHT, UI_PRESS_INK);
-        press_draw_thick_line(fb, x + 7, tear_y - 7, x + 14, tear_y, 2, 0, UI_LOCK_HEIGHT, UI_PRESS_INK);
+    /* Shaded bottom triangular stationery fold */
+    int fold_apex_y = ey + (eh * 46) / 100;
+    press_fill_triangle_horiz_v(fb, ex + 2, ex + ew - 3, ey + eh - 2, cx, fold_apex_y, 0xE2);
+
+    /* Diagonal side-fold creases */
+    press_draw_thick_line(fb, ex + 2, ey + eh - 2, cx - 18, fold_apex_y + 10, 1, 0, UI_LOCK_HEIGHT, 0x98);
+    press_draw_thick_line(fb, ex + ew - 3, ey + eh - 2, cx + 18, fold_apex_y + 10, 1, 0, UI_LOCK_HEIGHT, 0x98);
+
+    /* Recessed European double-fillet trim + subtle lower brass corner rosettes */
+    press_draw_sharp_rect(fb, body, 0x18);
+    press_draw_sharp_rect(fb, (EpdRect){ ex + 1, ey + 1, ew - 2, eh - 2 }, 0x18);
+    press_draw_sharp_rect(fb, (EpdRect){ ex + 9, ey + 9, ew - 18, eh - 18 }, 0xA8);
+    static const int d_off[2][2] = { { 14, -17 }, { -17, -17 } };
+    for (int k = 0; k < 2; ++k) {
+        int rx = (d_off[k][0] >= 0) ? (ex + d_off[k][0]) : (ex + ew + d_off[k][0]);
+        int ry = (d_off[k][1] >= 0) ? (ey + d_off[k][1]) : (ey + eh + d_off[k][1]);
+        ui_fill_rect_fast((EpdRect){ rx, ry, 3, 3 }, 0x80, fb);
     }
 
     if (tearing) {
-        /* Dramatic woodblock sunburst rays erupting from torn seal */
-        int rcx = body.x + body.width / 2;
-        int rcy = tear_y;
-        for (int k = 0; k < 7; ++k) {
-            int dx = -120 + k * 40;
-            press_draw_thick_line(fb, rcx, rcy, rcx + dx, rcy - 44, 2, 0, UI_LOCK_HEIGHT, UI_PRESS_INK);
+        /* Opened inner cream stationery card + upward open V-flap + light rays */
+        EpdRect slip = { ex + 24, ey - 18, ew - 48, 36 };
+        ui_fill_rect_fast(slip, 0xFA, fb);
+        press_draw_sharp_rect(fb, slip, 0x38);
+        press_fill_triangle_horiz_v(fb, ex + 2, ex + ew - 3, ey, cx, ey - 58, 0xF6);
+        press_draw_thick_line(fb, ex + 1, ey, cx, ey - 58, 2, 0, UI_LOCK_HEIGHT, 0x20);
+        press_draw_thick_line(fb, ex + ew - 2, ey, cx, ey - 58, 2, 0, UI_LOCK_HEIGHT, 0x20);
+        for (int k = -2; k <= 2; ++k) {
+            if (k == 0) continue;
+            press_draw_thick_line(fb, cx + k * 28, ey - 42, cx + k * 42, ey - 66,
+                                  1, 0, UI_LOCK_HEIGHT, 0x48);
         }
+        press_draw_wax_crest(fb, cx, ey + (eh * 58) / 100, 32, true);
     } else {
-        ui_text_fixed_ink_vc(fb, flap.x + flap.width / 2, flap.y + 22, 14,
-                             "BÓC NIÊM PHONG SÁP", EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
+        /* Closed European pointed V-flap with soft cast edge shadow */
+        int flap_apex_y = ey + (eh * 56) / 100;
+        press_fill_triangle_horiz_v(fb, ex + 3, ex + ew - 4, ey + 5, cx, flap_apex_y + 5, 0xC0);
+        press_fill_triangle_horiz_v(fb, ex + 2, ex + ew - 3, ey + 2, cx, flap_apex_y, 0xF8);
+        /* Fine inner piping parallel to flap V-edges */
+        press_draw_thick_line(fb, ex + 16, ey + 2, cx, flap_apex_y - 10, 1, 0, UI_LOCK_HEIGHT, 0xA8);
+        press_draw_thick_line(fb, ex + ew - 17, ey + 2, cx, flap_apex_y - 10, 1, 0, UI_LOCK_HEIGHT, 0xA8);
+        /* Crisp 2px outer charcoal V-flap border */
+        press_draw_thick_line(fb, ex + 1, ey + 1, cx, flap_apex_y, 2, 0, UI_LOCK_HEIGHT, 0x20);
+        press_draw_thick_line(fb, ex + ew - 2, ey + 1, cx, flap_apex_y, 2, 0, UI_LOCK_HEIGHT, 0x20);
+        /* Heraldic European wax signet seal stamped directly at flap apex */
+        press_draw_wax_crest(fb, cx, flap_apex_y - 4, 34, false);
+    }
+}
+
+void ui_press_draw_mystery_envelope(uint8_t *fb, int cx, int cy, int size, bool is_unique, bool inverted) {
+    if (!fb || size < 24) return;
+    int ew = (size * 114) / 100;
+    int eh = (size * 76) / 100;
+    int ex = cx - ew / 2;
+    int ey = cy - eh / 2;
+
+    uint8_t body_g = inverted ? 0x28 : 0xEC;
+    uint8_t flap_g = inverted ? 0x38 : 0xFA;
+    uint8_t edge_g = inverted ? 0xE8 : 0x20;
+    uint8_t fold_g = inverted ? 0x60 : 0xA4;
+    uint8_t seal_g = inverted ? 0xF0 : 0x10;
+    uint8_t ring_g = inverted ? 0x18 : 0xD8;
+
+    ui_fill_rect_fast((EpdRect){ ex + 2, ey + 2, ew, eh }, inverted ? 0x08 : 0xC0, fb);
+    EpdRect box = { ex, ey, ew, eh };
+    ui_fill_rect_fast(box, body_g, fb);
+
+    int apex_y = cy + eh / 10;
+    press_fill_triangle_horiz_v(fb, ex + 1, ex + ew - 2, ey + 1, cx, apex_y, flap_g);
+    press_draw_sharp_rect(fb, box, edge_g);
+    press_draw_sharp_rect(fb, (EpdRect){ ex + 3, ey + 3, ew - 6, eh - 6 }, fold_g);
+
+    press_draw_thick_line(fb, ex + 1, ey + eh - 2, cx - 3, apex_y - 1, 1, 0, UI_LOCK_HEIGHT, fold_g);
+    press_draw_thick_line(fb, ex + ew - 2, ey + eh - 2, cx + 3, apex_y - 1, 1, 0, UI_LOCK_HEIGHT, fold_g);
+    press_draw_thick_line(fb, ex + 1, ey + 1, cx, apex_y, 2, 0, UI_LOCK_HEIGHT, edge_g);
+    press_draw_thick_line(fb, ex + ew - 2, ey + 1, cx, apex_y, 2, 0, UI_LOCK_HEIGHT, edge_g);
+
+    int sr = size / 7;
+    if (sr < 5) sr = 5;
+    ui_press_fill_circle_clipped(fb, cx, apex_y - 1, sr, 0, seal_g);
+    ui_press_draw_ring_clipped(fb, cx, apex_y - 1, sr - 2, 1, 0, ring_g);
+
+    if (is_unique) {
+        /* Twin subtle corner diamond accents for sealed #20 Unique spotlight */
+        for (int s = -1; s <= 1; s += 2) {
+            int dx = cx + s * (ew / 2 + 7);
+            for (int dy = -3; dy <= 3; ++dy) {
+                int sp = 3 - (dy < 0 ? -dy : dy);
+                ui_fill_rect_fast((EpdRect){ dx - sp, cy + dy, sp * 2 + 1, 1 }, edge_g, fb);
+            }
+        }
+    }
+}
+
+void ui_press_draw_time_sky_emblem(uint8_t *fb, int cx, int cy, int hour, uint8_t canvas_bg) {
+    if (!fb) return;
+    int h = ((hour % 24) + 24) % 24;
+    bool is_night = (h >= 19 || h < 5);
+    bool is_sunset = (h >= 16 && h <= 18);
+    bool is_noon = (h >= 11 && h <= 15);
+
+    /* Back subtle cloud puff peeking above/right behind orb for natural depth */
+    ui_press_fill_circle_clipped(fb, cx + 12, cy + 2, 7, 0, 0xD8);
+    ui_press_fill_circle_clipped(fb, cx + 19, cy + 4, 5, 0, 0xD8);
+
+    if (is_night) {
+        /* Crescent moon upper-left tucked cleanly behind foreground cloud */
+        int mx = cx - 7;
+        int my = cy - 6;
+        ui_press_fill_circle_clipped(fb, mx, my, 11, 0, 0x24);
+        ui_press_fill_circle_clipped(fb, mx + 5, my - 3, 9, 0, canvas_bg);
+        /* One tiny 4-point evening star in open right sky */
+        int stx = cx + 14;
+        int sty = cy - 11;
+        ui_fill_rect_fast((EpdRect){ stx - 3, sty, 7, 1 }, 0x38, fb);
+        ui_fill_rect_fast((EpdRect){ stx, sty - 3, 1, 7 }, 0x38, fb);
+    } else {
+        /* Sun disc nested seamlessly behind foreground cloud */
+        int sx = cx - 7;
+        int sy = is_sunset ? (cy - 3) : (cy - 7);
+        int sr = 10;
+        uint8_t sun_fill = is_noon ? 0xEC : (is_sunset ? 0x90 : 0xBC);
+        if (is_noon) {
+            /* Subtle minimal outer ticks on upper sun rim only */
+            static const int ray_dx[4] = { -11, -5, 4, 10 };
+            static const int ray_dy[4] = { -6, -12, -12, -7 };
+            for (int r = 0; r < 4; ++r) {
+                ui_fill_rect_fast((EpdRect){ sx + ray_dx[r], sy + ray_dy[r], 2, 2 }, 0x38, fb);
+            }
+        }
+        ui_press_fill_circle_clipped(fb, sx, sy, sr, 0, sun_fill);
+        ui_press_draw_ring_clipped(fb, sx, sy, sr, 1, 0, 0x28);
     }
 
-    /* Inner collector label typography */
-    int mid_x = body.x + body.width / 2;
-    ui_text_fixed_ink_vc(fb, mid_x, body.y + 34, 15, "ẤN PHẨM NIÊM PHONG", EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
-    ui_text_fixed_vc(fb, mid_x, body.y + 62, 24, "PHONG BÌ TÀNG THƯ", EPD_DRAW_ALIGN_CENTER, false);
-    ui_press_draw_double_rule(fb, body.x + 28, body.y + 84, body.width - 56);
-
-    /* Central dark wax seal emblem */
-    int scx = mid_x;
-    int scy = body.y + body.height / 2 + 12;
-    ui_press_fill_circle_clipped(fb, scx, scy, 44, 0, UI_PRESS_INK);
-    ui_press_draw_ring_clipped(fb, scx, scy, 38, 1, 0, UI_PRESS_PAPER);
-    ui_text_fixed_vc(fb, scx, scy, tearing ? 22 : 40, tearing ? "..." : "?", EPD_DRAW_ALIGN_CENTER, true);
-
-    ui_text_fixed_ink_vc(fb, mid_x, body.y + body.height - 52, 15,
-                         tearing ? "ĐANG KHAI ẤN PHONG BÌ..." : "EX-LIBRIS · KHUNG BÌA · ĐỘC BẢN",
-                         EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
-    ui_press_draw_diamond_mark(fb, mid_x, body.y + body.height - 24, 5, UI_PRESS_BORDER);
+    /* Sculpted foreground paper-filled cloud overlapping bottom-right of sun/moon ("lồng vào nhau") */
+    static const int puffs[3][3] = {
+        { -10, 7, 7 },
+        {  -1, 4, 9 },
+        {   9, 7, 6 },
+    };
+    /* Crisp outer cloud stroke outline */
+    for (int i = 0; i < 3; ++i) {
+        ui_press_fill_circle_clipped(fb, cx + puffs[i][0], cy + puffs[i][1], puffs[i][2] + 2, 0, 0x28);
+    }
+    ui_fill_rect_fast((EpdRect){ cx - 10, cy + 5, 20, 10 }, 0x28, fb);
+    /* Crisp paper interior masking the tucked lower-right orb */
+    for (int i = 0; i < 3; ++i) {
+        ui_press_fill_circle_clipped(fb, cx + puffs[i][0], cy + puffs[i][1], puffs[i][2], 0, canvas_bg);
+    }
+    ui_fill_rect_fast((EpdRect){ cx - 10, cy + 5, 20, 8 }, canvas_bg, fb);
+    /* Soft lower cloud shade band for subtle 3D layer separation */
+    ui_fill_rect_fast((EpdRect){ cx - 11, cy + 10, 22, 3 }, 0xDC, fb);
 }
 
 void ui_press_draw_home_crest(uint8_t *fb, int cx, int cy, int r, uint8_t equipped_seal_id, bool ready_to_open) {

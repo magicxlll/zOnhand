@@ -16,18 +16,23 @@ static bool s_test_reader_active = false;
 static int s_test_battery_pct = 85;
 static bool s_test_charging = false;
 static char s_test_dir[256] = "/tmp/zonhand_zink_test";
+static bool s_storage_loaded = false;
 void zink_space_test_set_guards(bool reader_active, int battery_pct, bool charging) {
     s_test_reader_active = reader_active;
     s_test_battery_pct = battery_pct;
     s_test_charging = charging;
 }
 void zink_space_test_set_storage_dir(const char *dir) {
-    if (dir && dir[0]) snprintf(s_test_dir, sizeof(s_test_dir), "%s", dir);
+    if (dir && dir[0]) {
+        snprintf(s_test_dir, sizeof(s_test_dir), "%s", dir);
+        s_storage_loaded = false;
+    }
 }
 #else
 #include "app_content_open.h"
 #include "read_pico_pmu.h"
 #include "settings.h"
+static bool s_storage_loaded = false;
 #endif
 
 #if defined(ESP_PLATFORM) && !defined(ZONHAND_SIM) && !defined(ZONHAND_HOST_TEST)
@@ -87,6 +92,24 @@ static void ensure_buffers(void) {
             s_saved->magic = ZINK_SAVED_MAGIC;
             s_saved->version = ZINK_STRUCT_VER;
         }
+    }
+}
+
+static bool storage_ready(void) {
+#if defined(ZONHAND_HOST_TEST) || defined(ZONHAND_SIM)
+    return true;
+#else
+    struct stat st;
+    if (stat("/sdcard", &st) == 0 && S_ISDIR(st.st_mode)) return true;
+    if (stat("/flash", &st) == 0 && S_ISDIR(st.st_mode)) return true;
+    return false;
+#endif
+}
+
+static void lazy_load_if_ready(void) {
+    ensure_buffers();
+    if (!s_storage_loaded && storage_ready()) {
+        zink_space_api_init();
     }
 }
 
@@ -235,6 +258,9 @@ const char *zink_space_api_base_url(void) {
 void zink_space_api_init(void) {
     ensure_buffers();
     (void)zink_space_api_base_url();
+    if (!storage_ready()) return;
+    if (s_storage_loaded) return;
+    s_storage_loaded = true;
 
     ink_device_file_t df;
     memset(&df, 0, sizeof(df));
@@ -289,22 +315,22 @@ void zink_space_api_init(void) {
 }
 
 const zink_feed_cache_t *zink_space_feed_cache(void) {
-    ensure_buffers();
+    lazy_load_if_ready();
     return s_feed_cache;
 }
 
 const zink_outbox_queue_t *zink_space_outbox(void) {
-    ensure_buffers();
+    lazy_load_if_ready();
     return s_outbox;
 }
 
 const zink_saved_books_t *zink_space_saved_books(void) {
-    ensure_buffers();
+    lazy_load_if_ready();
     return s_saved;
 }
 
 bool zink_space_is_book_saved(const char *book_ref) {
-    ensure_buffers();
+    lazy_load_if_ready();
     if (!s_saved || !book_ref || !book_ref[0]) return false;
     for (uint16_t i = 0; i < s_saved->count; ++i) {
         if (strcmp(s_saved->books[i].book_ref, book_ref) == 0) return true;
@@ -313,7 +339,7 @@ bool zink_space_is_book_saved(const char *book_ref) {
 }
 
 bool zink_space_toggle_save_book(const char *book_ref, const char *title, const char *author) {
-    ensure_buffers();
+    lazy_load_if_ready();
     if (!s_saved || !book_ref || !book_ref[0]) return false;
 
     for (uint16_t i = 0; i < s_saved->count; ++i) {
@@ -428,7 +454,7 @@ static bool enqueue_post_internal(zink_post_kind_t kind, const char *title, cons
                                   zink_post_book_status_t status, const char *quote_text,
                                   const char *commentary, const char *display_name,
                                   const char *idem_key_opt) {
-    ensure_buffers();
+    lazy_load_if_ready();
     if (!s_outbox || !title || !title[0]) return false;
     if (kind == ZINK_POST_QUOTE) {
         if (!zink_validate_quote(quote_text)) return false;
@@ -497,7 +523,7 @@ bool zink_space_enqueue_quote_post(const char *title, const char *author, const 
 }
 
 bool zink_space_enqueue_like(const char *post_id, bool like) {
-    ensure_buffers();
+    lazy_load_if_ready();
     if (!s_outbox || !post_id || !post_id[0]) return false;
 
     if (s_feed_cache) {
@@ -538,7 +564,7 @@ bool zink_space_enqueue_like(const char *post_id, bool like) {
 }
 
 bool zink_space_enqueue_reaction(const char *post_id, zink_post_reaction_t reaction) {
-    ensure_buffers();
+    lazy_load_if_ready();
     if (!s_outbox || !post_id || !post_id[0]) return false;
 
     if (s_feed_cache) {
@@ -572,7 +598,7 @@ bool zink_space_enqueue_reaction(const char *post_id, zink_post_reaction_t react
 }
 
 bool zink_space_enqueue_report(const char *post_id, const char *reason) {
-    ensure_buffers();
+    lazy_load_if_ready();
     if (!s_outbox || !post_id || !post_id[0]) return false;
 
     char idem[64];
@@ -593,7 +619,7 @@ bool zink_space_enqueue_report(const char *post_id, const char *reason) {
 }
 
 bool zink_space_enqueue_delete(const char *post_id) {
-    ensure_buffers();
+    lazy_load_if_ready();
     if (!s_outbox || !post_id || !post_id[0]) return false;
 
     if (s_feed_cache) {
@@ -858,7 +884,7 @@ static void url_encode_param(const char *src, char *dst, size_t cap) {
 zink_sync_status_t zink_space_sync_and_fetch(zink_feed_mode_t mode, const char *category_opt,
                                              const char *cursor, const char *book_ref_filter,
                                              bool fetch_feed) {
-    ensure_buffers();
+    lazy_load_if_ready();
     zink_sync_status_t st;
     memset(&st, 0, sizeof(st));
 
@@ -1028,7 +1054,7 @@ zink_sync_status_t zink_space_sync_and_fetch(zink_feed_mode_t mode, const char *
 }
 
 size_t zink_space_book_posts(const char *book_ref, zink_book_post_t *out, size_t max_out) {
-    ensure_buffers();
+    lazy_load_if_ready();
     if (!s_feed_cache || !book_ref || !book_ref[0] || !out || max_out == 0) return 0;
     size_t n = 0;
     for (uint16_t i = 0; i < s_feed_cache->count && n < max_out; ++i) {

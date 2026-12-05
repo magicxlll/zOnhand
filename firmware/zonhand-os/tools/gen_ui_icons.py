@@ -122,6 +122,8 @@ COMMON_ICONS = (
     # ---- Phosphor Icons (MIT): Bottom Nav, Library, Reading, Achievements (Fill + Duotone) ----
     "ph-house-duotone",
     "ph-house-fill",
+    "ph-lamp-duotone",
+    "ph-lamp-fill",
     "ph-books-duotone",
     "ph-books-fill",
     "ph-compass-duotone",
@@ -689,6 +691,7 @@ def render_icon(name: str) -> Image.Image:
             if eff_alpha < 0.999:
                 layer = layer.point(lambda v, a=eff_alpha: int(round(v * a)))
             canvas = ImageChops.lighter(canvas, layer)
+            draw = ImageDraw.Draw(canvas)
 
         if elem_stroke != "none":
             sw = float(attrs.get("stroke-width", stroke_width))
@@ -812,6 +815,12 @@ def main() -> None:
             raise SystemExit('missing vendored sources: ' + ', '.join(missing))
         masks = {name: pack_4bpp(render_icon(name)) for name in ICONS}
         emit_header(masks)
+        if board == "metalio47":
+            text_hdr = HEADER.read_text(encoding="utf-8")
+            (ROOT / "main/assets/ui_icons.h").write_text(text_hdr, encoding="utf-8")
+            sim_hdr = ROOT.parents[1] / "sim/zonhand-sim/include/ui_icons.h"
+            if sim_hdr.parent.is_dir():
+                sim_hdr.write_text(text_hdr, encoding="utf-8")
         emit_preview(masks)
         print(f"{HEADER.relative_to(ROOT)}: {len(masks)} icons, "
               f"{len(masks) * len(next(iter(masks.values())))} bytes of mask data")

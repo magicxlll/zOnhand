@@ -529,8 +529,8 @@ void vTaskDelay(uint32_t ticks) {
             } else if (s_test_frame == 68) {
                 sim_save_screen_bmp("build/qa/10_blind_bag.bmp");
             } else if (s_test_frame == 72) {
-                printf("[Test] 1c. Pulling Phong Bì Tàng Thư (60 Mực)...\n");
-                schedule_injected_tap(342, 815, 2); /* Khai Ấn button */
+                printf("[Test] 1c. Pulling Phong Thư Khai Ấn (60 Mực)...\n");
+                schedule_injected_tap(342, 625, 2); /* Khai Ấn button */
             } else if (s_test_frame == 80) {
                 schedule_injected_tap(342, 500, 2); /* Complete reveal immediately */
             } else if (s_test_frame == 88) {
@@ -610,7 +610,7 @@ void vTaskDelay(uint32_t ticks) {
                 schedule_injected_tap(474, 1150, 2); /* Slot 3: Mực */
             } else if (s_test_frame == 492) {
                 sim_save_screen_bmp("build/qa/21_ink_space_feed.bmp");
-                schedule_injected_tap(435, 444, 2); /* Card 0 Detail (Cảm nhận) */
+                schedule_injected_tap(435, 392, 2); /* Card 0 Detail (Cảm nhận) */
             } else if (s_test_frame == 508) {
                 sim_save_screen_bmp("build/qa/22_ink_space_detail.bmp");
                 schedule_injected_tap(68, 111, 2); /* Back to Feed */
@@ -679,7 +679,7 @@ void vTaskDelay(uint32_t ticks) {
                 schedule_injected_tap(474, 1150, 2); /* Slot 3: Phím Nổi Mực */
             } else if (s_test_frame == 886) {
                 sim_save_screen_bmp("build/qa/28_tactile_ink_feed.bmp");
-                schedule_injected_tap(435, 444, 2); /* Card 0 Detail */
+                schedule_injected_tap(435, 392, 2); /* Card 0 Detail */
             } else if (s_test_frame == 902) {
                 sim_save_screen_bmp("build/qa/29_tactile_ink_detail.bmp");
                 schedule_injected_tap(78, 1150, 2); /* Slot 0: Home -> tap Hero [TTS] keycap */

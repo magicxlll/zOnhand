@@ -6,12 +6,13 @@
 
 Hệ thống thiết kế độc bản (**single source of truth**) cho `zOnhand OS` trên máy đọc sách **Metalio E-Ink 4 Plus (`684×1216`, 4bpp 16 tông xám `0x00..0xF0`)**. Tinh giản tối đa các đường kẻ thừa và thanh tiến độ rậm rạp, cá nhân hóa lời chào theo tên chủ thiết bị, căn giữa toàn bộ tên sách trong bìa cũng như dưới Hero, và dựng 3 bìa sách đọc gần nhất theo **hình thang phối cảnh 3D chuẩn mực**.
 
-## Clean Broadsheet Home (`app_dashboard.c`, `y = 66..1084`)
+## Clean Broadsheet Home (`app_dashboard.c`, `y = 66..1084`) & `v0.0.5` Updates
 1. **Asymmetric Header Không Kẻ Thừa (`y = 66..224`):**
-   - **Trái (`x=36..218`):** Ngày tháng (`13px`) + Lời chào 3 dòng cỡ lớn theo thời gian trong ngày và **tên chủ thiết bị** lấy từ `app_settings_device_name()` (*"Chào / buổi sáng | trưa | chiều | tối, / \<Tên\>."*, mặc định *"bạn."* nếu chưa đặt). Đã **loại bỏ** dòng số ấn bản (`SỐ XXX · TẠP CHÍ ĐỌC`).
-   - **Phải Trên (`x=238..648, y=70..140`):** Lịch đọc 7 ngày gọn (`T2..CN`) có ô đóng khung ngày hôm nay; **loại bỏ** đường kẻ ngang phân cách giữa lịch và trích dẫn.
-   - **Phải Dưới (`x=238..648, y=150..224`):** Danh ngôn chạm-để-đổi thoáng nhẹ **không khung viền, không nền xám, không vạch đứng dày bên trái** (`— Tác giả · Chạm đổi câu`).
-   - **Loại bỏ** kẻ đôi báo in toàn bề rộng bên dưới Header (`y=232`), thay bằng khoảng trắng phân nhịp.
+   - **Trái (`x=36..208`):** Ngày tháng (`13px`) + Lời chào 3 dòng cỡ lớn theo thời gian trong ngày và **tên chủ thiết bị** lấy từ `app_settings_device_name()` (*"Chào / buổi sáng | trưa | chiều | tối, / \<Tên\>."*, mặc định *"bạn."* nếu chưa đặt). Đã **loại bỏ** dòng số ấn bản (`SỐ XXX · TẠP CHÍ ĐỌC`).
+   - **Khoảng đệm Lời chào & Lịch (`ui_press_draw_time_sky_emblem`):** Biểu tượng bầu trời theo giờ (mặt trời sáng/trưa/chiều hoặc trăng khuyết tối + sao nhỏ lồng sau đám mây nền giấy) đặt tự nhiên ở khoảng trống giữa Lời chào và Lịch (hỗ trợ cả **Mực Giấy** & **Phím Nổi**).
+   - **Phải Trên (`x=252..648, y=70..140`):** Lịch đọc 7 ngày gọn (`T2..CN`) có ô đóng khung ngày hôm nay; **loại bỏ** đường kẻ ngang phân cách giữa lịch và trích dẫn.
+   - **Phải Dưới (`x=252..648, y=150..224`):** Danh ngôn chạm-để-đổi thoáng nhẹ **không khung viền, không nền xám, không vạch đứng dày bên trái** (`— Tác giả · Chạm đổi câu`).
+   - **Vạch ngăn mảnh xám (`y=234` Mực Giấy / `y=152` Phím Nổi):** Đường kẻ `1px` `UI_PRESS_RULE_LIGHT` / `UI_PRESS_MUTED` tách nhẹ vùng Header/Lịch phía trên khỏi bìa Hero lớn phía dưới.
 2. **Sân Khấu Hero 62% & Thư Phòng Telemetry 38% (`y = 246..842`):**
    - **Trái (`x=36..438`):**
      - Ảnh bìa **Hero khổng lồ `344×478px`** (`x=63, y=248`) sạch gọn không góc ngoặc (`⌜ ⌝ ⌞ ⌟`), không bóng đổ nặng, không khung kép trang trí (chỉ áp khung sưu tập khi người dùng chủ động trang bị SR/SSR từ Tàng Thư).
@@ -44,9 +45,9 @@ Hệ thống thiết kế độc bản (**single source of truth**) cho `zOnhand
 | `--color-charcoal` | `UI_PRESS_CHARCOAL` (`0x20`) | `2` | `oklch(0.20 0 0)` (`#202020`) | Nhấn CTA chính, tab đang chọn, bìa tối |
 | `--color-ink` | `UI_PRESS_INK` (`0x00`) | `0` | `oklch(0.00 0 0)` (`#000000`) | Chữ chính, masthead, đường kẻ đôi chính, mốc active |
 
-## Quy Chuẩn Kho Icon 4 Nhóm E-Ink (`tools/gen_ui_icons.py`, 98 masks)
+## Quy Chuẩn Kho Icon 4 Nhóm E-Ink (`tools/gen_ui_icons.py`, 100 masks)
 - **Lucide (`lucide/`):** Thanh trạng thái (`ui_nav_status` — Pin/sạc `zap`, Wi-Fi, Bluetooth, Giờ) ở ~297 PPI.
-- **Phosphor (`phosphor/`, `Fill` & `Duotone` 2 tông xám `0.36`):** Thanh điều hướng dưới cùng (`ui_nav.c` — 5 tab: **`Bàn Đọc`**, **`Tủ Sách`**, **`Khám Phá`**, **`Mực`** (Không Gian Mực — `UI_ICON_PH_DROP_*`), **`Hệ Thống`**, active dùng `Fill` + khung 2 góc `"L"`, inactive dùng `Duotone`; `Kho Tệp` truy cập qua `Tủ Sách -> Tile 0`), nút Hero, Phòng Nghe TTS (`PH_HEADPHONES_DUOTONE`), Tủ Sách & Đánh dấu (`PH_BOOKS_DUOTONE`, `PH_BOOKMARK_SIMPLE_*`), Không Gian Mực (`PH_FEATHER_*`, `PH_HEART_*`, `PH_QUOTES_*`).
+- **Phosphor (`phosphor/`, `Fill` & `Duotone` 2 tông xám `0.36`):** Thanh điều hướng dưới cùng (`ui_nav.c` — 5 tab: **`Bàn Đọc`** dùng Đèn Bàn `UI_ICON_PH_LAMP_*`, **`Tủ Sách`**, **`Khám Phá`**, **`Mực`** (Không Gian Mực — `UI_ICON_PH_DROP_*`), **`Hệ Thống`**, active dùng `Fill` + khung 2 góc `"L"`, inactive dùng `Duotone`; `Kho Tệp` truy cập qua `Tủ Sách -> Tile 0`), nút Hero, Phòng Nghe TTS (`PH_HEADPHONES_DUOTONE`), Tủ Sách & Đánh dấu (`PH_BOOKS_DUOTONE`, `PH_BOOKMARK_SIMPLE_*`), Không Gian Mực (`PH_FEATHER_*`, `PH_HEART_*`, `PH_QUOTES_*`).
 - **Tabler (`tabler/`):** Menu cài đặt chi tiết (`app_device_settings.c`), bảng công cụ đọc sách (`app_book.c`), Quick Menu (`ui_quick_menu.c`), Trợ Lý Đọc AI (`TB_SPARKLES`), Không Gian Mực (`TB_FLAG`, `TB_TRASH`, `TB_SEND`), Kho Tệp & Khám Phá.
 - **Pixelarticons (`pixelarticons/`, Nearest-Neighbor 1-bit không AA, `ui_icon_is_pixelart()`):** Hộp thoại nguồn (`ui_power_dialog.c`), huy hiệu khóa (`ui_lock_feedback.c`), thông báo tiết kiệm pin / cảnh báo (`PX_POWER`, `PX_RELOAD`, `PX_CLOSE`, `PX_LOCK`, `PX_MOON`, `PX_BATTERY_CHARGING`, `PX_ALERT`, `PX_CHECK`).
 
@@ -74,6 +75,8 @@ Hệ thống thiết kế độc bản (**single source of truth**) cho `zOnhand
   - Hỗ trợ song song cả **Mực Giấy** (Editorial Broadsheet, vạch dọc nhấn trích dẫn `3px`, thẻ mở nền trắng, hairline phân cách) và **Phím Nổi** (Tactile Mechanical Deck, thẻ bóng cứng `3px`, dải chéo Ben-Day/stripe trên tin trích dẫn, keycap CTA, nhãn gạch đầu mục `ui_tactile_draw_section_header`).
   - 5 chế độ bảng tin (`Mới | Yêu thích | Ngẫu nhiên | Chủ đề | Đã lưu`), 2 loại tin (`Tin sách` & `Tin trích dẫn`), Trang Tác Phẩm (`INK_VIEW_BOOK`), Chi tiết + 3 phản hồi đóng (`Muốn đọc | Đã đọc | Cảm ơn` — không bình luận mở), Soạn thảo + Xem trước bắt buộc + Bàn phím (`INK_VIEW_COMPOSE*`), và Quyền riêng tư & Hộp gửi ngoại tuyến (`INK_VIEW_IDENTITY`).
   - **Privacy-First & Offline-First:** Zero hồ sơ người dùng / zero tìm người / zero theo dõi / zero DM (`404` trên API), `bookmark` sách chỉ lưu trên máy, mặc định `drifting_alias`, cảnh báo bắt buộc ở chế độ `fixed_alias`, khóa đồng bộ khi đang đọc sách hoặc pin `<10%`.
+  - **Hallmark Polish (`v0.0.5`):** Mọi nút chọn (`Chia sẻ` header, `♥ N`, `Đã lưu`/`Lưu sách`, `Cảm nhận`, `Cùng sách ›`, chip chủ đề, `← Trước`/`Sau →` & trang chi tiết) đều bỏ viền bo tròn và bỏ fill đen; hàng tác vụ căn cùng chân với `[TRÍCH DẪN]`, khung quote feed & detail co gọn vừa nội dung thực.
+- **Hộp Kho Báu (`v0.0.5`, đổi tên từ `Thư Phòng Tàng Thư`):** Phong bì Khai Ấn kiểu thư Châu Âu kèm dấu triện sáp nổi (`ui_press_draw_blind_bag()`), mọi ô chưa mở (Lõi 100, `#20`, Mở rộng `.zpk`) được niêm phong sau `ui_press_draw_mystery_envelope()`, lược bỏ câu chữ rườm rà và thu gọn ghi chú đáy còn 3 dòng.
 - **Trình Đọc `Chia sẻ Mực` (`app_book.c`, `READER_PANEL_SHARE_INK`):**
   - Thanh công cụ dưới cùng mở rộng thành 3 nút `Nghe TTS | Hỏi AI | Chia sẻ Mực`.
   - Bảng sheet chia sẻ 2 tab (**`Chia sẻ Sách`** | **`Trích dẫn hay`**) rút câu trích văn học thực từ trang đang mở (`extract_page_quote_candidates`), đọc tên sách sạch (`Dế Mèn Phiêu Lưu Ký`), **không gọi mạng trong lúc đọc**: cho phép đẩy nhanh vào Hộp gửi ngoại tuyến (`zink_space_enqueue_*`) hoặc chuyển sang `app_ink_space` biên tập trước khi đăng.

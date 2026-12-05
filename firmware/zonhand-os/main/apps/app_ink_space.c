@@ -365,79 +365,103 @@ static EpdRect mode_bar_rect(void)     { return (EpdRect){ 36, 158, 612, 46 }; }
 static EpdRect cat_bar_rect(void)      { return (EpdRect){ 36, 210, 612, 40 }; }
 
 static EpdRect feed_card_rect(int slot, bool cat_open) {
-    int y0 = cat_open ? 258 : 216;
-    int h = cat_open ? 240 : 254;
+    int y0 = cat_open ? 262 : 216;
+    int h = cat_open ? 214 : 222;
     int gap = cat_open ? 10 : 12;
     return (EpdRect){ 36, y0 + slot * (h + gap), 612, h };
 }
 
-static EpdRect feed_pager_prev_rect(void) { return (EpdRect){ 36, 1026, 136, 54 }; }
-static EpdRect feed_pager_next_rect(void) { return (EpdRect){ 512, 1026, 136, 54 }; }
+static EpdRect feed_pager_prev_rect(void) { return (EpdRect){ 36, 996, 156, 48 }; }
+static EpdRect feed_pager_next_rect(void) { return (EpdRect){ 492, 996, 156, 48 }; }
 
-/* Card internal hitboxes */
-static EpdRect post_book_hit_rect(EpdRect card)   { return (EpdRect){ card.x + 8, card.y + 10, 106, card.height - 62 }; }
-static EpdRect post_title_hit_rect(EpdRect card)  { return (EpdRect){ card.x + 116, card.y + 34, card.width - 126, 36 }; }
-static EpdRect post_heart_hit_rect(EpdRect card)  { return (EpdRect){ card.x + 114, card.y + card.height - 48, 88, 44 }; }
-static EpdRect post_save_hit_rect(EpdRect card)   { return (EpdRect){ card.x + 208, card.y + card.height - 48, 128, 44 }; }
-static EpdRect post_detail_hit_rect(EpdRect card) { return (EpdRect){ card.x + 342, card.y + card.height - 48, 114, 44 }; }
-static EpdRect post_book_btn_rect(EpdRect card)   { return (EpdRect){ card.x + 462, card.y + card.height - 48, 136, 44 }; }
+static int post_action_top_y(EpdRect card, bool is_quote, bool tactile) {
+    int top_pad = (tactile && is_quote) ? 24 : 12;
+    return card.y + top_pad + 146;
+}
 
-/* ---- Dual-Theme Micro-Helpers ---- */
+/* Card internal hitboxes (all >= 44px touch height) */
+static EpdRect post_book_hit_rect(EpdRect card)   { return (EpdRect){ card.x + 8, card.y + 8, 104, 136 }; }
+static EpdRect post_title_hit_rect(EpdRect card)  { return (EpdRect){ card.x + 114, card.y + 28, card.width - 128, 36 }; }
+static EpdRect post_heart_hit_rect(EpdRect card, bool is_quote, bool tactile) {
+    return (EpdRect){ card.x + 112, post_action_top_y(card, is_quote, tactile) - 8, 84, 44 };
+}
+static EpdRect post_save_hit_rect(EpdRect card, bool is_quote, bool tactile) {
+    return (EpdRect){ card.x + 202, post_action_top_y(card, is_quote, tactile) - 8, 124, 44 };
+}
+static EpdRect post_detail_hit_rect(EpdRect card, bool is_quote, bool tactile) {
+    return (EpdRect){ card.x + 332, post_action_top_y(card, is_quote, tactile) - 8, 118, 44 };
+}
+static EpdRect post_book_btn_rect(EpdRect card, bool is_quote, bool tactile) {
+    return (EpdRect){ card.x + 456, post_action_top_y(card, is_quote, tactile) - 8, 144, 44 };
+}
+
+static int count_wrapped_lines(int px, const char *text, int max_w, int max_lines) {
+    if (!text || !text[0] || max_w <= 20 || max_lines <= 0) return 0;
+    const char *p = text;
+    int lines = 0;
+    for (int line = 0; line < max_lines && *p; ++line) {
+        char line_buf[280];
+        size_t i = 0, best_len = 0;
+        while (p[i] && i + 4 < sizeof(line_buf)) {
+            if (p[i] == '\n' || p[i] == '\r') { best_len = i; break; }
+            size_t cb = utf8_cp_bytes((unsigned char)p[i]);
+            if (strnlen(p + i, cb) < cb) break;
+            memcpy(line_buf + i, p + i, cb);
+            i += cb;
+            line_buf[i] = '\0';
+            if (ui_text_fixed_width_px(px, line_buf) > max_w) {
+                if (best_len == 0) best_len = (i > cb) ? (i - cb) : i;
+                break;
+            }
+            if (p[i] == '\0' || p[i] == ' ' || p[i] == '\n' || p[i] == '\r') best_len = i;
+            else if (best_len == 0) best_len = i;
+        }
+        if (best_len == 0) best_len = i;
+        p += best_len;
+        while (*p == ' ' || *p == '\r' || *p == '\n') ++p;
+        ++lines;
+    }
+    return lines;
+}
+
+/* ---- Borderless Editorial Button Helper (Zero outer borders & zero solid black fill) ---- */
+
+static void draw_ink_editorial_control(uint8_t *fb, EpdRect r, const char *label,
+                                       int icon_id, bool active, bool underline,
+                                       bool enabled, int px, enum EpdFontFlags align) {
+    uint8_t fg = !enabled ? UI_PRESS_MUTED : (active ? UI_PRESS_INK : UI_PRESS_CHARCOAL);
+    int cy = r.y + r.height / 2;
+    int tw = (label && label[0]) ? ui_text_fixed_width_px(px, label) : 0;
+    bool has_icon = (icon_id >= 0 && icon_id < UI_ICON_COUNT);
+    int isz = (px >= 18) ? 20 : 18;
+    int gap = (has_icon && tw > 0) ? 6 : 0;
+    int total_w = (has_icon ? isz : 0) + gap + tw;
+    int sx = r.x;
+    if (align == EPD_DRAW_ALIGN_CENTER) sx = r.x + (r.width - total_w) / 2;
+    else if (align == EPD_DRAW_ALIGN_RIGHT) sx = r.x + r.width - total_w;
+
+    int cur_x = sx;
+    if (has_icon) {
+        ui_draw_icon(fb, cur_x + isz / 2, cy, isz, (ui_icon_t)icon_id, fg);
+        cur_x += isz + gap;
+    }
+    if (label && label[0]) {
+        ui_text_fixed_ink_vc(fb, cur_x, cy, px, label, EPD_DRAW_ALIGN_LEFT, fg);
+        if (active && enabled) {
+            ui_text_fixed_ink_vc(fb, cur_x + 1, cy, px, label, EPD_DRAW_ALIGN_LEFT, fg);
+        }
+    }
+    if (underline && enabled && total_w > 6) {
+        ui_fill_rect_fast((EpdRect){ sx, cy + px / 2 + 5, total_w, 2 }, UI_PRESS_INK, fb);
+    }
+}
 
 static void draw_theme_pill_or_chip(uint8_t *fb, EpdRect r, const char *label,
                                     int icon_id, bool active, bool primary_btn) {
-    if (ui_theme_is_tactile()) {
-        if (primary_btn) {
-            ui_tactile_draw_keycap_btn(fb, r, label, icon_id, active, false);
-        } else {
-            ui_tactile_draw_shadow_box(fb, r, UI_TACTILE_RADIUS_SM,
-                                       active ? UI_TACTILE_INK : UI_TACTILE_PAPER,
-                                       2, 2, false);
-            if (icon_id >= 0 && icon_id < UI_ICON_COUNT && label && label[0]) {
-                int tw = ui_text_fixed_width_px(15, label);
-                int total_w = 20 + 6 + tw;
-                int sx = r.x + (r.width - total_w) / 2;
-                ui_draw_icon(fb, sx + 10, r.y + r.height / 2, 20, (ui_icon_t)icon_id,
-                             active ? UI_TACTILE_PAPER : UI_TACTILE_INK);
-                ui_text_fixed_ink_vc(fb, sx + 26, r.y + r.height / 2, 15, label,
-                                     EPD_DRAW_ALIGN_LEFT, active ? UI_TACTILE_PAPER : UI_TACTILE_INK);
-            } else if (icon_id >= 0 && icon_id < UI_ICON_COUNT) {
-                ui_draw_icon(fb, r.x + r.width / 2, r.y + r.height / 2, 22, (ui_icon_t)icon_id,
-                             active ? UI_TACTILE_PAPER : UI_TACTILE_INK);
-            } else if (label && label[0]) {
-                ui_text_fixed_ink_vc(fb, r.x + r.width / 2, r.y + r.height / 2, 15, label,
-                                     EPD_DRAW_ALIGN_CENTER, active ? UI_TACTILE_PAPER : UI_TACTILE_INK);
-            }
-        }
-        return;
-    }
-
-    /* Mực Giấy: clean editorial button or borderless action stamp */
-    if (primary_btn) {
-        ui_press_draw_btn(fb, r, label, icon_id, active);
-        return;
-    }
-    if (active) {
-        ui_fill_round_rect(fb, r, UI_PRESS_RADIUS_SM, UI_PRESS_WASH);
-        ui_draw_round_rect(fb, r, UI_PRESS_RADIUS_SM, UI_PRESS_INK);
-    }
-    uint8_t fg = active ? UI_PRESS_INK : UI_PRESS_CHARCOAL;
-    if (icon_id >= 0 && icon_id < UI_ICON_COUNT && label && label[0]) {
-        int tw = ui_text_fixed_width_px(15, label);
-        int total_w = 20 + 6 + tw;
-        int sx = r.x + (r.width - total_w) / 2;
-        ui_draw_icon(fb, sx + 10, r.y + r.height / 2, 20, (ui_icon_t)icon_id, fg);
-        ui_text_fixed_ink_vc(fb, sx + 26, r.y + r.height / 2, 15, label,
-                             EPD_DRAW_ALIGN_LEFT, fg);
-    } else if (icon_id >= 0 && icon_id < UI_ICON_COUNT) {
-        ui_draw_icon(fb, r.x + r.width / 2, r.y + r.height / 2, 22, (ui_icon_t)icon_id, fg);
-    } else if (label && label[0]) {
-        ui_text_fixed_ink_vc(fb, r.x + r.width / 2, r.y + r.height / 2, 15, label,
-                             EPD_DRAW_ALIGN_CENTER, fg);
-    }
-    if (active) {
-        ui_fill_rect_fast((EpdRect){ r.x + 12, r.y + r.height - 4, r.width - 24, 2 }, UI_PRESS_INK, fb);
-    }
+    /* Hallmark Mực Giấy & Phím Nổi Ink Space: clean borderless controls without outer boxes */
+    int px = (r.height >= 48 && primary_btn) ? 17 : 15;
+    draw_ink_editorial_control(fb, r, label, icon_id, active, active && primary_btn, true, px,
+                               EPD_DRAW_ALIGN_CENTER);
 }
 
 static void draw_post_card(uint8_t *fb, EpdRect card, const zink_book_post_t *p, bool last_on_page) {
@@ -445,6 +469,10 @@ static void draw_post_card(uint8_t *fb, EpdRect card, const zink_book_post_t *p,
     const bool tactile = ui_theme_is_tactile();
     const bool is_quote = (p->post_kind == ZINK_POST_QUOTE && p->quote_text[0] != '\0');
     const bool saved = zink_space_is_book_saved(p->book_ref);
+
+    int top_pad = (tactile && is_quote) ? 24 : 12;
+    int action_y = post_action_top_y(card, is_quote, tactile);
+    int foot_y = action_y + 28;
 
     if (tactile) {
         ui_tactile_draw_shadow_box(fb, card, UI_TACTILE_RADIUS_LG, UI_TACTILE_PAPER, 3, 3, false);
@@ -455,17 +483,17 @@ static void draw_post_card(uint8_t *fb, EpdRect card, const zink_book_post_t *p,
     } else {
         ui_fill_rect_fast(card, UI_PRESS_PAPER, fb);
         if (is_quote) {
-            /* Subtle vertical editorial bar along left margin for quote posts */
-            ui_fill_rect_fast((EpdRect){ card.x, card.y + 10, 3, card.height - 20 }, UI_PRESS_INK, fb);
+            /* Vertical editorial rule anchored from top pad down to exact shared foot with TRÍCH DẪN & action row */
+            ui_fill_rect_fast((EpdRect){ card.x, card.y + top_pad, 3, foot_y - (card.y + top_pad) },
+                              UI_PRESS_INK, fb);
         }
         if (!last_on_page) {
             ui_hairline(fb, card.y + card.height + 5, card.x, card.width, UI_PRESS_RULE_LIGHT);
         }
     }
 
-    int top_pad = (tactile && is_quote) ? 24 : 14;
     /* Left Bookplate Cover */
-    EpdRect cov = { card.x + 14, card.y + top_pad, 88, 128 };
+    EpdRect cov = { card.x + 14, card.y + top_pad, 86, 120 };
     ui_press_draw_book_cover(fb, cov, p->title_snapshot,
                              p->author_snapshot[0] ? p->author_snapshot : "Mực",
                              ui_press_hash_str(p->book_ref));
@@ -473,8 +501,8 @@ static void draw_post_card(uint8_t *fb, EpdRect card, const zink_book_post_t *p,
         ui_draw_round_rect(fb, cov, UI_PRESS_RADIUS_SM, UI_PRESS_BORDER);
     }
 
-    /* Status stamp underneath cover */
-    EpdRect st_chip = { cov.x, cov.y + cov.height + 8, cov.width, 24 };
+    /* Status stamp underneath cover (bottom of TRÍCH DẪN aligns flush with action row at foot_y) */
+    EpdRect st_chip = { cov.x, cov.y + cov.height + 6, cov.width, 22 };
     const char *st_lbl = (p->status == ZINK_BOOK_STATUS_FINISHED) ? "ĐÃ ĐỌC" : "ĐANG ĐỌC";
     if (p->status == ZINK_BOOK_STATUS_FINISHED) {
         ui_fill_round_rect(fb, st_chip, 4, UI_PRESS_CHARCOAL);
@@ -485,8 +513,8 @@ static void draw_post_card(uint8_t *fb, EpdRect card, const zink_book_post_t *p,
         ui_text_fixed_ink_vc(fb, st_chip.x + st_chip.width / 2, st_chip.y + st_chip.height / 2,
                              12, st_lbl, EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
     }
-    if (is_quote && card.height >= 236) {
-        EpdRect q_chip = { cov.x, st_chip.y + 28, cov.width, 22 };
+    if (is_quote) {
+        EpdRect q_chip = { cov.x, st_chip.y + 24, cov.width, 22 };
         ui_fill_rect_fast(q_chip, UI_PRESS_WASH, fb);
         ui_draw_round_rect(fb, q_chip, 3, UI_PRESS_MUTED);
         ui_text_fixed_ink_vc(fb, q_chip.x + q_chip.width / 2, q_chip.y + q_chip.height / 2,
@@ -494,8 +522,8 @@ static void draw_post_card(uint8_t *fb, EpdRect card, const zink_book_post_t *p,
     }
 
     /* Right Broadsheet Content Column */
-    int rx = card.x + 116;
-    int rw = card.width - 130;
+    int rx = card.x + 114;
+    int rw = card.width - 128;
 
     char ago[24];
     format_relative_time(p->created_at_s, ago, sizeof(ago));
@@ -521,28 +549,21 @@ static void draw_post_card(uint8_t *fb, EpdRect card, const zink_book_post_t *p,
     } else {
         strlcpy(title_author, p->title_snapshot, sizeof(title_author));
     }
-    fit_line_ellipsis(title_author, sizeof(title_author), 21, rw);
-    ui_text_fixed_vc(fb, rx, card.y + top_pad + 34, 21, title_author,
+    fit_line_ellipsis(title_author, sizeof(title_author), 20, rw);
+    ui_text_fixed_vc(fb, rx, card.y + top_pad + 34, 20, title_author,
                      EPD_DRAW_ALIGN_LEFT, false);
 
-    int body_y = card.y + top_pad + 52;
-    int body_bottom = card.y + card.height - 52;
-
+    int body_y = card.y + top_pad + 54;
     if (is_quote) {
-        int qh = (p->commentary[0] && body_bottom - body_y >= 112) ? 74 : (body_bottom - body_y - 6);
+        int q_lines = count_wrapped_lines(17, p->quote_text, rw - 42, 2);
+        int qh = (q_lines >= 2) ? 56 : 36;
         EpdRect qbox = { rx, body_y, rw, qh };
-        if (tactile) {
-            ui_fill_round_rect(fb, qbox, 4, UI_TACTILE_CANVAS);
-            ui_draw_round_rect(fb, qbox, 4, UI_TACTILE_BORDER);
-            ui_fill_rect_fast((EpdRect){ qbox.x + 2, qbox.y + 4, 4, qbox.height - 8 }, UI_TACTILE_INK, fb);
-        } else {
-            ui_fill_round_rect(fb, qbox, 4, UI_PRESS_WASH);
-            ui_fill_rect_fast((EpdRect){ qbox.x, qbox.y + 4, 3, qbox.height - 8 }, UI_PRESS_INK, fb);
-        }
+        ui_fill_round_rect(fb, qbox, 4, tactile ? UI_TACTILE_CANVAS : UI_PRESS_WASH);
+        ui_fill_rect_fast((EpdRect){ qbox.x, qbox.y + 4, 3, qbox.height - 8 }, UI_PRESS_INK, fb);
         ui_draw_icon(fb, qbox.x + 18, qbox.y + 18, 18, UI_ICON_PH_QUOTES_FILL, UI_PRESS_MUTED);
         draw_wrapped_text(fb, (EpdRect){ qbox.x + 32, qbox.y + 6, qbox.width - 42, qbox.height - 10 },
                           17, p->quote_text, 2, UI_PRESS_INK);
-        if (p->commentary[0] && body_bottom - (qbox.y + qbox.height) >= 26) {
+        if (p->commentary[0] && (action_y - (qbox.y + qbox.height)) >= 24) {
             char note[180];
             strlcpy(note, p->commentary, sizeof(note));
             fit_line_ellipsis(note, sizeof(note), 15, rw);
@@ -551,21 +572,28 @@ static void draw_post_card(uint8_t *fb, EpdRect card, const zink_book_post_t *p,
         }
     } else {
         ui_press_draw_quote_glyph(fb, rx, body_y + 4, UI_PRESS_MUTED);
-        draw_wrapped_text(fb, (EpdRect){ rx + 24, body_y + 2, rw - 26, body_bottom - body_y },
+        draw_wrapped_text(fb, (EpdRect){ rx + 24, body_y + 2, rw - 26, action_y - body_y - 4 },
                           18, p->commentary, 3, UI_PRESS_CHARCOAL);
     }
 
-    /* Action Strip (all targets >= 44px height) */
+    /* Borderless Editorial Action Row aligned flush at foot_y with [TRÍCH DẪN] */
     char like_lbl[24];
     snprintf(like_lbl, sizeof(like_lbl), "%d", (int)p->like_count);
-    draw_theme_pill_or_chip(fb, post_heart_hit_rect(card), like_lbl,
-                            p->liked_by_me ? UI_ICON_PH_HEART_FILL : UI_ICON_PH_HEART_DUOTONE,
-                            p->liked_by_me, false);
-    draw_theme_pill_or_chip(fb, post_save_hit_rect(card), saved ? "Đã lưu" : "Lưu sách",
-                            saved ? UI_ICON_PH_BOOKMARK_SIMPLE_FILL : UI_ICON_PH_BOOKMARK_SIMPLE_DUOTONE,
-                            saved, false);
-    draw_theme_pill_or_chip(fb, post_detail_hit_rect(card), "Cảm nhận", UI_PRESS_ICON_NONE, false, false);
-    draw_theme_pill_or_chip(fb, post_book_btn_rect(card), "Cùng sách ›", UI_PRESS_ICON_NONE, false, false);
+    EpdRect r_heart  = { card.x + 114, action_y, 78, 28 };
+    EpdRect r_save   = { card.x + 202, action_y, 118, 28 };
+    EpdRect r_detail = { card.x + 334, action_y, 110, 28 };
+    EpdRect r_book   = { card.x + 458, action_y, 140, 28 };
+
+    draw_ink_editorial_control(fb, r_heart, like_lbl,
+                               p->liked_by_me ? UI_ICON_PH_HEART_FILL : UI_ICON_PH_HEART_DUOTONE,
+                               p->liked_by_me, false, true, 15, EPD_DRAW_ALIGN_LEFT);
+    draw_ink_editorial_control(fb, r_save, saved ? "Đã lưu" : "Lưu sách",
+                               saved ? UI_ICON_PH_BOOKMARK_SIMPLE_FILL : UI_ICON_PH_BOOKMARK_SIMPLE_DUOTONE,
+                               saved, false, true, 15, EPD_DRAW_ALIGN_LEFT);
+    draw_ink_editorial_control(fb, r_detail, "Cảm nhận", UI_PRESS_ICON_NONE,
+                               false, false, true, 15, EPD_DRAW_ALIGN_CENTER);
+    draw_ink_editorial_control(fb, r_book, "Cùng sách ›", UI_PRESS_ICON_NONE,
+                               false, false, true, 15, EPD_DRAW_ALIGN_RIGHT);
 }
 
 /* ---- Render Views ---- */
@@ -612,7 +640,8 @@ static void render_feed_header_and_modes(uint8_t *fb) {
         ui_fill_round_rect(fb, dot, 9, UI_PRESS_INK);
         ui_text_fixed_ink_vc(fb, dot.x + 9, dot.y + 9, 11, pstr, EPD_DRAW_ALIGN_CENTER, UI_PRESS_PAPER);
     }
-    draw_theme_pill_or_chip(fb, hdr_compose_rect(), "Chia sẻ", UI_ICON_PH_FEATHER_FILL, true, true);
+    draw_ink_editorial_control(fb, hdr_compose_rect(), "Chia sẻ", UI_ICON_PH_FEATHER_FILL,
+                               true, true, true, 18, EPD_DRAW_ALIGN_CENTER);
 
     /* 5-Tab Mode Rail */
     const zink_saved_books_t *saved = zink_space_saved_books();
@@ -651,7 +680,8 @@ static void render_feed(uint8_t *fb) {
         int cw = cbar.width / INK_CAT_COUNT;
         for (int i = 0; i < INK_CAT_COUNT; ++i) {
             EpdRect cr = { cbar.x + i * cw + 2, cbar.y + 2, cw - 4, cbar.height - 4 };
-            draw_theme_pill_or_chip(fb, cr, k_categories[i], UI_PRESS_ICON_NONE, i == s_cat_idx, false);
+            draw_ink_editorial_control(fb, cr, k_categories[i], UI_PRESS_ICON_NONE,
+                                       i == s_cat_idx, i == s_cat_idx, true, 14, EPD_DRAW_ALIGN_CENTER);
         }
     }
 
@@ -680,12 +710,14 @@ static void render_feed(uint8_t *fb) {
         }
     }
 
-    /* Bottom Pager */
+    /* Bottom Pager (Borderless Editorial Typography — zero outer borders, zero black fill) */
     char pg_lbl[96];
     snprintf(pg_lbl, sizeof(pg_lbl), "Trang %d / %d · %d tin sách", s_feed_page + 1, pages, total);
-    draw_theme_pill_or_chip(fb, feed_pager_prev_rect(), "← Trước", UI_PRESS_ICON_NONE, s_feed_page > 0, true);
-    ui_text_fixed_ink_vc(fb, 342, 1053, 16, pg_lbl, EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
-    draw_theme_pill_or_chip(fb, feed_pager_next_rect(), "Sau →", UI_PRESS_ICON_NONE, s_feed_page + 1 < pages, true);
+    draw_ink_editorial_control(fb, feed_pager_prev_rect(), "← Trước", UI_PRESS_ICON_NONE,
+                               s_feed_page > 0, false, s_feed_page > 0, 18, EPD_DRAW_ALIGN_LEFT);
+    ui_text_fixed_ink_vc(fb, 342, 1020, 16, pg_lbl, EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
+    draw_ink_editorial_control(fb, feed_pager_next_rect(), "Sau →", UI_PRESS_ICON_NONE,
+                               s_feed_page + 1 < pages, false, s_feed_page + 1 < pages, 18, EPD_DRAW_ALIGN_RIGHT);
 
     ui_nav_draw(fb, 9);
 }
@@ -742,17 +774,40 @@ static void render_book_folio(uint8_t *fb) {
     } else {
         int start = s_book_page * 2;
         for (int s = 0; s < 2 && start + s < total; ++s) {
-            EpdRect cr = { 36, 380 + s * 280, 612, 266 };
+            EpdRect cr = { 36, 380 + s * 246, 612, 224 };
             draw_post_card(fb, cr, posts[start + s], s == 1 || start + s + 1 >= total);
         }
     }
 
     char pg_lbl[64];
     snprintf(pg_lbl, sizeof(pg_lbl), "Trang %d / %d", s_book_page + 1, pages);
-    draw_theme_pill_or_chip(fb, feed_pager_prev_rect(), "← Trước", UI_PRESS_ICON_NONE, s_book_page > 0, true);
-    ui_text_fixed_ink_vc(fb, 342, 1053, 16, pg_lbl, EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
-    draw_theme_pill_or_chip(fb, feed_pager_next_rect(), "Sau →", UI_PRESS_ICON_NONE, s_feed_page + 1 < pages, true);
+    draw_ink_editorial_control(fb, feed_pager_prev_rect(), "← Trước", UI_PRESS_ICON_NONE,
+                               s_book_page > 0, false, s_book_page > 0, 18, EPD_DRAW_ALIGN_LEFT);
+    ui_text_fixed_ink_vc(fb, 342, 1020, 16, pg_lbl, EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
+    draw_ink_editorial_control(fb, feed_pager_next_rect(), "Sau →", UI_PRESS_ICON_NONE,
+                               s_book_page + 1 < pages, false, s_book_page + 1 < pages, 18, EPD_DRAW_ALIGN_RIGHT);
     ui_nav_draw(fb, 9);
+}
+
+static void detail_compute_layout(const zink_book_post_t *p, int *out_qpanel_h,
+                                  int *out_body_h, int *out_act_y,
+                                  int *out_react_y, int *out_foot_y) {
+    bool is_quote = (p && p->post_kind == ZINK_POST_QUOTE && p->quote_text[0] != '\0');
+    int qlines = is_quote ? count_wrapped_lines(20, p->quote_text, 612 - 84, 4) : 0;
+    if (is_quote && qlines < 1) qlines = 1;
+    int qpanel_h = is_quote ? (qlines * 26 + 24) : 0;
+    int clines = (p && p->commentary[0]) ? count_wrapped_lines(20, p->commentary, 612 - 36, is_quote ? 4 : 6) : 0;
+    if (p && p->commentary[0] && clines < 1) clines = 1;
+    int body_h = 18 + (is_quote ? (qpanel_h + 14) : 0) + (clines > 0 ? (28 + clines * 26 + 16) : 10);
+    if (body_h < 96) body_h = 96;
+    int act_y = 356 + body_h + 16;
+    int react_y = act_y + 68;
+    int foot_y = react_y + 82;
+    if (out_qpanel_h) *out_qpanel_h = qpanel_h;
+    if (out_body_h) *out_body_h = body_h;
+    if (out_act_y) *out_act_y = act_y;
+    if (out_react_y) *out_react_y = react_y;
+    if (out_foot_y) *out_foot_y = foot_y;
 }
 
 static void render_detail(uint8_t *fb) {
@@ -807,28 +862,29 @@ static void render_detail(uint8_t *fb) {
     draw_theme_pill_or_chip(fb, (EpdRect){ bx, bcard.y + 114, 236, 44 },
                             "Xem tất cả tin về sách ›", UI_PRESS_ICON_NONE, false, true);
 
-    /* Main Literary Content Folio */
-    EpdRect body = { 36, 356, 612, is_quote ? 344 : 284 };
+    /* Main Literary Content Folio (tightly sized to wrapped quote + commentary) */
+    int qpanel_h = 0, body_h = 0, act_y = 0, react_y = 0, foot_y = 0;
+    detail_compute_layout(p, &qpanel_h, &body_h, &act_y, &react_y, &foot_y);
+    EpdRect body = { 36, 356, 612, body_h };
     ui_press_draw_folio_card(fb, body, UI_PRESS_PAPER, UI_PRESS_BORDER);
     int cur_y = body.y + 18;
     if (is_quote) {
-        EpdRect qpanel = { body.x + 16, cur_y, body.width - 32, 166 };
+        EpdRect qpanel = { body.x + 16, cur_y, body.width - 32, qpanel_h };
         ui_fill_round_rect(fb, qpanel, 6, tactile ? UI_TACTILE_CANVAS : UI_PRESS_WASH);
         ui_fill_rect_fast((EpdRect){ qpanel.x, qpanel.y + 6, 4, qpanel.height - 12 }, UI_PRESS_INK, fb);
         ui_draw_icon(fb, qpanel.x + 22, qpanel.y + 22, 20, UI_ICON_PH_QUOTES_FILL, UI_PRESS_CHARCOAL);
-        draw_wrapped_text(fb, (EpdRect){ qpanel.x + 38, qpanel.y + 12, qpanel.width - 52, qpanel.height - 20 },
+        draw_wrapped_text(fb, (EpdRect){ qpanel.x + 38, qpanel.y + 10, qpanel.width - 52, qpanel.height - 16 },
                           20, p->quote_text, 4, UI_PRESS_INK);
-        cur_y += 180;
+        cur_y += qpanel_h + 14;
     }
     if (p->commentary[0]) {
         ui_text_fixed_ink_vc(fb, body.x + 18, cur_y + 10, 14, "LỜI BÌNH PHẨM",
                              EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
-        draw_wrapped_text(fb, (EpdRect){ body.x + 18, cur_y + 26, body.width - 36, body.y + body.height - cur_y - 34 },
+        draw_wrapped_text(fb, (EpdRect){ body.x + 18, cur_y + 28, body.width - 36, body.y + body.height - cur_y - 34 },
                           20, p->commentary, is_quote ? 4 : 6, UI_PRESS_INK);
     }
 
     /* Like + Local-Only Save Row */
-    int act_y = body.y + body.height + 16;
     char heart_txt[48];
     snprintf(heart_txt, sizeof(heart_txt), "Thả tim (%d)", (int)p->like_count);
     draw_theme_pill_or_chip(fb, (EpdRect){ 36, act_y, 298, 52 }, heart_txt,
@@ -840,7 +896,6 @@ static void render_detail(uint8_t *fb) {
                             saved, true);
 
     /* Bounded Spec §9.5 Reactions (NO open comments!) */
-    int react_y = act_y + 68;
     if (tactile) {
         ui_tactile_draw_section_header(fb, 36, react_y, 612, "PHẢN HỒI NHANH", "KHÔNG BÌNH LUẬN MỞ");
     } else {
@@ -856,7 +911,6 @@ static void render_detail(uint8_t *fb) {
     draw_theme_pill_or_chip(fb, (EpdRect){ 452, react_y + 18, 196, 48 }, r2, UI_PRESS_ICON_NONE, false, true);
 
     /* Report / Delete Bar */
-    int foot_y = react_y + 82;
     if (s_report_open) {
         ui_text_fixed_ink_vc(fb, 36, foot_y, 15, "Chọn lý do báo cáo:", EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
         for (int i = 0; i < 3; ++i) {
@@ -1132,9 +1186,11 @@ static void render_saved(uint8_t *fb) {
 
     char pg_lbl[64];
     snprintf(pg_lbl, sizeof(pg_lbl), "Trang %d / %d · %d sách đã lưu", s_saved_page + 1, pages, total);
-    draw_theme_pill_or_chip(fb, feed_pager_prev_rect(), "← Trước", UI_PRESS_ICON_NONE, s_saved_page > 0, true);
-    ui_text_fixed_ink_vc(fb, 342, 1053, 16, pg_lbl, EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
-    draw_theme_pill_or_chip(fb, feed_pager_next_rect(), "Sau →", UI_PRESS_ICON_NONE, s_saved_page + 1 < pages, true);
+    draw_ink_editorial_control(fb, feed_pager_prev_rect(), "← Trước", UI_PRESS_ICON_NONE,
+                               s_saved_page > 0, false, s_saved_page > 0, 18, EPD_DRAW_ALIGN_LEFT);
+    ui_text_fixed_ink_vc(fb, 342, 1020, 16, pg_lbl, EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
+    draw_ink_editorial_control(fb, feed_pager_next_rect(), "Sau →", UI_PRESS_ICON_NONE,
+                               s_saved_page + 1 < pages, false, s_saved_page + 1 < pages, 18, EPD_DRAW_ALIGN_RIGHT);
     ui_nav_draw(fb, 9);
 }
 
@@ -1265,22 +1321,24 @@ static void open_book_folio(const char *book_ref, const char *title, const char 
 }
 
 static app_redraw_t handle_post_card_tap(EpdRect card, const zink_book_post_t *p, uint16_t x, uint16_t y) {
-    if (ui_rect_hit(post_heart_hit_rect(card), x, y)) {
+    const bool is_quote = (p->post_kind == ZINK_POST_QUOTE && p->quote_text[0] != '\0');
+    const bool tactile = ui_theme_is_tactile();
+    if (ui_rect_hit(post_heart_hit_rect(card, is_quote, tactile), x, y)) {
         (void)zink_space_enqueue_like(p->post_id, !p->liked_by_me);
         trigger_sync(false);
         return APP_REDRAW_PAGE;
     }
-    if (ui_rect_hit(post_save_hit_rect(card), x, y)) {
+    if (ui_rect_hit(post_save_hit_rect(card, is_quote, tactile), x, y)) {
         (void)zink_space_toggle_save_book(p->book_ref, p->title_snapshot, p->author_snapshot);
         return APP_REDRAW_PAGE;
     }
     if (ui_rect_hit(post_book_hit_rect(card), x, y) ||
         ui_rect_hit(post_title_hit_rect(card), x, y) ||
-        ui_rect_hit(post_book_btn_rect(card), x, y)) {
+        ui_rect_hit(post_book_btn_rect(card, is_quote, tactile), x, y)) {
         open_book_folio(p->book_ref, p->title_snapshot, p->author_snapshot);
         return APP_REDRAW_PAGE;
     }
-    if (ui_rect_hit(post_detail_hit_rect(card), x, y) || ui_rect_hit(card, x, y)) {
+    if (ui_rect_hit(post_detail_hit_rect(card, is_quote, tactile), x, y) || ui_rect_hit(card, x, y)) {
         open_post_detail(p);
         return APP_REDRAW_PAGE;
     }
@@ -1458,11 +1516,8 @@ static app_redraw_t ink_on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev)
     }
 
     if (s_view == INK_VIEW_DETAIL && s_has_active_post) {
-        const bool is_quote = (s_active_post.post_kind == ZINK_POST_QUOTE && s_active_post.quote_text[0] != '\0');
-        int body_h = is_quote ? 344 : 284;
-        int act_y = 356 + body_h + 16;
-        int react_y = act_y + 68;
-        int foot_y = react_y + 82;
+        int act_y = 0, react_y = 0, foot_y = 0;
+        detail_compute_layout(&s_active_post, NULL, NULL, &act_y, &react_y, &foot_y);
 
         if (ui_rect_hit((EpdRect){ 162, 280, 236, 44 }, x, y)) {
             open_book_folio(s_active_post.book_ref, s_active_post.title_snapshot, s_active_post.author_snapshot);
@@ -1527,7 +1582,7 @@ static app_redraw_t ink_on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev)
         int total = collect_feed_posts(posts, ZINK_FEED_CACHE_MAX);
         int start = s_book_page * 2;
         for (int s = 0; s < 2 && start + s < total; ++s) {
-            EpdRect cr = { 36, 380 + s * 280, 612, 266 };
+            EpdRect cr = { 36, 380 + s * 246, 612, 224 };
             if (ui_rect_hit(cr, x, y)) {
                 return handle_post_card_tap(cr, posts[start + s], x, y);
             }
