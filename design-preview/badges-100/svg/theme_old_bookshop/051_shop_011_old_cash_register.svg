@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-shop_011_old_cash_register">
+  <title id="t-shop_011_old_cash_register">Máy tính tiền cơ (Tinh)</title>
+  <g id="frame-back">
+  <path d="M 13 4 H 51 L 60 13 V 51 L 51 60 H 13 L 4 51 V 13 Z" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 15 7.5 H 49 L 56.5 15 V 49 L 49 56.5 H 15 L 7.5 49 V 15 Z" fill="none" stroke="#AAAAAA" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="emblem-shop_011_old_cash_register">
+  <rect x="24" y="13" width="16" height="8" rx="1.5" fill="#000000"/>
+  <line x1="32" y1="21" x2="32" y2="25" stroke="#000000" stroke-width="2.2" stroke-linecap="round"/>
+  <polygon points="18,25 46,25 49,40 15,40" fill="#FFFFFF" stroke="#000000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="26" cy="33" r="2" fill="#555555"/>
+  <circle cx="32" cy="33" r="2" fill="#555555"/>
+  <circle cx="38" cy="33" r="2" fill="#555555"/>
+  <rect x="14" y="40" width="36" height="8" rx="1.5" fill="#AAAAAA" stroke="#000000" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="32" cy="44" r="2.2" fill="#000000"/>
+  </g>
+  <g id="frame-accents">
+  <circle cx="11" cy="11" r="1.5" fill="#555555"/>
+  <circle cx="53" cy="53" r="1.5" fill="#555555"/>
+  </g>
+</svg>

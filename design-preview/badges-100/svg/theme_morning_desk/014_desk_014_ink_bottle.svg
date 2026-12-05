@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-desk_014_ink_bottle">
+  <title id="t-desk_014_ink_bottle">Lọ mực nhỏ (Tinh)</title>
+  <g id="frame-back">
+  <path d="M 13 4 H 51 L 60 13 V 51 L 51 60 H 13 L 4 51 V 13 Z" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 15 7.5 H 49 L 56.5 15 V 49 L 49 56.5 H 15 L 7.5 49 V 15 Z" fill="none" stroke="#AAAAAA" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="emblem-desk_014_ink_bottle">
+  <rect x="26" y="15" width="12" height="6" rx="1.5" fill="#000000"/>
+  <rect x="28" y="21" width="8" height="4" fill="#555555"/>
+  <polygon points="24,25 40,25 46,33 46,48 18,48 18,33" fill="#FFFFFF" stroke="#000000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="20" y="36" width="24" height="10" rx="1" fill="#000000"/>
+  <polygon points="32,38 35,41 32,44 29,41" fill="#AAAAAA"/>
+  </g>
+  <g id="frame-accents">
+  <circle cx="11" cy="11" r="1.5" fill="#555555"/>
+  <circle cx="53" cy="53" r="1.5" fill="#555555"/>
+  </g>
+</svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-garden_004_clay_pot">
+  <title id="t-garden_004_clay_pot">Chậu đất nung (Thường)</title>
+  <g id="frame-back">
+  <rect x="4" y="4" width="56" height="56" rx="10" fill="#FFFFFF" stroke="#555555" stroke-width="1.8" stroke-linejoin="round"/>
+  <line x1="9" y1="13" x2="13" y2="9" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  <line x1="51" y1="55" x2="55" y2="51" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+  <g id="emblem-garden_004_clay_pot">
+  <line x1="32" y1="20" x2="32" y2="29" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+  <ellipse cx="26" cy="22" rx="5" ry="3" fill="#555555" stroke="#000000" stroke-width="1.4"/>
+  <ellipse cx="38" cy="21" rx="5" ry="3" fill="#AAAAAA" stroke="#000000" stroke-width="1.4"/>
+  <rect x="19" y="28" width="26" height="5" rx="1.5" fill="#000000"/>
+  <polygon points="21,33 43,33 40,48 24,48" fill="#FFFFFF" stroke="#000000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="frame-accents">
+  </g>
+</svg>

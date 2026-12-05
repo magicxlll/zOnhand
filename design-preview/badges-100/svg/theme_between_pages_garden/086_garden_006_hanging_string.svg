@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-garden_006_hanging_string">
+  <title id="t-garden_006_hanging_string">Dây treo chậu (Thường)</title>
+  <g id="frame-back">
+  <rect x="4" y="4" width="56" height="56" rx="10" fill="#FFFFFF" stroke="#555555" stroke-width="1.8" stroke-linejoin="round"/>
+  <line x1="9" y1="13" x2="13" y2="9" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  <line x1="51" y1="55" x2="55" y2="51" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+  <g id="emblem-garden_006_hanging_string">
+  <line x1="32" y1="12" x2="32" y2="21" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+  <line x1="32" y1="21" x2="21" y2="35" stroke="#555555" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="32" y1="21" x2="43" y2="35" stroke="#555555" stroke-width="1.8" stroke-linecap="round"/>
+  <polygon points="20,35 44,35 40,47 24,47" fill="#FFFFFF" stroke="#000000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="27" cy="32" rx="4" ry="2.5" fill="#000000"/>
+  <ellipse cx="37" cy="32" rx="4" ry="2.5" fill="#000000"/>
+  </g>
+  <g id="frame-accents">
+  </g>
+</svg>

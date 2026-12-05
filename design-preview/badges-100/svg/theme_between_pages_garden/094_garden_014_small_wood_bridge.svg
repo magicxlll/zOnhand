@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-garden_014_small_wood_bridge">
+  <title id="t-garden_014_small_wood_bridge">Cầu gỗ nhỏ (Tinh)</title>
+  <g id="frame-back">
+  <path d="M 13 4 H 51 L 60 13 V 51 L 51 60 H 13 L 4 51 V 13 Z" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 15 7.5 H 49 L 56.5 15 V 49 L 49 56.5 H 15 L 7.5 49 V 15 Z" fill="none" stroke="#AAAAAA" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="emblem-garden_014_small_wood_bridge">
+  <path d="M 13 33 Q 32 19 51 33" fill="none" stroke="#000000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 13 40 Q 32 26 51 40" fill="none" stroke="#000000" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="20" y1="27" x2="20" y2="36" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+  <line x1="32" y1="24" x2="32" y2="33" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+  <line x1="44" y1="27" x2="44" y2="36" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+  <path d="M 15 46 Q 23 44 32 46 Q 41 48 49 46" fill="none" stroke="#555555" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="frame-accents">
+  <circle cx="11" cy="11" r="1.5" fill="#555555"/>
+  <circle cx="53" cy="53" r="1.5" fill="#555555"/>
+  </g>
+</svg>

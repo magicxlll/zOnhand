@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-rain_002_hanging_raincoat">
+  <title id="t-rain_002_hanging_raincoat">Áo mưa treo cửa (Thường)</title>
+  <g id="frame-back">
+  <rect x="4" y="4" width="56" height="56" rx="10" fill="#FFFFFF" stroke="#555555" stroke-width="1.8" stroke-linejoin="round"/>
+  <line x1="9" y1="13" x2="13" y2="9" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  <line x1="51" y1="55" x2="55" y2="51" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+  <g id="emblem-rain_002_hanging_raincoat">
+  <circle cx="32" cy="14" r="2.2" fill="#000000"/>
+  <path d="M 26 21 A 6 6 0 0 1 38 21" fill="none" stroke="#000000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="26,21 16,34 21,36 22,48 42,48 43,36 48,34 38,21" fill="#FFFFFF" stroke="#000000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="32" y1="22" x2="32" y2="48" stroke="#555555" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="25" y1="49" x2="25" y2="52" stroke="#AAAAAA" stroke-width="1.6" stroke-linecap="round"/>
+  <line x1="39" y1="49" x2="39" y2="52" stroke="#AAAAAA" stroke-width="1.6" stroke-linecap="round"/>
+  </g>
+  <g id="frame-accents">
+  </g>
+</svg>

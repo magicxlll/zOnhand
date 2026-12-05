@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-rain_003_wet_shoes">
+  <title id="t-rain_003_wet_shoes">Đôi giày còn ướt (Thường)</title>
+  <g id="frame-back">
+  <rect x="4" y="4" width="56" height="56" rx="10" fill="#FFFFFF" stroke="#555555" stroke-width="1.8" stroke-linejoin="round"/>
+  <line x1="9" y1="13" x2="13" y2="9" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  <line x1="51" y1="55" x2="55" y2="51" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+  <g id="emblem-rain_003_wet_shoes">
+  <path d="M 17 20 H 27 V 34 L 31 36 V 40 H 16 V 20 Z" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 35 20 H 45 V 34 L 49 36 V 40 H 34 V 20 Z" fill="#AAAAAA" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 20 43.64 C 22.16 46.52 22.4 48.68 20 49.4 C 17.6 48.68 17.84 46.52 20 43.64 Z" fill="#555555"/>
+  <path d="M 32 44.08 C 34.52 47.44 34.8 49.96 32 50.8 C 29.2 49.96 29.48 47.44 32 44.08 Z" fill="#000000"/>
+  <path d="M 44 43.64 C 46.16 46.52 46.4 48.68 44 49.4 C 41.6 48.68 41.84 46.52 44 43.64 Z" fill="#555555"/>
+  </g>
+  <g id="frame-accents">
+  </g>
+</svg>

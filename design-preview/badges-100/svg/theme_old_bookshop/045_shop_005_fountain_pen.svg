@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-shop_005_fountain_pen">
+  <title id="t-shop_005_fountain_pen">Bút máy (Thường)</title>
+  <g id="frame-back">
+  <rect x="4" y="4" width="56" height="56" rx="10" fill="#FFFFFF" stroke="#555555" stroke-width="1.8" stroke-linejoin="round"/>
+  <line x1="9" y1="13" x2="13" y2="9" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  <line x1="51" y1="55" x2="55" y2="51" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+  <g id="emblem-shop_005_fountain_pen">
+  <polygon points="20,44 23.75,30 38,16 48,26 34,40.25" fill="#FFFFFF" stroke="#000000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="20" y1="44" x2="31" y2="33" stroke="#000000" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="32" cy="32" r="2.2" fill="#000000"/>
+  <line x1="34" y1="20" x2="44" y2="30" stroke="#555555" stroke-width="2" stroke-linecap="round"/>
+  <path d="M 17 48 Q 30 46 46 49" fill="none" stroke="#000000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="frame-accents">
+  </g>
+</svg>

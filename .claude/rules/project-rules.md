@@ -20,10 +20,11 @@
 
 - **Trước khi code task nào:** đọc task đó trong `docs/spec-phase-1.md` §4 (Est, files chạm, acceptance).
 - **Sau mỗi task/debug:**
-  1. commit (msg conventional: `feat(sim): T3 EPD SDL2 renderer`, `fix(sim): ...`, `docs: ...`).
-  2. `git push origin main`.
-  3. cập nhật `Project_memory.md` (gì đã chạy, gì đã fix, gì còn dở, next action).
-  4. đánh dấu `[x]` task trong `docs/spec-phase-1.md` §4.
+  1. Cấp mã debug tuần tự tăng dần bắt đầu từ **`zOnhand v0.0.1`** (`v0.0.2`, `v0.0.3`…) và ghi 1 mục vào `docs/DEBUG_LOG.md` + nêu rõ `Debug Build: zOnhand vX.Y.Z` trong báo cáo (không đổi `PROJECT_NAME = "Kiikoread_Metalio_S31"` để giữ OTA).
+  2. commit (msg conventional: `feat(sim): T3 EPD SDL2 renderer`, `fix(sim): ...`, `docs: ...`).
+  3. `git push origin main`.
+  4. cập nhật `Project_memory.md` (gì đã chạy, gì đã fix, gì còn dở, next action).
+  5. đánh dấu `[x]` task trong `docs/spec-phase-1.md` §4.
 - **Khi gặp blocker (B1–B7 trong spec):** ghi rõ trong `Project_memory.md` + escalate user, không tự "bỏ qua" bằng cách sửa fw hoặc đổi kiến trúc (trừ khi spec ghi rõ).
 
 ## 3. Phạm vi phase (đừng vượt)

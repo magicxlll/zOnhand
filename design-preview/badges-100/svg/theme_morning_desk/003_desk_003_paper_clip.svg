@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-desk_003_paper_clip">
+  <title id="t-desk_003_paper_clip">Kẹp giấy (Thường)</title>
+  <g id="frame-back">
+  <rect x="4" y="4" width="56" height="56" rx="10" fill="#FFFFFF" stroke="#555555" stroke-width="1.8" stroke-linejoin="round"/>
+  <line x1="9" y1="13" x2="13" y2="9" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  <line x1="51" y1="55" x2="55" y2="51" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+  <g id="emblem-desk_003_paper_clip">
+  <circle cx="32" cy="32" r="16" fill="none" stroke="#AAAAAA" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <path d="M 24 41 L 39 26 A 6 6 0 0 0 30.5 17.5 L 18 30 A 9 9 0 0 0 30.7 42.7 L 45 28.4" fill="none" stroke="#000000" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="45" cy="28.4" r="2" fill="#555555"/>
+  </g>
+  <g id="frame-accents">
+  </g>
+</svg>

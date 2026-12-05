@@ -47,6 +47,7 @@
      zapp-brain learn --app zonhand --category <security|uiux|audio|git|standard> --promote-global --title "<Tiêu đề>" --summary "<Tóm tắt RCA & cách phòng tránh>"
      ```
 - **Cảnh báo Ngữ cảnh Phiên:** Chạm **Ngưỡng Vàng (~120k–150k tokens / ~12–15 lượt dày)** nhắc `/compact`; chạm **Ngưỡng Đỏ (~200k–250k tokens / ~18–20+ lượt)** chốt `Project_memory.md` + `docs/LESSONS_LEARNED.md` + `bash scripts/sync_to_brain.sh` + `git push` rồi đề xuất chuyển phiên sạch.
+- **Mã phiên bản Debug tuần tự (`docs/DEBUG_LOG.md`):** Vì firmware chưa phát hành chính thức, **sau MỖI phiên debug/tích hợp (BẮT BUỘC)** tăng mã debug tuần tự bắt đầu từ **`zOnhand v0.0.1`** (`v0.0.2`, `v0.0.3`…), ghi vào `docs/DEBUG_LOG.md` và báo cuối phản hồi (`Debug Build: zOnhand v0.0.N`). Giữ nguyên `PROJECT_NAME = "Kiikoread_Metalio_S31"` để tương thích OTA.
 - Cuối phiên có sửa code hoặc tri thức, báo kèm 2 dòng trạng thái:
   - `Git Sync: branch=<nhánh> | HEAD=<sha> | origin=<đã đồng bộ / lệch +N> | dirty=<0 / N file>`
   - `Brain Sync: app=zonhand | harvested=<+N lessons, +M cases, +G global> | brain_HEAD=<sha>`

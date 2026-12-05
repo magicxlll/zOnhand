@@ -1,0 +1,716 @@
+{
+  "badge_count": 100,
+  "dimensions_px": [
+    64,
+    64
+  ],
+  "format": "2bpp_packbits_rle",
+  "total_raw_bytes": 102400,
+  "total_rle_bytes": 72383,
+  "compression_ratio": 0.7069,
+  "min_rle_bytes": 548,
+  "max_rle_bytes": 862,
+  "avg_rle_bytes": 723.8,
+  "badges": [
+    {
+      "num": 1,
+      "id": "desk_001_blunt_pencil",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 652
+    },
+    {
+      "num": 2,
+      "id": "desk_002_white_eraser",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 703
+    },
+    {
+      "num": 3,
+      "id": "desk_003_paper_clip",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 735
+    },
+    {
+      "num": 4,
+      "id": "desk_004_tea_cup",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 708
+    },
+    {
+      "num": 5,
+      "id": "desk_005_lamp_knob",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 752
+    },
+    {
+      "num": 6,
+      "id": "desk_006_open_notebook",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 719
+    },
+    {
+      "num": 7,
+      "id": "desk_007_wood_ruler",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 548
+    },
+    {
+      "num": 8,
+      "id": "desk_008_fabric_bookmark",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 770
+    },
+    {
+      "num": 9,
+      "id": "desk_009_bus_ticket",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 624
+    },
+    {
+      "num": 10,
+      "id": "desk_010_wooden_tray",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 646
+    },
+    {
+      "num": 11,
+      "id": "desk_011_window_postcard",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 686
+    },
+    {
+      "num": 12,
+      "id": "desk_012_pocket_watch",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 828
+    },
+    {
+      "num": 13,
+      "id": "desk_013_reading_glasses",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 675
+    },
+    {
+      "num": 14,
+      "id": "desk_014_ink_bottle",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 721
+    },
+    {
+      "num": 15,
+      "id": "desk_015_wicker_chair",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 776
+    },
+    {
+      "num": 16,
+      "id": "desk_016_silent_typewriter",
+      "rarity": "Hi\u1ebfm",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 777
+    },
+    {
+      "num": 17,
+      "id": "desk_017_pressed_flower",
+      "rarity": "Hi\u1ebfm",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 862
+    },
+    {
+      "num": 18,
+      "id": "desk_018_paper_music_box",
+      "rarity": "Hi\u1ebfm",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 789
+    },
+    {
+      "num": 19,
+      "id": "desk_019_green_reading_lamp",
+      "rarity": "Di s\u1ea3n",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 749
+    },
+    {
+      "num": 20,
+      "id": "desk_020_seasoned_reading_table",
+      "rarity": "\u0110\u1ed9c b\u1ea3n",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 783
+    },
+    {
+      "num": 21,
+      "id": "rain_001_folded_umbrella",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 682
+    },
+    {
+      "num": 22,
+      "id": "rain_002_hanging_raincoat",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 784
+    },
+    {
+      "num": 23,
+      "id": "rain_003_wet_shoes",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 699
+    },
+    {
+      "num": 24,
+      "id": "rain_004_window_drops",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 753
+    },
+    {
+      "num": 25,
+      "id": "rain_005_glass_cloth",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 721
+    },
+    {
+      "num": 26,
+      "id": "rain_006_water_kettle",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 714
+    },
+    {
+      "num": 27,
+      "id": "rain_007_small_radio",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 678
+    },
+    {
+      "num": 28,
+      "id": "rain_008_library_card",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 625
+    },
+    {
+      "num": 29,
+      "id": "rain_009_drain_tray",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 622
+    },
+    {
+      "num": 30,
+      "id": "rain_010_wool_scarf",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 675
+    },
+    {
+      "num": 31,
+      "id": "rain_011_rain_route_map",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 766
+    },
+    {
+      "num": 32,
+      "id": "rain_012_door_bell",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 724
+    },
+    {
+      "num": 33,
+      "id": "rain_013_dark_wood_shelf",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 758
+    },
+    {
+      "num": 34,
+      "id": "rain_014_glass_jar",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 757
+    },
+    {
+      "num": 35,
+      "id": "rain_015_boot_scraper",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 659
+    },
+    {
+      "num": 36,
+      "id": "rain_016_footprints_floor",
+      "rarity": "Hi\u1ebfm",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 813
+    },
+    {
+      "num": 37,
+      "id": "rain_017_bus_stop_at_dusk",
+      "rarity": "Hi\u1ebfm",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 790
+    },
+    {
+      "num": 38,
+      "id": "rain_018_lit_umbrella",
+      "rarity": "Hi\u1ebfm",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 782
+    },
+    {
+      "num": 39,
+      "id": "rain_019_july_window",
+      "rarity": "Di s\u1ea3n",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 822
+    },
+    {
+      "num": 40,
+      "id": "rain_020_library_that_stays_lit",
+      "rarity": "\u0110\u1ed9c b\u1ea3n",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 771
+    },
+    {
+      "num": 41,
+      "id": "shop_001_rubber_stamp",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 697
+    },
+    {
+      "num": 42,
+      "id": "shop_002_catalogue_card",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 653
+    },
+    {
+      "num": 43,
+      "id": "shop_003_twine_bundle",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 724
+    },
+    {
+      "num": 44,
+      "id": "shop_004_wrapping_paper",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 715
+    },
+    {
+      "num": 45,
+      "id": "shop_005_fountain_pen",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 688
+    },
+    {
+      "num": 46,
+      "id": "shop_006_ledger_book",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 717
+    },
+    {
+      "num": 47,
+      "id": "shop_007_low_bookcase",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 674
+    },
+    {
+      "num": 48,
+      "id": "shop_008_magnifying_glass",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 701
+    },
+    {
+      "num": 49,
+      "id": "shop_009_brass_door_handle",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 747
+    },
+    {
+      "num": 50,
+      "id": "shop_010_handwritten_sale_tag",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 700
+    },
+    {
+      "num": 51,
+      "id": "shop_011_old_cash_register",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 695
+    },
+    {
+      "num": 52,
+      "id": "shop_012_tin_book_box",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 703
+    },
+    {
+      "num": 53,
+      "id": "shop_013_ceiling_fan",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 719
+    },
+    {
+      "num": 54,
+      "id": "shop_014_wooden_stool",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 686
+    },
+    {
+      "num": 55,
+      "id": "shop_015_postcard_rack",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 762
+    },
+    {
+      "num": 56,
+      "id": "shop_016_letterpress_machine",
+      "rarity": "Hi\u1ebfm",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 750
+    },
+    {
+      "num": 57,
+      "id": "shop_017_handwritten_catalogue",
+      "rarity": "Hi\u1ebfm",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 789
+    },
+    {
+      "num": 58,
+      "id": "shop_018_ladder_to_shelf",
+      "rarity": "Hi\u1ebfm",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 841
+    },
+    {
+      "num": 59,
+      "id": "shop_019_owner_notebook",
+      "rarity": "Di s\u1ea3n",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 805
+    },
+    {
+      "num": 60,
+      "id": "shop_020_key_to_back_room",
+      "rarity": "\u0110\u1ed9c b\u1ea3n",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 787
+    },
+    {
+      "num": 61,
+      "id": "train_001_paper_ticket",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 589
+    },
+    {
+      "num": 62,
+      "id": "train_002_carriage_window",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 677
+    },
+    {
+      "num": 63,
+      "id": "train_003_reading_lamp",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 662
+    },
+    {
+      "num": 64,
+      "id": "train_004_neck_pillow",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 715
+    },
+    {
+      "num": 65,
+      "id": "train_005_paper_cup",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 730
+    },
+    {
+      "num": 66,
+      "id": "train_006_small_suitcase",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 712
+    },
+    {
+      "num": 67,
+      "id": "train_007_station_clock",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 745
+    },
+    {
+      "num": 68,
+      "id": "train_008_luggage_tag",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 647
+    },
+    {
+      "num": 69,
+      "id": "train_009_folded_blanket",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 666
+    },
+    {
+      "num": 70,
+      "id": "train_010_ballpoint_pen",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 680
+    },
+    {
+      "num": 71,
+      "id": "train_011_route_map",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 668
+    },
+    {
+      "num": 72,
+      "id": "train_012_velvet_seat",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 742
+    },
+    {
+      "num": 73,
+      "id": "train_013_vending_machine",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 759
+    },
+    {
+      "num": 74,
+      "id": "train_014_last_station_postcard",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 688
+    },
+    {
+      "num": 75,
+      "id": "train_015_night_platform",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 692
+    },
+    {
+      "num": 76,
+      "id": "train_016_running_lights_window",
+      "rarity": "Hi\u1ebfm",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 718
+    },
+    {
+      "num": 77,
+      "id": "train_017_carriage_corridor",
+      "rarity": "Hi\u1ebfm",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 819
+    },
+    {
+      "num": 78,
+      "id": "train_018_departure_bell",
+      "rarity": "Hi\u1ebfm",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 815
+    },
+    {
+      "num": 79,
+      "id": "train_019_train_0017",
+      "rarity": "Di s\u1ea3n",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 776
+    },
+    {
+      "num": 80,
+      "id": "train_020_readers_only_carriage",
+      "rarity": "\u0110\u1ed9c b\u1ea3n",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 765
+    },
+    {
+      "num": 81,
+      "id": "garden_001_pressed_leaf",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 727
+    },
+    {
+      "num": 82,
+      "id": "garden_002_seed_packet",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 717
+    },
+    {
+      "num": 83,
+      "id": "garden_003_watering_can",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 659
+    },
+    {
+      "num": 84,
+      "id": "garden_004_clay_pot",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 694
+    },
+    {
+      "num": 85,
+      "id": "garden_005_pruning_shears",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 706
+    },
+    {
+      "num": 86,
+      "id": "garden_006_hanging_string",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 700
+    },
+    {
+      "num": 87,
+      "id": "garden_007_leaf_shadow",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 694
+    },
+    {
+      "num": 88,
+      "id": "garden_008_plant_label",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 724
+    },
+    {
+      "num": 89,
+      "id": "garden_009_river_stone",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 664
+    },
+    {
+      "num": 90,
+      "id": "garden_010_bird_nest",
+      "rarity": "Th\u01b0\u1eddng",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 612
+    },
+    {
+      "num": 91,
+      "id": "garden_011_stone_bench",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 632
+    },
+    {
+      "num": 92,
+      "id": "garden_012_paper_butterfly",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 733
+    },
+    {
+      "num": 93,
+      "id": "garden_013_wind_chime",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 767
+    },
+    {
+      "num": 94,
+      "id": "garden_014_small_wood_bridge",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 637
+    },
+    {
+      "num": 95,
+      "id": "garden_015_seed_box",
+      "rarity": "Tinh",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 733
+    },
+    {
+      "num": 96,
+      "id": "garden_016_book_spine_tree",
+      "rarity": "Hi\u1ebfm",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 852
+    },
+    {
+      "num": 97,
+      "id": "garden_017_garden_map",
+      "rarity": "Hi\u1ebfm",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 765
+    },
+    {
+      "num": 98,
+      "id": "garden_018_firefly_lamp",
+      "rarity": "Hi\u1ebfm",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 834
+    },
+    {
+      "num": 99,
+      "id": "garden_019_page_tree",
+      "rarity": "Di s\u1ea3n",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 767
+    },
+    {
+      "num": 100,
+      "id": "garden_020_garden_never_closed",
+      "rarity": "\u0110\u1ed9c b\u1ea3n",
+      "raw_2bpp_bytes": 1024,
+      "rle_bytes": 850
+    }
+  ]
+}

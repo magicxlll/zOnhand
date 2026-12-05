@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-train_019_train_0017">
+  <title id="t-train_019_train_0017">Chuyến tàu 00:17 (Di sản)</title>
+  <g id="frame-back">
+  <rect x="3.5" y="3.5" width="57" height="57" rx="5" fill="#FFFFFF" stroke="#000000" stroke-width="2.4" stroke-linejoin="round"/>
+  <rect x="7.5" y="7.5" width="49" height="49" rx="2" fill="none" stroke="#555555" stroke-width="1.2" stroke-linejoin="round"/>
+  </g>
+  <g id="emblem-train_019_train_0017">
+  <path d="M 32 15.5 A 16.5 16.5 0 1 1 31.9 15.5 Z M 32 19.5 A 12.5 12.5 0 1 0 32.1 19.5 Z" fill="#000000" fill-rule="evenodd"/>
+  <line x1="32" y1="22" x2="32" y2="32" stroke="#000000" stroke-width="2.4" stroke-linecap="round"/>
+  <line x1="32" y1="32" x2="41" y2="35" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="32" cy="32" r="2.2" fill="#000000"/>
+  <line x1="17" y1="48" x2="47" y2="48" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <g id="frame-accents">
+  <polygon points="8,5 11,8 8,11 5,8" fill="#000000"/>
+  <polygon points="56,5 59,8 56,11 53,8" fill="#000000"/>
+  <polygon points="8,53 11,56 8,59 5,56" fill="#000000"/>
+  <polygon points="56,53 59,56 56,59 53,56" fill="#000000"/>
+  <rect x="26" y="3" width="12" height="3.5" rx="1" fill="#000000"/>
+  <rect x="26" y="57.5" width="12" height="3.5" rx="1" fill="#000000"/>
+  </g>
+</svg>

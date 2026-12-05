@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-shop_015_postcard_rack">
+  <title id="t-shop_015_postcard_rack">Giá bưu thiếp (Tinh)</title>
+  <g id="frame-back">
+  <path d="M 13 4 H 51 L 60 13 V 51 L 51 60 H 13 L 4 51 V 13 Z" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 15 7.5 H 49 L 56.5 15 V 49 L 49 56.5 H 15 L 7.5 49 V 15 Z" fill="none" stroke="#AAAAAA" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="emblem-shop_015_postcard_rack">
+  <rect x="17" y="17" width="14" height="17" rx="1.5" fill="#FFFFFF" stroke="#000000" stroke-width="1.8" stroke-linejoin="round"/>
+  <rect x="33" y="17" width="14" height="17" rx="1.5" fill="#AAAAAA" stroke="#000000" stroke-width="1.8" stroke-linejoin="round"/>
+  <rect x="25" y="27" width="14" height="17" rx="1.5" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-linejoin="round"/>
+  <line x1="15" y1="36" x2="49" y2="36" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+  <line x1="22" y1="44" x2="18" y2="50" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+  <line x1="42" y1="44" x2="46" y2="50" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="32" cy="35" r="2.5" fill="#555555"/>
+  </g>
+  <g id="frame-accents">
+  <circle cx="11" cy="11" r="1.5" fill="#555555"/>
+  <circle cx="53" cy="53" r="1.5" fill="#555555"/>
+  </g>
+</svg>

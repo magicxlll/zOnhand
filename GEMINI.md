@@ -8,6 +8,7 @@
 - Never hardcode secrets, tokens, or absolute machine paths into repo files or brain notes.
 - Never break existing Git hooks, simulator Makefiles (`sim/dpReader-sim/Makefile`), or read-only `vendor/` rules.
 - **4-Family E-Ink Icon Law:** Whenever updating icons or firmware UI/UX, enforce strict zone classification: **Lucide** (Status bar: Pin, Wi-Fi, BT, Clock), **Phosphor Fill/Duotone** (Bottom Nav, Library, Reading, Achievements), **Tabler** (Detailed Settings & Reader Layout: Font, Margins, Frontlight, Refresh), **Pixelarticons** (Small Popups/Dialogs/Lock & Power-saving/Power states; rasterized Nearest-Neighbor 1-bit with zero AA), and regenerate via `python3 firmware/zonhand-os/tools/gen_ui_icons.py --board all`.
+- Assign a sequential pre-release debug version after every debug/dev session starting at **`zOnhand v0.0.1`** (`v0.0.2`, `v0.0.3`…), log it in `docs/DEBUG_LOG.md`, and report `Debug Build: zOnhand vX.Y.Z` (keep `PROJECT_NAME = "Kiikoread_Metalio_S31"` for OTA).
 - After every debug fix, milestone, or session end:
   1. Record the root cause and fix in `docs/LESSONS_LEARNED.md` (add `[GLOBAL:uiux|audio|git|security]` for cross-app lessons) and update `Project_memory.md`.
   2. Sync to `$HOME/.zapp-brain/05-Apps-Knowledge/zonhand/` via `bash scripts/sync_to_brain.sh` (or `zapp-brain learn --app zonhand --promote-global ...` for shared lessons).

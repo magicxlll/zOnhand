@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-desk_015_wicker_chair">
+  <title id="t-desk_015_wicker_chair">Ghế mây (Tinh)</title>
+  <g id="frame-back">
+  <path d="M 13 4 H 51 L 60 13 V 51 L 51 60 H 13 L 4 51 V 13 Z" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 15 7.5 H 49 L 56.5 15 V 49 L 49 56.5 H 15 L 7.5 49 V 15 Z" fill="none" stroke="#AAAAAA" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="emblem-desk_015_wicker_chair">
+  <path d="M 18 33 V 24 A 14 14 0 0 1 46 24 V 33 Z" fill="#AAAAAA" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="32" y1="12" x2="32" y2="33" stroke="#000000" stroke-width="1.4" stroke-linecap="round"/>
+  <line x1="25" y1="14" x2="26" y2="33" stroke="#555555" stroke-width="1.4" stroke-linecap="round"/>
+  <line x1="39" y1="14" x2="38" y2="33" stroke="#555555" stroke-width="1.4" stroke-linecap="round"/>
+  <rect x="16" y="33" width="32" height="6" rx="2" fill="#FFFFFF" stroke="#000000" stroke-width="2.2" stroke-linejoin="round"/>
+  <line x1="20" y1="39" x2="17.3" y2="49" stroke="#000000" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="44" y1="39" x2="46.7" y2="49" stroke="#000000" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="21" y1="44" x2="43" y2="44" stroke="#555555" stroke-width="1.6" stroke-linecap="round"/>
+  </g>
+  <g id="frame-accents">
+  <circle cx="11" cy="11" r="1.5" fill="#555555"/>
+  <circle cx="53" cy="53" r="1.5" fill="#555555"/>
+  </g>
+</svg>

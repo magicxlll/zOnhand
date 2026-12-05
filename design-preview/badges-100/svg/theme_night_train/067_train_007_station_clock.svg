@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-train_007_station_clock">
+  <title id="t-train_007_station_clock">Đồng hồ nhà ga (Thường)</title>
+  <g id="frame-back">
+  <rect x="4" y="4" width="56" height="56" rx="10" fill="#FFFFFF" stroke="#555555" stroke-width="1.8" stroke-linejoin="round"/>
+  <line x1="9" y1="13" x2="13" y2="9" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  <line x1="51" y1="55" x2="55" y2="51" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+  <g id="emblem-train_007_station_clock">
+  <circle cx="32" cy="32" r="16.5" fill="#FFFFFF" stroke="#000000" stroke-width="2.4"/>
+  <circle cx="32" cy="32" r="13" fill="none" stroke="#AAAAAA" stroke-width="1.2"/>
+  <line x1="32" y1="18" x2="32" y2="21" stroke="#000000" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="32" y1="43" x2="32" y2="46" stroke="#000000" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="18" y1="32" x2="21" y2="32" stroke="#000000" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="43" y1="32" x2="46" y2="32" stroke="#000000" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="32" y1="32" x2="32" y2="22" stroke="#000000" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="32" y1="32" x2="40" y2="32" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="32" cy="32" r="2.2" fill="#000000"/>
+  </g>
+  <g id="frame-accents">
+  </g>
+</svg>

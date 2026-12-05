@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-rain_011_rain_route_map">
+  <title id="t-rain_011_rain_route_map">Bản đồ đường mưa (Tinh)</title>
+  <g id="frame-back">
+  <path d="M 13 4 H 51 L 60 13 V 51 L 51 60 H 13 L 4 51 V 13 Z" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 15 7.5 H 49 L 56.5 15 V 49 L 49 56.5 H 15 L 7.5 49 V 15 Z" fill="none" stroke="#AAAAAA" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="emblem-rain_011_rain_route_map">
+  <polygon points="13,19 26,15.5 38,21.5 51,18 51,44 38,47.5 26,41.5 13,45" fill="#FFFFFF" stroke="#000000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="26" y1="15.5" x2="26" y2="41.5" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  <line x1="38" y1="21.5" x2="38" y2="47.5" stroke="#AAAAAA" stroke-width="1.4" stroke-linecap="round"/>
+  <path d="M 18 37 Q 28 24 44 33" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 2"/>
+  <circle cx="44" cy="32" r="3" fill="#000000"/>
+  </g>
+  <g id="frame-accents">
+  <circle cx="11" cy="11" r="1.5" fill="#555555"/>
+  <circle cx="53" cy="53" r="1.5" fill="#555555"/>
+  </g>
+</svg>

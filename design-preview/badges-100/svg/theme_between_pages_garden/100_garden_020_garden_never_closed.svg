@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t-garden_020_garden_never_closed">
+  <title id="t-garden_020_garden_never_closed">Khu vườn đọc chưa khép (Độc bản)</title>
+  <g id="frame-back">
+  <rect x="2.5" y="2.5" width="59" height="59" rx="11" fill="#000000" stroke="#000000" stroke-width="1.5" stroke-linejoin="round"/>
+  <rect x="6" y="6" width="52" height="52" rx="8" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-linejoin="round"/>
+  <rect x="9" y="9" width="46" height="46" rx="6" fill="none" stroke="#AAAAAA" stroke-width="1" stroke-linejoin="round" stroke-dasharray="2.5 2.5"/>
+  </g>
+  <g id="emblem-garden_020_garden_never_closed">
+  <path d="M 17 48 V 27 A 15 15 0 0 1 47 27 V 48" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="19" y="28" width="10" height="18" rx="1" fill="none" stroke="#AAAAAA" stroke-width="1.8" stroke-linejoin="round"/>
+  <rect x="35" y="28" width="10" height="18" rx="1" fill="none" stroke="#AAAAAA" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="28,48 36,48 34,34 30,34" fill="#FFFFFF"/>
+  <polygon points="32,17 33.41,20.59 37,22 33.41,23.41 32,27 30.59,23.41 27,22 30.59,20.59" fill="#FFFFFF"/>
+  <circle cx="17" cy="29" r="2.2" fill="#AAAAAA"/>
+  <circle cx="47" cy="29" r="2.2" fill="#AAAAAA"/>
+  <line x1="14" y1="49" x2="50" y2="49" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <g id="frame-accents">
+  <polygon points="10,8 12,10 10,12 8,10" fill="#FFFFFF"/>
+  <polygon points="54,8 56,10 54,12 52,10" fill="#FFFFFF"/>
+  <polygon points="10,52 12,54 10,56 8,54" fill="#FFFFFF"/>
+  <polygon points="54,52 56,54 54,56 52,54" fill="#FFFFFF"/>
+  </g>
+</svg>
