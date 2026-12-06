@@ -130,6 +130,10 @@
     - **RCA:** Trên màn hình E-Ink 4.7" độ phân giải `684×1216` (~297 PPI), font `11–18px` dùng thang AA tuyến tính cùng nét gốc mảnh bị nhạt viền (anti-aliased pixel xám nhạt biến thành lỗ hổng răng cưa) và chữ quá nhỏ khó đọc bằng mắt thường; việc cắt chuỗi bằng `fit()` theo byte không chừa hậu tố gây cụt giữa từ (`"tim ng"`).
     - **Quy chuẩn:** Khóa sàn **tối thiểu `>= 20px`** cho mọi chữ UI chính/phụ, icon Bottom Nav `52px` kèm nhãn `24px`, áp dụng **LUT AA `gamma = 0.52`** (`ttf_aa_tone.h`) kết hợp `FT_Outline_Embolden` nhẹ ở ngữ cảnh UI hệ thống (tắt ở thân sách đang đọc để bảo toàn kiểu chữ sách), tăng độ dày stroke SVG icon (`>= 2.35px` / `x1.25`), nâng độ tương phản viền/nhãn nền sáng ở bảng monochrome lên `<= 0x60` (`UI_PRESS_CHARCOAL`/`UI_PRESS_BORDER`), và luôn cắt chữ thừa bằng helper `fit_ellipsis()` tại ranh giới từ UTF-8.
 
+33. **Cầu Nối Simulator Headless Qua WebSocket PWA Để Test Trên Điện Thoại Android Với Chi Phí Sửa Đổi Tối Thiểu `[GLOBAL:uiux]` (`2026-12-06`)**:
+    - **RCA:** Biên dịch toàn bộ simulator C (`libcurl`, FreeType, `pthread`, `vtts`, Z-Hub/Ink Worker nội bộ) sang WebAssembly gặp cản trở CORS trình duyệt cho TTS/AI/Mực và chi phí shim lớn; trong khi bổ sung chế độ `--web-bridge <port>` chạy headless (chỉ khởi tạo `SDL_INIT_TIMER`, đẩy framebuffer xám nén `zlib` mỗi lần dirty và stream PCM16 điều tiết nhịp thực tới Web Audio API qua máy chủ Node built-in thuần) giữ nguyên **100%** hành vi firmware C thật mà mở thẳng được trên Chrome Android qua LAN hoặc `cloudflared` HTTPS Tunnel.
+    - **Quy chuẩn:** Mọi hook giả lập chế độ ngoại tuyến (`sim_net_is_online()`) trong lớp mạng dùng chung (`zink_space_api.c`, `ztts_engine.c`, `zhub_client.c`, `zai_client.c`) **phải gói trong `#if defined(ZONHAND_SIM) && !defined(ZONHAND_HOST_TEST)`** để không chạm bản build `ESP_PLATFORM` hay các host unit test độc lập không link `sim_stubs.c`; tốc độ đẩy PCM16 qua cầu IPC cần bám đồng hồ đơn điệu (`ahead_ms <= 550ms`) để thanh tiến độ đọc TTS trên E-Ink đồng bộ 1:1 với loa điện thoại.
+
 
 
 

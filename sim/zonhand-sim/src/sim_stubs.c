@@ -90,13 +90,33 @@ bool read_pico_epd_release_drive(void) { return true; }
 bool read_pico_sd_present(void) { return true; }
 void read_pico_epd_restore_lcd(void) {}
 
-// Transfer stubs
+// Transfer stubs & simulated Wi-Fi state
+static bool s_sim_net_online = true;
+static bool s_sim_wifi_ui_sta = false;
+
+void sim_net_set_online(bool online) {
+    s_sim_net_online = online;
+}
+
+bool sim_net_is_online(void) {
+    return s_sim_net_online;
+}
+
+void sim_net_set_ui_sta(bool enable) {
+    s_sim_wifi_ui_sta = enable;
+}
+
 void read_pico_transfer_service_poll(void) {}
 void read_pico_transfer_get_status(read_pico_transfer_status_t *out) {
     if (out) {
         memset(out, 0, sizeof(*out));
         out->state = READ_PICO_TRANSFER_STOPPED;
-        out->mode = READ_PICO_TRANSFER_MODE_AP;
+        out->mode = (s_sim_wifi_ui_sta && s_sim_net_online)
+                        ? READ_PICO_TRANSFER_MODE_STA
+                        : READ_PICO_TRANSFER_MODE_AP;
+        out->wifi_configured = true;
+        out->network_ready = (s_sim_wifi_ui_sta && s_sim_net_online);
+        snprintf(out->wifi_ssid, sizeof(out->wifi_ssid), "%s", "Host-WiFi");
     }
 }
 esp_err_t read_pico_transfer_start(const read_pico_transfer_cfg_t *cfg) { (void)cfg; return ESP_OK; }

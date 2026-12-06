@@ -137,6 +137,25 @@
   - Visual QA subagent **2 vòng** (22 PNG vòng 1 → vá 4 lỗi căn/ellipsis/viền ở `15_tactile_home`, `09/16_settings_root`, `10_blind_bag`, `01_home` → vòng 2 tái kiểm 5 PNG): **`VERDICT: PASS (0 defects)`**.
   - `pack_1click_installer.sh` + `unzip -t` (`17 files`, `5.2 MB`, `0 errors`) + `launch_flasher.sh --check` (HTTP 200) + `flash_usb.sh --check` (5/5 SHA-256): **PASS 100%**.
 
+---
+
+## `zOnhand v0.0.10` (`2026-12-06`)
+- **Phạm vi (Triển Khai Phương Án 1 — `zOnhand Web Live Simulator PWA` Chạy Trực Tiếp Trên Điện Thoại Android Không Cần Máy Thật / Máy Ảo):**
+  1. **Audio Stream Callback & Giả Lập Bật/Tắt Wi-Fi (`ZONHAND_SIM` cô lập tuyệt đối khỏi `ZONHAND_HOST_TEST` & `ESP_PLATFORM`):**
+     - Bổ sung `zonhand_sim_audio_set_stream_cb()` trong [zonhand_audio.h](firmware/zonhand-os/components/zonhand_audio/include/zonhand_audio.h) / [sim_audio_sdl.c](firmware/zonhand-os/components/zonhand_audio/src/sim_audio_sdl.c).
+     - Bổ sung `sim_net_set_online()`, `sim_net_is_online()`, `sim_net_set_ui_sta()` trong [sim_stubs.c](sim/zonhand-sim/src/sim_stubs.c) và cổng kiểm tra ngoại tuyến trong [zink_space_api.c](firmware/zonhand-os/main/net/zink_space_api.c), [ztts_engine.c](firmware/zonhand-os/main/net/ztts_engine.c), [zhub_client.c](firmware/zonhand-os/main/net/zhub_client.c), [zai_client.c](firmware/zonhand-os/main/net/zai_client.c).
+  2. **Chế Độ Headless `--web-bridge <port>` Trong `zonhand_sim` ([sim_web_bridge.{h,c}](sim/zonhand-sim/src/sim_web_bridge.c), [sim_main.c](sim/zonhand-sim/src/sim_main.c), [Makefile](sim/zonhand-sim/Makefile)):**
+     - Khởi tạo `SDL_Init(SDL_INIT_TIMER)` không mở cửa sổ Cocoa; truyền framebuffer 8-bit grayscale nén `zlib` (`0x01`), PCM16 stream điều tiết nhịp thực (`0x02`, giữ đệm `<= 550ms` để thanh tiến độ TTS khớp 1:1) và trạng thái JSON (`0x03`) qua TCP IPC `127.0.0.1`.
+     - Nhận sự kiện cảm ứng, phím cứng (short/long press Home/AI/Nguồn/Vol/Prev/Next), xoay màn hình `684×1216 ↔ 1216×684`, bật/tắt đèn nền & Vật lý E-Ink, bật/tắt Wi-Fi realtime.
+  3. **Máy Chủ Cầu Nối Node Built-in Pure WebSocket & PWA Cho Chrome Android ([web/sim/](web/sim/index.html), [scripts/run_web_sim.sh](scripts/run_web_sim.sh), [scripts/test_web_sim.mjs](scripts/test_web_sim.mjs)):**
+     - Hỗ trợ tự khởi chạy Z-Hub (`127.0.0.1:8787`) + Ink Space Worker (`127.0.0.1:8788`), WebSocket RFC 6455 không thư viện ngoài, Web Audio API, thanh phím cứng tối ưu 1 ngón cho điện thoại Android, chế độ **Tỷ lệ vật lý 1:1 4.7" (`58.5 mm` bề rộng hoạt động)**, nạp sách `.epub`/`.txt`/`.cbz`/`.pdf`/font từ điện thoại (`/api/upload`), chụp ảnh PNG (`/api/screenshot.png`), xem log realtime (`<dialog>` chuẩn accessibility), và mở đường hầm `https://*.trycloudflare.com` qua `cloudflared`.
+- **Kiểm định:**
+  - `make -C sim/zonhand-sim`: **PASS** (0 errors).
+  - `bash scripts/run_web_sim.sh --check` ([test_web_sim.mjs](scripts/test_web_sim.mjs)): **PASS** (`frames=18`, `pcm_packets=111`, `pcm_non_silent=17974@16000Hz`, `logs=32`; xác nhận PNG `684×1216`, `Mực` offline không crash, upload sách & xoay ngang `1216×684` thành công).
+  - `node --check web/sim/server.mjs && node --check web/sim/app.js && node --check scripts/test_web_sim.mjs`: **PASS**.
+  - `zink_space_host_test` + `bash sim/test_zonhand.sh` (**`35/35`** PNGs + `tts_capture.wav rms=1723.4` + `pico_ota_inspect -> ready=1`): **PASS 100%**.
+  - `build_zonhand.py` + `verify_zonhand_release.py`: **`verified: true`**, `app_bytes = 4,848,176 B`, `ota_slot_free_bytes = 394,704 B`, `app_sha256 = cf26e11ba00d6c504ddbe5972e96a08614e67db4366e06bc361d127deb6fe5b7`, `partitions_match_dpreader_256k_nvs = true`, `zero_usb_ota_compatible = true`, `binary_zero_pii_verified = true`.
+
 
 
 

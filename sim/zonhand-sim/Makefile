@@ -55,6 +55,7 @@ CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Wno-unused-parameter \
 LDFLAGS := -L/opt/homebrew/lib -lSDL2 -lSDL2_image -lSDL2_ttf -lpng -lz -lm -lpthread -lfreetype -lcurl -framework Cocoa -framework AudioToolbox
 
 SIM_C_SRCS := src/sim_main.c \
+              src/sim_web_bridge.c \
               src/sim_fw_profiles.c \
               src/sim_device_ui.c \
               src/sim_display.c \

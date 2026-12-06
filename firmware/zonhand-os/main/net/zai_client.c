@@ -249,6 +249,14 @@ static size_t zai_curl_write_cb(void *contents, size_t size, size_t nmemb, void 
 static esp_err_t zai_http_post(const char *url, const char *auth_bearer, const char *body,
                                size_t body_len, zai_rx_t *rx, int *out_status,
                                char *err_msg, size_t err_cap) {
+#if defined(ZONHAND_SIM) && !defined(ZONHAND_HOST_TEST)
+    extern bool sim_net_is_online(void);
+    if (!sim_net_is_online()) {
+        if (out_status) *out_status = 0;
+        set_err(err_msg, err_cap, "Chưa bật WiFi (chế độ ngoại tuyến)");
+        return ESP_ERR_INVALID_STATE;
+    }
+#endif
     CURL *curl = curl_easy_init();
     if (!curl) {
         set_err(err_msg, err_cap, "Không khởi tạo được libcurl");

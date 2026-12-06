@@ -700,6 +700,9 @@ bool zink_space_network_ready(void) {
     read_pico_transfer_status_t st = {0};
     read_pico_transfer_get_status(&st);
     return st.network_ready;
+#elif defined(ZONHAND_SIM) && !defined(ZONHAND_HOST_TEST)
+    extern bool sim_net_is_online(void);
+    return sim_net_is_online();
 #else
     return true;
 #endif

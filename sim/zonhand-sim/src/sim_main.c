@@ -28,7 +28,11 @@
 #include "ztts_engine.h"
 #include "zink_space_api.h"
 #include "zpack_manager.h"
+#include "sim_web_bridge.h"
 #include <sys/stat.h>
+
+extern void sim_net_set_ui_sta(bool enable);
+static int s_web_bridge_port = 0;
 
 static void sim_on_ztruyen_tts(const char *title, const char *text) {
     app_tts_player_set_source(title, text, true);
@@ -78,7 +82,53 @@ static uint8_t s_raw_gray[SCREEN_W * SCREEN_H];
 
 void sim_render_screen(void) {
     uint8_t *fb = sim_display_get_framebuffer();
-    if (!fb || !s_screen_texture || !s_renderer) return;
+    if (!fb) return;
+
+    if (s_web_bridge_port > 0) {
+        enum EpdRotation rot = epd_get_rotation();
+        int w = epd_rotated_display_width();
+        int h = epd_rotated_display_height();
+        if (w <= 0 || h <= 0 || (size_t)w * (size_t)h > sizeof(s_raw_gray)) return;
+        for (int y = 0; y < h; y++) {
+            int row_idx = y * w;
+            for (int x = 0; x < w; x++) {
+                int px = x, py = y;
+                switch (rot) {
+                    case EPD_ROT_PORTRAIT:
+                        px = 1216 - y - 1;
+                        py = x;
+                        break;
+                    case EPD_ROT_INVERTED_PORTRAIT:
+                        px = y;
+                        py = 684 - x - 1;
+                        break;
+                    case EPD_ROT_LANDSCAPE:
+                        px = x;
+                        py = y;
+                        break;
+                    case EPD_ROT_INVERTED_LANDSCAPE:
+                        px = 1216 - x - 1;
+                        py = 684 - y - 1;
+                        break;
+                }
+                if (px < 0) px = 0; else if (px >= 1216) px = 1215;
+                if (py < 0) py = 0; else if (py >= 684) py = 683;
+                int byte_idx = py * 608 + px / 2;
+                uint8_t b = fb[byte_idx];
+                uint8_t val = (px & 1) ? (b >> 4) : (b & 0x0F);
+                s_raw_gray[row_idx + x] = sim_eink_val_to_gray(val);
+            }
+        }
+        bool need_next_frame = sim_eink_process_frame(s_raw_gray, w, h);
+        sim_web_bridge_push_frame(s_raw_gray, w, h);
+        if (need_next_frame) {
+            SDL_Delay(25);
+            sim_display_mark_dirty();
+        }
+        return;
+    }
+
+    if (!s_screen_texture || !s_renderer) return;
 
     // Convert 4bpp rotated framebuffer to 8bpp grayscale respecting epd_get_rotation()
     enum EpdRotation rot = epd_get_rotation();
@@ -458,6 +508,15 @@ static void sim_save_full_device_bmp(const char *filename) {
 // Hook called by FreeRTOS on every loop tick!
 void vTaskDelay(uint32_t ticks) {
     if (pthread_equal(pthread_self(), s_main_thread_id)) {
+        if (s_web_bridge_port > 0) {
+            sim_web_bridge_poll();
+            if (sim_display_is_dirty() || sim_web_bridge_take_force_frame()) {
+                sim_render_screen();
+                sim_display_clear_dirty();
+            }
+            SDL_Delay(ticks > 0 ? ticks : 1);
+            return;
+        }
         sim_poll_events();
 
         // Process button holding behavior (long press & auto-repeat)
@@ -774,6 +833,8 @@ int main(int argc, char **argv) {
             sim_eink_sharpness_set(true);
         } else if (strcmp(argv[i], "--no-sharp") == 0) {
             sim_eink_sharpness_set(false);
+        } else if (strcmp(argv[i], "--web-bridge") == 0 && i + 1 < argc) {
+            s_web_bridge_port = atoi(argv[++i]);
         }
     }
 
@@ -804,8 +865,60 @@ int main(int argc, char **argv) {
         sim_vfs_init("./storage");
     }
 
+    // Allocate real 4bpp framebuffer: 1216 * 684 / 2 = 415,872 bytes
+    size_t fb_size = (1216 * 684) / 2;
+    uint8_t *framebuffer = (uint8_t*)malloc(fb_size);
+    if (!framebuffer) {
+        fprintf(stderr, "Failed to allocate framebuffer (%zu bytes)\n", fb_size);
+        return 1;
+    }
+    memset(framebuffer, 0xFF, fb_size); // all white
+
+    if (s_web_bridge_port > 0) {
+        setvbuf(stdout, NULL, _IOLBF, 0);
+        setvbuf(stderr, NULL, _IOLBF, 0);
+        sim_net_set_ui_sta(true);
+        if (SDL_Init(SDL_INIT_TIMER) != 0) {
+            fprintf(stderr, "SDL_Init(TIMER) failed: %s\n", SDL_GetError());
+            free(framebuffer);
+            return 1;
+        }
+        sim_display_set_framebuffer(framebuffer);
+        sim_eink_init();
+        if (!sim_web_bridge_init(s_web_bridge_port)) {
+            free(framebuffer);
+            SDL_Quit();
+            return 1;
+        }
+        sim_render_screen();
+        printf("[Sim] Initializing zOnhand OS settings (Web Bridge)...\n");
+        app_settings_init();
+        zink_space_api_init();
+        pico_boot_init(false);
+        app_ztruyen_set_tts_handler(sim_on_ztruyen_tts);
+        ttf_font_open_builtin();
+        app_font_activate_system();
+        printf("[Sim] Launching zOnhand OS app loop (Web Bridge)...\n");
+        EpdiyHighlevelState hl_web = {0};
+        const app_desc_t *first_web = app_home_page();
+        app_loop_config_t cfg_web = {
+            .hl = &hl_web,
+            .fb = framebuffer,
+            .acc = NULL,
+            .tp = (void*)1,
+            .sensor_ready = false,
+            .first_app = first_web,
+        };
+        app_loop_run(&cfg_web);
+        sim_web_bridge_shutdown();
+        free(framebuffer);
+        SDL_Quit();
+        return 0;
+    }
+
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) != 0) {
         fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
+        free(framebuffer);
         return 1;
     }
     SDL_EventState(SDL_DROPFILE, SDL_ENABLE);
@@ -859,14 +972,6 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    // Allocate real 4bpp framebuffer: 1216 * 684 / 2 = 415,872 bytes
-    size_t fb_size = (1216 * 684) / 2;
-    uint8_t *framebuffer = (uint8_t*)malloc(fb_size);
-    if (!framebuffer) {
-        fprintf(stderr, "Failed to allocate framebuffer (%zu bytes)\n", fb_size);
-        return 1;
-    }
-    memset(framebuffer, 0xFF, fb_size); // all white
     sim_display_set_framebuffer(framebuffer);
 
     // Initialize E-Ink microcapsule physics & waveform state

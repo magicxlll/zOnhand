@@ -78,6 +78,12 @@ typedef struct {
 void zonhand_sim_audio_set_capture_path(const char *wav_path);
 void zonhand_sim_audio_get_stats(zonhand_sim_audio_stats_t *out);
 void zonhand_sim_audio_reset_stats(void);
+
+typedef void (*zonhand_sim_audio_stream_cb_t)(const int16_t *mono_samples,
+                                              size_t frame_count,
+                                              int sample_rate_hz,
+                                              void *ctx);
+void zonhand_sim_audio_set_stream_cb(zonhand_sim_audio_stream_cb_t cb, void *ctx);
 #endif
 
 #ifdef __cplusplus

@@ -424,8 +424,9 @@ static size_t b64_decode(const char *src, size_t src_len, uint8_t *dst, size_t d
 /* ---- HTTP Transport Helpers (libcurl on SIM, esp_http_client on ESP32-S31) ---- */
 
 static bool wifi_available_for_tts(void) {
-#ifdef ZONHAND_SIM
-    return true;
+#if defined(ZONHAND_SIM) && !defined(ZONHAND_HOST_TEST)
+    extern bool sim_net_is_online(void);
+    return sim_net_is_online();
 #else
     read_pico_transfer_status_t net = {0};
     read_pico_transfer_get_status(&net);

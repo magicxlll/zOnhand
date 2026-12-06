@@ -17,6 +17,8 @@ static struct {
     uint32_t wav_data_bytes;
     char wav_path[256];
     zonhand_sim_audio_stats_t stats;
+    zonhand_sim_audio_stream_cb_t stream_cb;
+    void *stream_ctx;
 } s_sim = {0};
 
 static void write_le16(uint8_t *dst, uint16_t v) {
@@ -96,6 +98,11 @@ void zonhand_sim_audio_reset_stats(void) {
     s_sim.stats.wav_active = wav;
 }
 
+void zonhand_sim_audio_set_stream_cb(zonhand_sim_audio_stream_cb_t cb, void *ctx) {
+    s_sim.stream_cb = cb;
+    s_sim.stream_ctx = ctx;
+}
+
 esp_err_t zonhand_audio_sink_open(int sample_rate_hz) {
     if (s_sim.open) return ESP_OK;
     s_sim.rate_hz = sample_rate_hz > 0 ? sample_rate_hz : ZONHAND_AUDIO_OUTPUT_RATE_HZ;
@@ -149,6 +156,10 @@ int zonhand_audio_sink_write(const int16_t *mono_samples, size_t frame_count) {
         if (fwrite(mono_samples, 1, bytes, s_sim.wav_fp) == bytes) {
             s_sim.wav_data_bytes += (uint32_t)bytes;
         }
+    }
+
+    if (s_sim.stream_cb) {
+        s_sim.stream_cb(mono_samples, frame_count, s_sim.rate_hz, s_sim.stream_ctx);
     }
 
     if (s_sim.dev > 0) {
