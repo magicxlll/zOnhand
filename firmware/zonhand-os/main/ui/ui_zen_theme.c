@@ -409,8 +409,12 @@ bool ui_theme_is_tactile(void) {
     return app_settings_ui_theme() == APP_UI_THEME_TACTILE_DECK;
 }
 
+static int button_label_px(int h) {
+    return h >= 64 ? UI_TYPE_BODY : h >= 52 ? UI_TYPE_CAPTION : UI_TYPE_MICRO;
+}
+
 static int draw_centered_icon_and_text(uint8_t *fb, EpdRect rect, const char *label, int icon_id, bool solid_dark) {
-    int px = rect.height >= 64 ? 36 : rect.height >= 52 ? 32 : 28;
+    int px = button_label_px(rect.height);
     uint8_t fg = solid_dark ? UI_PRESS_PAPER : UI_PRESS_INK;
     bool has_lbl = (label && label[0] != '\0');
     int span_w = 0;
@@ -439,7 +443,7 @@ static int draw_centered_icon_and_text(uint8_t *fb, EpdRect rect, const char *la
         snprintf(buf, sizeof(buf), "%s", label);
         int max_w = rect.width - 12;
         while (buf[0] && ui_text_fixed_width_px(px, buf) > max_w) {
-            if (px > UI_TYPE_MICRO) {
+            if (px > 22) {
                 --px;
             } else {
                 size_t n = strlen(buf) - 1;
@@ -508,7 +512,7 @@ void ui_tactile_draw_keycap_btn(uint8_t *fb, EpdRect rect, const char *label, in
     draw_centered_icon_and_text(fb, cap, label, icon_id, primary);
     if (primary && !pressed && label && label[0] != '\0') {
         EpdRect shift = { cap.x + 1, cap.y, cap.width, cap.height };
-        int px = cap.height >= 64 ? 36 : cap.height >= 52 ? 32 : 28;
+        int px = button_label_px(cap.height);
         if (icon_id >= 0 && icon_id < UI_ICON_COUNT) {
             int isz = cap.height >= 52 ? UI_ICON_SZ_SM : 36;
             int tw = ui_text_fixed_width_px(px, label);
@@ -571,13 +575,13 @@ void ui_tactile_draw_section_header(uint8_t *fb, int x, int y, int width,
     if (!fb || width < 60) return;
     int tw = 0;
     if (title && title[0]) {
-        ui_text_fixed_ink_vc(fb, x, y, 27, title, EPD_DRAW_ALIGN_LEFT, UI_TACTILE_INK);
-        tw = ui_text_fixed_width_px(27, title) + 16;
+        ui_text_fixed_ink_vc(fb, x, y, UI_TYPE_MICRO, title, EPD_DRAW_ALIGN_LEFT, UI_TACTILE_INK);
+        tw = ui_text_fixed_width_px(UI_TYPE_MICRO, title) + 16;
     }
     int bw = 0;
     if (right_badge && right_badge[0]) {
-        ui_text_fixed_ink_vc(fb, x + width, y, 25, right_badge, EPD_DRAW_ALIGN_RIGHT, UI_TACTILE_INK);
-        bw = ui_text_fixed_width_px(25, right_badge) + 14;
+        ui_text_fixed_ink_vc(fb, x + width, y, 28, right_badge, EPD_DRAW_ALIGN_RIGHT, UI_TACTILE_INK);
+        bw = ui_text_fixed_width_px(28, right_badge) + 14;
     }
     int rule_w = width - tw - bw;
     if (rule_w > 12) {
@@ -591,7 +595,7 @@ void ui_tactile_draw_kbd_chip(uint8_t *fb, EpdRect rect, const char *text, bool 
                                inverted ? UI_TACTILE_INK : UI_TACTILE_PAPER,
                                2, 2, false);
     if (text && text[0]) {
-        int px = rect.height >= 34 ? 26 : 23;
+        int px = rect.height >= 34 ? 28 : 25;
         while (px > 18 && ui_text_fixed_width_px(px, text) > rect.width - 8) --px;
         ui_text_fixed_ink_vc(fb, rect.x + rect.width / 2, rect.y + rect.height / 2,
                              px, text, EPD_DRAW_ALIGN_CENTER,
@@ -612,13 +616,13 @@ void ui_press_draw_double_rule(uint8_t *fb, int x, int y, int width) {
 void ui_press_draw_masthead(uint8_t *fb, const char *eyebrow, const char *title, const char *right_meta, int rule_y) {
     if (!fb) return;
     if (eyebrow && eyebrow[0]) {
-        ui_text_fixed_ink_vc(fb, 36, 82, 25, eyebrow, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+        ui_text_fixed_ink_vc(fb, 36, 80, 28, eyebrow, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     }
     if (title && title[0]) {
-        ui_text_fixed_vc(fb, 36, 122, 52, title, EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_fixed_vc(fb, 36, 122, UI_TYPE_TITLE, title, EPD_DRAW_ALIGN_LEFT, false);
     }
     if (right_meta && right_meta[0]) {
-        ui_text_fixed_ink_vc(fb, UI_LOCK_WIDTH - 36, 124, 26, right_meta, EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
+        ui_text_fixed_ink_vc(fb, UI_LOCK_WIDTH - 36, 124, UI_TYPE_MICRO, right_meta, EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
     }
     ui_press_draw_double_rule(fb, 36, rule_y, UI_LOCK_WIDTH - 72);
 }
@@ -662,7 +666,7 @@ void ui_press_draw_action_btn(uint8_t *fb, EpdRect rect, const char *label, int 
         if (label && label[0] != '\0') {
             EpdRect bold_shift = { rect.x + 1, rect.y, rect.width, rect.height };
             if (icon_id >= 0 && icon_id < UI_ICON_COUNT) {
-                int px = rect.height >= 64 ? 36 : rect.height >= 52 ? 32 : 28;
+                int px = button_label_px(rect.height);
                 int isz = rect.height >= 52 ? UI_ICON_SZ_SM : 36;
                 int tw = ui_text_fixed_width_px(px, label);
                 int max_tw = rect.width - isz - 14;
@@ -747,7 +751,7 @@ void ui_press_draw_tab_strip(uint8_t *fb, EpdRect bar, const char *const labels[
 
     int pad = tactile ? 3 : 4;
     int seg_w = (bar.width - pad * 2) / count;
-    int px = bar.height >= 50 ? 32 : 28;
+    int px = bar.height >= 50 ? UI_TYPE_CAPTION : UI_TYPE_MICRO;
     for (int i = 0; i < count; ++i) {
         EpdRect seg = {
             .x = bar.x + pad + i * seg_w,
@@ -771,7 +775,7 @@ void ui_press_draw_tab_strip(uint8_t *fb, EpdRect bar, const char *const labels[
         snprintf(buf, sizeof(buf), "%s", labels[i] ? labels[i] : "");
         int cur_px = px;
         while (buf[0] && ui_text_fixed_width_px(cur_px, buf) > seg.width - 10) {
-            if (cur_px > UI_TYPE_MICRO) --cur_px;
+            if (cur_px > 22) --cur_px;
             else {
                 size_t n = strlen(buf) - 1;
                 while (n && ((unsigned char)buf[n] & 0xC0u) == 0x80u) --n;
@@ -797,7 +801,7 @@ void ui_press_draw_search_field(uint8_t *fb, EpdRect rect, const char *text, boo
     if (text && text[0]) {
         char buf[128];
         snprintf(buf, sizeof(buf), "%s", text);
-        int px = 30;
+        int px = rect.height >= 44 ? UI_TYPE_CAPTION : UI_TYPE_MICRO;
         int max_w = rect.width - (tactile ? 132 : 70);
         while (buf[0] && ui_text_fixed_width_px(px, buf) > max_w) {
             size_t n = strlen(buf) - 1;
@@ -846,7 +850,7 @@ void ui_press_draw_book_cover(uint8_t *fb, EpdRect box, const char *title, const
     int cx = box.x + box.width / 2;
     int text_w = box.width - 20;
     if (text_w < 24) text_w = box.width - 8;
-    int title_px = box.width >= 150 ? 28 : box.width >= 100 ? 23 : 20;
+    int title_px = box.width >= 150 ? 32 : box.width >= 100 ? 27 : 23;
     char tbuf[80];
     snprintf(tbuf, sizeof(tbuf), "%s", (title && title[0]) ? title : "Sách");
     char *dot = strrchr(tbuf, '.');
@@ -913,16 +917,16 @@ void ui_press_draw_book_cover(uint8_t *fb, EpdRect box, const char *title, const
         char mbuf[36];
         snprintf(mbuf, sizeof(mbuf), "%s", meta);
         ui_press_sanitize_cover_title(mbuf, sizeof(mbuf));
-        while (mbuf[0] && ui_text_fixed_width_px(20, mbuf) > text_w) {
+        while (mbuf[0] && ui_text_fixed_width_px(24, mbuf) > text_w) {
             size_t n = strlen(mbuf) - 1;
             while (n && ((unsigned char)mbuf[n] & 0xC0u) == 0x80u) --n;
             mbuf[n] = '\0';
         }
         int meta_y = mid_y + (two_lines ? line_step + 18 : 30);
         if (dark_cover) {
-            ui_text_fixed_vc(fb, cx, meta_y, 20, mbuf, EPD_DRAW_ALIGN_CENTER, true);
+            ui_text_fixed_vc(fb, cx, meta_y, 24, mbuf, EPD_DRAW_ALIGN_CENTER, true);
         } else {
-            ui_text_fixed_ink_vc(fb, cx, meta_y, 20, mbuf, EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
+            ui_text_fixed_ink_vc(fb, cx, meta_y, 24, mbuf, EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
         }
     }
 
@@ -1225,25 +1229,25 @@ void ui_press_draw_magazine_masthead(uint8_t *fb, const char *kicker_left, const
 
     /* 1. Issue metadata ticker row + hairline rule */
     if (kicker_left && kicker_left[0]) {
-        ui_text_fixed_ink_vc(fb, 36, 76, 20, kicker_left, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+        ui_text_fixed_ink_vc(fb, 36, 76, 24, kicker_left, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     }
     if (kicker_right && kicker_right[0]) {
-        ui_text_fixed_ink_vc(fb, 648, 76, 20, kicker_right, EPD_DRAW_ALIGN_RIGHT, UI_PRESS_CHARCOAL);
+        ui_text_fixed_ink_vc(fb, 648, 76, 24, kicker_right, EPD_DRAW_ALIGN_RIGHT, UI_PRESS_CHARCOAL);
     }
     ui_fill_rect_fast((EpdRect){ 36, 92, 612, 1 }, UI_PRESS_BORDER, fb);
 
     /* 2. Left magazine ear block */
     if (ear_top && ear_top[0]) {
-        ui_text_fixed_ink_vc(fb, 36, 110, 20, ear_top, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+        ui_text_fixed_ink_vc(fb, 36, 110, 24, ear_top, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     }
     ui_fill_rect_fast((EpdRect){ 36, 122, 72, 1 }, UI_PRESS_RULE_LIGHT, fb);
     if (ear_bot && ear_bot[0]) {
-        ui_text_fixed_ink_vc(fb, 36, 134, 20, ear_bot, EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
+        ui_text_fixed_ink_vc(fb, 36, 134, 24, ear_bot, EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
     }
 
     /* 3. Center broadsheet headline (faux bold double strike for high-impact magazine masthead) */
     if (headline && headline[0]) {
-        int hpx = 52;
+        int hpx = UI_TYPE_TITLE;
         while (hpx > 36 && ui_text_fixed_width_px(hpx, headline) > 400) --hpx;
         ui_text_fixed_vc(fb, 342, 120, hpx, headline, EPD_DRAW_ALIGN_CENTER, false);
         ui_text_fixed_vc(fb, 343, 120, hpx, headline, EPD_DRAW_ALIGN_CENTER, false);
@@ -1258,7 +1262,7 @@ void ui_press_draw_magazine_masthead(uint8_t *fb, const char *kicker_left, const
         ui_draw_round_rect(fb, (EpdRect){ badge.x + 3, badge.y + 3, badge.width - 6, badge.height - 6 },
                            2, UI_PRESS_PAPER);
         ui_text_fixed_vc(fb, badge.x + badge.width / 2, badge.y + badge.height / 2,
-                         28, "Z", EPD_DRAW_ALIGN_CENTER, true);
+                         32, "Z", EPD_DRAW_ALIGN_CENTER, true);
     }
 
     ui_press_draw_double_rule(fb, 36, 146, 612);
@@ -1595,7 +1599,7 @@ void ui_press_draw_home_crest(uint8_t *fb, int cx, int cy, int r, uint8_t equipp
         int by = cy - r + 5;
         ui_press_fill_circle_clipped(fb, bx, by, 14, 0, UI_PRESS_PAPER);
         ui_press_fill_circle_clipped(fb, bx, by, 12, 0, UI_PRESS_INK);
-        ui_text_fixed_vc(fb, bx, by, 20, "!", EPD_DRAW_ALIGN_CENTER, true);
+        ui_text_fixed_vc(fb, bx, by, 22, "!", EPD_DRAW_ALIGN_CENTER, true);
     }
 }
 

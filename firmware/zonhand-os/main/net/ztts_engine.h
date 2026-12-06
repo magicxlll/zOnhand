@@ -102,6 +102,21 @@ bool ztts_has_gemini_key(void);
 void ztts_set_offline_voice_path(const char *vtts_path);
 const char *ztts_get_offline_voice_path(void);
 
+typedef struct {
+    bool active;
+    bool done;
+    bool ok;
+    int pct;
+    int installed_count;
+    char active_model[64];
+    char status[128];
+} ztts_voice_pack_status_t;
+
+esp_err_t ztts_vieneu_download_start(void);
+void ztts_vieneu_get_status(ztts_voice_pack_status_t *out);
+int ztts_list_offline_voices(char out_names[][64], int max_items);
+bool ztts_cycle_offline_voice(void);
+
 #ifdef __cplusplus
 }
 #endif

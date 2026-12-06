@@ -33,7 +33,7 @@
 // 底栏图标盒、返回键箭头、充电闪电的边长。
 // Box sizes for the bar icons, the back chevron and the charging bolt.
 #define UI_NAV_TAB_ICON_PX 60
-#define UI_NAV_TAB_LABEL_PX 28
+#define UI_NAV_TAB_LABEL_PX 30
 #define UI_NAV_BACK_ICON_PX 56
 #define UI_NAV_BOLT_ICON_PX 34
 #define UI_NAV_NETWORK_ICON_PX 42
@@ -223,7 +223,7 @@ static void icon(uint8_t *fb, int slot, int cx, int cy, bool active) {
 
 static void draw_nav_label(uint8_t *fb, int cx, int cy, const char *text, bool active, uint8_t color) {
     int px = UI_NAV_TAB_LABEL_PX;
-    while (px > 24 && ui_text_fixed_width_px(px, text) > 120) --px;
+    while (px > 22 && ui_text_fixed_width_px(px, text) > 116) --px;
     ui_text_fixed_ink_vc(fb, cx, cy, px, text, EPD_DRAW_ALIGN_CENTER, color);
     if (active) {
         ui_text_fixed_ink_vc(fb, cx + 1, cy, px, text, EPD_DRAW_ALIGN_CENTER, color);

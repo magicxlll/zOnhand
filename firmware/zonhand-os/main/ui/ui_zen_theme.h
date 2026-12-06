@@ -69,13 +69,13 @@ extern "C" {
 #define UI_PRESS_ICON_SEARCH (-2)
 #define UI_PRESS_ICON_NONE   (-3)
 
-/* Locked 4.7" (~297 PPI) Ergonomic Typography & Icon Scale Tokens (Hallmark v0.0.11 = old 170% baseline) */
-#define UI_TYPE_MICRO        26
-#define UI_TYPE_CAPTION      29
-#define UI_TYPE_BODY         34
-#define UI_TYPE_SUBHEAD      40
-#define UI_TYPE_TITLE        48
-#define UI_TYPE_DISPLAY      60
+/* Locked 4.7" (~297 PPI) Ergonomic Typography & Icon Scale Tokens (Hallmark v0.0.12 = unified parent/child ~x1.2) */
+#define UI_TYPE_MICRO        30
+#define UI_TYPE_CAPTION      34
+#define UI_TYPE_BODY         40
+#define UI_TYPE_SUBHEAD      46
+#define UI_TYPE_TITLE        54
+#define UI_TYPE_DISPLAY      66
 
 #define UI_ICON_SZ_SM        40
 #define UI_ICON_SZ_MD        48

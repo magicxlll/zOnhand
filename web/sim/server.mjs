@@ -84,8 +84,8 @@ let latestState = {
   waveform: false,
   sharpness: true,
   inReader: false,
-  version: '0.0.11',
-  debugBuild: 'zOnhand v0.0.11',
+  version: '0.0.12',
+  debugBuild: 'zOnhand v0.0.12',
 };
 let frameSeq = 0;
 const logRing = [];
@@ -564,8 +564,8 @@ const server = http.createServer((req, res) => {
       state: latestState,
       lanUrls: getLanUrls(),
       tunnelUrl: process.env.ZONHAND_TUNNEL_URL || TUNNEL_URL || '',
-      version: '0.0.11',
-      debugBuild: 'zOnhand v0.0.11',
+      version: '0.0.12',
+      debugBuild: 'zOnhand v0.0.12',
     });
     return;
   }

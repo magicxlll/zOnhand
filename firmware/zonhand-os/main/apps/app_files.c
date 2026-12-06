@@ -567,7 +567,7 @@ static void render_rename(uint8_t *fb) {
     ui_text(fb, 36, 202, 22, "Tên tệp", EPD_DRAW_ALIGN_LEFT, false);
     EpdRect field = {36, 242, 612, 82};
     ui_text_input_draw(fb, &s_editor_input, field, 29, false, s_editor_ext);
-    if (s_editor_notice[0]) ui_text_fixed_vc(fb, 36, 510, 22, s_editor_notice, EPD_DRAW_ALIGN_LEFT, false);
+    if (s_editor_notice[0]) ui_text_fixed_vc(fb, 36, 510, 26, s_editor_notice, EPD_DRAW_ALIGN_LEFT, false);
     ui_keyboard_draw(fb, UI_SYSTEM_KEYBOARD_TOP);
 }
 
@@ -650,14 +650,14 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         }
     } else {
         /* Bespoke Editorial Press Masthead + Rectangular Sort Stamp */
-        ui_text_fixed_ink_vc(fb, 36, 80, 24, "KHO LƯU TRỮ · ZONHAND", EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
-        ui_text_fixed_vc(fb, 36, 120, 48, "Kho Tệp", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_fixed_ink_vc(fb, 36, 80, 28, "KHO LƯU TRỮ · ZONHAND", EPD_DRAW_ALIGN_LEFT, UI_PRESS_INK);
+        ui_text_fixed_vc(fb, 36, 120, UI_TYPE_TITLE, "Kho Tệp", EPD_DRAW_ALIGN_LEFT, false);
         ui_press_draw_action_btn(fb, (EpdRect){542, 90, 106, 44}, "TÊN ↑", UI_PRESS_ICON_NONE, false);
         ui_press_draw_double_rule(fb, 36, 154, 612);
 
         EpdRect storage = storage_card_rect();
         ui_press_draw_folio_card(fb, storage, UI_PRESS_PAPER, UI_PRESS_INK);
-        ui_text_fixed_vc(fb, 58, storage.y + 26, 28, "Thẻ nhớ microSD", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_fixed_vc(fb, 58, storage.y + 26, 32, "Thẻ nhớ microSD", EPD_DRAW_ALIGN_LEFT, false);
         char total[32], usage[96];
         if (s_sd.mounted) {
             storage_usage(&s_sd,total,sizeof(total),usage,sizeof(usage));
@@ -669,8 +669,8 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             snprintf(total, sizeof(total), "Chưa gắn thẻ");
             snprintf(usage, sizeof(usage), "Vui lòng kiểm tra thẻ nhớ");
         }
-        ui_text_fixed_vc(fb, 624, storage.y + 26, 23, total, EPD_DRAW_ALIGN_RIGHT, false);
-        ui_text_fixed_vc(fb, 58, storage.y + 56, 23, usage, EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_fixed_vc(fb, 624, storage.y + 26, 27, total, EPD_DRAW_ALIGN_RIGHT, false);
+        ui_text_fixed_vc(fb, 58, storage.y + 56, 26, usage, EPD_DRAW_ALIGN_LEFT, false);
         /* Monochrome-safe capacity track (<= 0x60 stays crisp black under 0x80 threshold) */
         EpdRect capacity = {58, storage.y + 82, 566, 10};
         ui_draw_round_rect(fb, capacity, 2, 0x40);
@@ -695,13 +695,13 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
                 }
                 ui_fill_rect_fast((EpdRect){card.x, card.y + card.height - 1, card.width, 1}, 0x40, fb);
             }
-            ui_draw_icon(fb, card.x + card.width / 2, card.y + 26, 40, m_icons[i], UI_PRESS_INK);
-            ui_text_fixed_vc(fb, card.x + card.width / 2, card.y + 58, 25, methods[i], EPD_DRAW_ALIGN_CENTER, false);
-            ui_text_fixed_ink_vc(fb, card.x + card.width / 2, card.y + 84, 22, details[i], EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
+            ui_draw_icon(fb, card.x + card.width / 2, card.y + 23, 40, m_icons[i], UI_PRESS_INK);
+            ui_text_fixed_vc(fb, card.x + card.width / 2, card.y + 60, 28, methods[i], EPD_DRAW_ALIGN_CENTER, false);
+            ui_text_fixed_ink_vc(fb, card.x + card.width / 2, card.y + 86, 25, details[i], EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
         }
 
         char summary[48]; snprintf(summary, sizeof(summary), "Thư mục gốc · %d mục", s_count);
-        ui_text_fixed_vc(fb, 36, 444, 25, summary, EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_fixed_vc(fb, 36, 444, 29, summary, EPD_DRAW_ALIGN_LEFT, false);
         int first = s_page * root_rows();
         int rows = s_count - first;
         if (rows > root_rows()) rows = root_rows();

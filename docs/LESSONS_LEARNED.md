@@ -150,6 +150,22 @@
    - **RCA:** Khi tái chuẩn hóa mức `100%` mặc định lên bằng mức `170%` cũ để đọc rõ trên màn 4.7", máy người dùng từng lưu `sys_size = 170` trong NVS sẽ bị phóng đại chồng lần thứ hai nếu không reset một lần; đồng thời một số chỗ vẽ chữ cố định (`ui_text_fixed_vc`) lại gọi `fit_text()` vốn nhân thêm `ui_text_effective_px()` (`1.7x`), dẫn tới cắt cụt nhãn giữa từ dù ô chứa vẫn dư lề ngang.
    - **Quy chuẩn:** Bổ sung khóa cờ di trú NVS một lần (ví dụ `sys_sz_v2`, thực hiện ghi `NVS_READWRITE` chỉ *sau* khi `nvs_close()` handle `READONLY`) để chuẩn hóa giá trị cũ về `100%` rồi giữ nguyên lựa chọn mới về sau; mọi hàm cắt/đo chiều rộng chữ phải khớp tuyệt đối với hàm vẽ (`fit_text` đi với `ui_text*`, `fit_fixed_text` đi với `ui_text_fixed*`).
 
+38. **Không Trả Về `APP_REDRAW_PAGE` Tại `UI_GESTURE_PRESS` Kẻo `present_page()` Hủy Mất `UI_GESTURE_TAP` `[GLOBAL:uiux]` (`2026-12-06`)**:
+   - **RCA:** Trong `app_loop.c::present_page()`, bất kỳ giá trị trả về nào là `APP_REDRAW_PAGE` hoặc `APP_REDRAW_FULL` đều gọi ngay `cancel_gesture()`, đặt `gesture->active = false`. Do đó, nếu handler trang (như `app_tts_player.c`) trả về `APP_REDRAW_PAGE` ở pha `UI_GESTURE_PRESS` (chạm xuống) để tô trạng thái nhấn, toàn bộ cử chỉ bị hủy tức thì và sự kiện `UI_GESTURE_TAP` (nhấc ngón tay) **không bao giờ được phát**, làm liệt 100% nút bấm dù test giả lập `hit_test` trực tiếp vẫn thấy khớp tọa độ.
+   - **Quy chuẩn:** Trả về `APP_REDRAW_NONE` ở `UI_GESTURE_PRESS` và `UI_GESTURE_CANCEL` (chỉ dùng phản hồi cục bộ hoặc đổi trạng thái khi xử lý `UI_GESTURE_TAP`), đồng thời mọi test E2E phải bắn chuỗi chạm-nhả đầy đủ `PRESS -> RELEASE` thay vì gọi hàm logic tắt.
+
+39. **Đồng Bộ Thang Tỉ Lệ Giữa Layer Mẹ (`ui_text_fixed*`) Và Layer Con (`ui_text*` / `ui_text_effective_px()`) `[GLOBAL:uiux]` (`2026-12-06`)**:
+   - **RCA:** Trang gốc (Home, Tủ Sách, Z-Truyện, Mực, Hệ Thống) dùng `ui_text_fixed*` theo token `UI_TYPE_*`, trong khi màn hình con/menu (`ui_menu`, `ui_text_box`, cài đặt con) đi qua `ui_text_effective_px()` vốn phóng `170%` (`24->44px`, `34->61px`), khiến layer con chữ to hơn hẳn layer mẹ; ngoài ra truyền thẳng `UI_TYPE_*` đã phóng đại vào `ui_text_box()` gây phóng đại kép.
+   - **Quy chuẩn:** Giữ `UI_TYPE_*` cố định và hệ số `ui_text_effective_px()` mức `100%` hội tụ cùng một dải kích thước thực tế (~`30–54px` trên E-Ink 4.7"); tuyệt đối không truyền hằng số `UI_TYPE_*` vào `ui_text*()`/`ui_text_box()`, và với các chuỗi tiếng Việt ghép `snprintf` cần cấp buffer `>= 96 B` trước khi gọi `fit_ellipsis()`.
+
+40. **Giữ Ảnh Bìa 16 Tông Xám `MODE_GL16` Ngay Trong Chế Độ `Làm mới nhanh` (`APP_MAIN_REFRESH_FAST`) `[GLOBAL:uiux]` (`2026-12-06`)**:
+   - **RCA:** Chế độ `Làm mới nhanh` hạ cấp trước ảnh bìa xuống 1-bit `ui_image_dither_cover_bw()` (`fast_bits`) và không gọi `display_main_transition_cover_bands()`, nên bìa sách rỗ/nhiều hạt nặng so với chế độ `Thường`, dù `display.c::main_begin()` đã có sẵn cơ chế lưu `cache` cho hai lượt `MODE_DU` (chữ/UI) + `MODE_GL16` (dải bìa).
+   - **Quy chuẩn:** Luôn giải mã và dither ảnh bìa ở **16 tông xám** (`ui_image_dither_gray()`) cho cả `Thường` lẫn `Làm mới nhanh`, đăng ký đầy đủ `display_main_transition_cover_bands()` (chỉ chứa dải `b.y`/`b.height` chẵn, không chồng lấp, `<= UI_NAV_REFRESH_END`), và ở lượt 2 của `display.c` dùng đúng bảng LUT ảnh bìa `display_main_shelf37_waveform(true)` / `display_main_shelf_waveform(MODE_GL16)` quét riêng từng dải thay vì hình chữ nhật hợp nhất cả khoảng trắng.
+
+41. **Không Gọi HTTP/Wi-Fi Đồng Bộ Trong `on_enter()` Của Tab Mạng (`app_ztruyen.c`) & Bơm Giọng Offline Qua Redirect Stream (`ztts_engine.c`) (`2026-12-06`)**:
+   - **RCA:** `ztruyen_on_enter()` gọi đồng bộ `load_sources()` + `load_books_list()` trước khi khung hình đầu tiên kịp vẽ làm `zhub_acquire_network()` + `esp_http_client_perform()` treo UI >= 5–12s ngay khi chạm tab `Khám phá`. Ngoài ra `readdir("/sdcard/voices")` trả thứ tự bất định có thể chọn nhầm giọng `en` trước `vien`.
+   - **Quy chuẩn:** Mọi `on_enter()` có mạng bắt buộc offline-first (`<10ms` vẽ ngay cache RAM/SD hoặc trạng thái đang tải), đẩy HTTP sang FreeRTOS worker kèm `generation` guard và cập nhật qua `on_tick()`; trình tải gói giọng `.vtts` stream ZIP trực tiếp ra SD qua 4 bước HTTPS redirect (`zip_open` -> `vtts_init` verify -> atomic rename) và `find_first_vtts_file()` ưu tiên tuyệt đối theo thứ tự `vtts-vien-nuen-m` > `vtts-vien-nuen-s` > `*vien*` > `*vi-*`.
+
 
 
 

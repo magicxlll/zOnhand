@@ -25,6 +25,7 @@
 #include "app_ai_assistant.h"
 #include "app_content_open.h"
 #include "ota_update.h"
+#include "zonhand_audio.h"
 #include "ztts_engine.h"
 #include "zink_space_api.h"
 #include "zpack_manager.h"
@@ -618,13 +619,67 @@ void vTaskDelay(uint32_t ticks) {
                 sim_save_screen_bmp("build/qa/33_ext_tang_thu.bmp");
                 schedule_injected_tap(78, 1150, 2); /* Slot 0: Home */
             } else if (s_test_frame == 178) {
-                printf("[Test] 2. Opening TTS Player via Hero [TTS] button...\n");
+                printf("[Test] 2. Opening Nghe sách Player via Hero [Nghe sách] button...\n");
                 app_tts_player_set_source(
                     "Dế Mèn Phiêu Lưu Ký",
                     "Xin chào, đây là trình đọc sách nói zOnhand OS trên Metalio Plus.",
                     false);
-                schedule_injected_tap(380, 812, 2); /* [TTS] under Hero Cover */
-            } else if (s_test_frame == 190) {
+                schedule_injected_tap(380, 812, 2); /* [Nghe sách] under Hero Cover */
+            } else if (s_test_frame == 186) {
+                /* Verify PRESS -> RELEASE tap works on app_tts_player controls (Speed +) */
+                schedule_injected_tap(293, 583, 2); /* HIT_SPD_PLUS */
+            } else if (s_test_frame == 192) {
+                if (zonhand_audio_get_speed() < 1.05f) {
+                    fprintf(stderr, "[Test] FAIL: expected speed > 1.0x after HIT_SPD_PLUS tap (got %.2f)\n",
+                            (double)zonhand_audio_get_speed());
+                    exit(1);
+                }
+                zonhand_audio_set_speed(1.0f);
+                schedule_injected_tap(607, 583, 2); /* HIT_VOL_PLUS (80 -> 90) */
+            } else if (s_test_frame == 198) {
+                if (zonhand_audio_get_volume() != 90) {
+                    fprintf(stderr, "[Test] FAIL: expected vol=90 after HIT_VOL_PLUS tap (got %d)\n",
+                            zonhand_audio_get_volume());
+                    exit(1);
+                }
+                sim_hw_inject_volume(-1); /* Physical VOL- while idle on Nghe sách */
+            } else if (s_test_frame == 202) {
+                if (zonhand_audio_get_volume() != 80) {
+                    fprintf(stderr, "[Test] FAIL: expected vol=80 after physical VOL- key (got %d)\n",
+                            zonhand_audio_get_volume());
+                    exit(1);
+                }
+                schedule_injected_tap(186, 757, 2); /* HIT_MODE_BASE + ZTTS_MODE_VTTS_OFFLINE */
+            } else if (s_test_frame == 208) {
+                if (ztts_get_mode() != ZTTS_MODE_VTTS_OFFLINE) {
+                    fprintf(stderr, "[Test] FAIL: expected ZTTS_MODE_VTTS_OFFLINE after mode chip tap (got %d)\n",
+                            (int)ztts_get_mode());
+                    exit(1);
+                }
+                schedule_injected_tap(234, 1046, 2); /* HIT_VIENEU_DL */
+            } else if (s_test_frame == 216) {
+                ztts_voice_pack_status_t vp = {0};
+                ztts_vieneu_get_status(&vp);
+                if (!vp.ok || vp.installed_count < 1) {
+                    fprintf(stderr, "[Test] FAIL: expected VieNeu SD installed after HIT_VIENEU_DL (ok=%d cnt=%d)\n",
+                            vp.ok ? 1 : 0, vp.installed_count);
+                    exit(1);
+                }
+                schedule_injected_tap(134, 695, 2); /* HIT_MODE_BASE + ZTTS_MODE_AUTO */
+            } else if (s_test_frame == 220) {
+                schedule_injected_tap(354, 856, 2); /* HIT_ROUTE_BT */
+            } else if (s_test_frame == 226) {
+                if (zonhand_audio_get_route() != ZONHAND_AUDIO_ROUTE_BT_HEADSET) {
+                    fprintf(stderr, "[Test] FAIL: expected BT route after HIT_ROUTE_BT tap\n");
+                    exit(1);
+                }
+                schedule_injected_tap(134, 856, 2); /* HIT_ROUTE_SPEAKER */
+            } else if (s_test_frame == 236) {
+                if (zonhand_audio_get_route() != ZONHAND_AUDIO_ROUTE_SPEAKER) {
+                    fprintf(stderr, "[Test] FAIL: expected Speaker route after HIT_ROUTE_SPEAKER tap\n");
+                    exit(1);
+                }
+                ztts_stop();
                 (void)ztts_play_studio("/sdcard/books/sample_audiobook.mp3",
                                        "/sdcard/books/sample_audiobook.sync.json", NULL);
             } else if (s_test_frame == 252) {
@@ -808,7 +863,7 @@ void vTaskDelay(uint32_t ticks) {
     }
 }
 
-static char s_fw_name[256] = "zOnhand OS v0.0.11";
+static char s_fw_name[256] = "zOnhand OS v0.0.12";
 static char s_fw_path[1024] = "";
 
 int main(int argc, char **argv) {

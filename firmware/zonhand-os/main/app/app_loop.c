@@ -103,6 +103,8 @@
 #endif
 #include "local_latency_probe.h"
 #include "../net/ztts_engine.h"
+#include "app_tts_player.h"
+#include "zonhand_audio.h"
 
 #define TAG "app_loop"
 
@@ -688,9 +690,14 @@ static app_redraw_t volume_key_action(app_ctx_t *ctx,const app_desc_t *current,i
        usb_storage_active() || pico_online_busy())return APP_REDRAW_NONE;
     if(volume==2||volume==-2)return control_hold_action(ctx,current,volume>0?1:2);
     int key=volume<0?UI_KEY_1:UI_KEY_3;
-    if(main_page_ready(ctx,current))return main_key_action(ctx,current,key,false);
+    if(current==&app_tts_player)return current->on_key?current->on_key(ctx,key):APP_REDRAW_NONE;
     app_redraw_t redraw = APP_REDRAW_NONE;
     if(current==&app_book && app_book_volume_key(ctx,volume<0?-1:1,&redraw))return redraw;
+    if(ztts_is_active()){
+        zonhand_audio_set_volume(zonhand_audio_get_volume()+(volume<0?-10:10));
+        return APP_REDRAW_NONE;
+    }
+    if(main_page_ready(ctx,current))return main_key_action(ctx,current,key,false);
     return current->owns_keys && current->on_key?current->on_key(ctx,key):APP_REDRAW_NONE;
 }
 #endif

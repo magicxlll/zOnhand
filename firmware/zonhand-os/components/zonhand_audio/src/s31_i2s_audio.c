@@ -13,7 +13,7 @@
 #define S31_I2S_DIN         GPIO_NUM_45
 #define S31_I2S_DMA_DESC    6
 #define S31_I2S_DMA_FRAMES  240
-#define S31_I2S_WRITE_MS    250
+#define S31_I2S_WRITE_MS    500
 #define S31_I2S_CHUNK_FRAMES 240
 
 static const char *TAG = "s31_i2s";
@@ -142,8 +142,12 @@ int zonhand_audio_sink_write(const int16_t *mono_samples, size_t frame_count) {
             &bytes_written,
             pdMS_TO_TICKS(S31_I2S_WRITE_MS));
         offset += bytes_written / (2 * sizeof(int32_t));
+        if (err == ESP_ERR_TIMEOUT) {
+            ESP_LOGW(TAG, "i2s_channel_write timeout (%d ms); BH1098G clock missing?", S31_I2S_WRITE_MS);
+            return -1;
+        }
         if (err != ESP_OK) {
-            ESP_LOGW(TAG, "i2s_channel_write timeout/err: %s", esp_err_to_name(err));
+            ESP_LOGW(TAG, "i2s_channel_write err: %s", esp_err_to_name(err));
             break;
         }
     }

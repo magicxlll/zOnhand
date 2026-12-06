@@ -528,13 +528,18 @@ static bool main_begin(EpdiyHighlevelState* hl, enum EpdDrawError* result) {
         main_band_copy(hl, cache, true);
         heap_caps_free(cache);
         if (*result == EPD_DRAW_SUCCESS) {
-            const EpdRect last = s_main_bands[s_main_band_count - 1];
-            EpdRect gray = {0, s_main_bands[0].y, epd_rotated_display_width(), last.y + last.height - s_main_bands[0].y};
+            const EpdWaveform *art = cover_frame ? display_main_shelf37_waveform(true) : NULL;
+            if (!art) art = display_main_shelf_waveform(MODE_GL16);
+            if (!art) art = display_main_gray_waveform();
+            art = main_switch_waveform(art, MODE_GL16);
             // 采用原校准迁移，不自行按灰度比例截帧；等灰无需反复推动。
             // Retain calibrated transitions without scaling pulses by gray distance; equal grays need no repeated drive.
-            epd_hl_waveform(hl, main_switch_waveform(display_main_gray_waveform(),MODE_GL16));
-            use_scan_for(display_main_gray_waveform(), MODE_GL16);
-            *result = epd_hl_update_area(hl, MODE_GL16, 25, gray);
+            epd_hl_waveform(hl, art);
+            use_scan_for(art, MODE_GL16);
+            for (unsigned i = 0; i < s_main_band_count && *result == EPD_DRAW_SUCCESS; ++i) {
+                EpdRect band = {0, s_main_bands[i].y, epd_rotated_display_width(), s_main_bands[i].height};
+                *result = epd_hl_update_area(hl, MODE_GL16, 25, band);
+            }
         }
     }
     if(cleanup_applied)ui_page_cleaned(*result);
@@ -627,7 +632,14 @@ static enum EpdDrawError hl_update(
             bool has_gray = !app_settings_main_fast_refresh();
             for (unsigned i = 0; i < s_main_band_count; ++i)
                 has_gray |= clipped.y < s_main_bands[i].y + s_main_bands[i].height && clipped.y + clipped.height > s_main_bands[i].y;
-            waveform = app_settings_main_refresh_mode()==APP_MAIN_REFRESH_NORMAL ? display_main_normal_waveform() :
+            const EpdWaveform *cover_wave = NULL;
+            if (s_main_cover_frame && has_gray && app_settings_main_refresh_mode() == APP_MAIN_REFRESH_FAST) {
+                cover_wave = display_main_shelf37_waveform(true);
+                if (!cover_wave) cover_wave = display_main_shelf_waveform(MODE_GL16);
+                if (!cover_wave) cover_wave = display_main_gray_waveform();
+            }
+            waveform = cover_wave ? cover_wave :
+                app_settings_main_refresh_mode()==APP_MAIN_REFRESH_NORMAL ? display_main_normal_waveform() :
                 has_gray ? display_main_gray_waveform() : s_main_shelf_page
                 ? display_main_shelf_exit_waveform() : display_main_bw_waveform();
             if(s_main_cover_frame&&app_settings_main_refresh_mode()==APP_MAIN_REFRESH_NORMAL){

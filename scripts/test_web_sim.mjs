@@ -86,7 +86,7 @@ async function main() {
       await sleep(200);
     }
     assert.ok(health, `WebSim did not become ready in time:\n${serverLogs.join('')}`);
-    assert.equal(health.version, '0.0.11');
+    assert.equal(health.version, '0.0.12');
 
     // 2. Connect WebSocket & capture frames/audio/logs/states
     const frames = [];

@@ -15,7 +15,7 @@
 
 static esp_app_desc_t s_app_desc = {
     .magic_word = 0xABCD5432u,
-    .version = "0.0.11",
+    .version = "0.0.12",
     .project_name = "Kiikoread_Metalio_S31",
     .time = "00:00:00",
     .date = "Dec 04 2026",

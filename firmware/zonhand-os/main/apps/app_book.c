@@ -299,10 +299,8 @@ static bool s_requested_opds;
 static shelf_entry_t* s_shelf;
 static struct {
     int index;
-    uint8_t *gray, *fast_bits;
+    uint8_t *gray;
     unsigned width, height;
-    uint8_t fast_contrast, fast_phase;
-    bool fast_white_edge;
 } s_covers[BOOK_ROWS];
 static unsigned s_cover_pending_mask, s_cover_decode_mask, s_cover_warm_mask;
 static unsigned s_cover_dirty_mask, s_cover_present_mask;
@@ -758,11 +756,6 @@ static EpdRect reader_footer_bar_rect(int page_width, int pct_width, bool page_o
 static int shelf_rows(void) { return s_view == SHELF ? (app_settings_shelf_style() == 5 ? 3 : 6) : BOOK_GRID_ROWS; }
 #define SHELF_BOOK_LIFT_PX 16
 #define SHELF_LIST_BOUNCE_PX 8
-#define SHELF_FAST_COVER_WIDTH 164
-#define SHELF_FAST_COVER_HEIGHT 214
-#define SHELF_FAST_COVER_STRIDE ((SHELF_FAST_COVER_WIDTH + 7) / 8)
-#define SHELF_FAST_COVER_BYTES (SHELF_FAST_COVER_STRIDE * SHELF_FAST_COVER_HEIGHT)
-#define SHELF_FAST_CACHE_RESERVE (512u * 1024u)
 #define SHELF_GUARD_CACHE_BYTES (644u * 90u / 2u)
 typedef struct { EpdRect rect; int rotation, contrast; bool binary, valid; } shelf_guard_key_t;
 static uint8_t *s_guard_cache;
@@ -842,63 +835,11 @@ static void invalidate_covers(void) {
 #endif
     for (int i = 0; i < BOOK_ROWS; ++i) {
         free(s_covers[i].gray);
-        free(s_covers[i].fast_bits);
         s_covers[i].gray = NULL;
-        s_covers[i].fast_bits = NULL;
         s_covers[i].index = -1;
     }
 }
-static void release_fast_covers(void) {
-    for (int i=0;i<BOOK_ROWS;++i) {
-        free(s_covers[i].fast_bits);
-        s_covers[i].fast_bits=NULL;
-    }
-}
-static bool fast_cover_matches(int row, EpdRect image) {
-    return s_covers[row].fast_bits && s_covers[row].fast_contrast==app_settings_system_contrast() &&
-        s_covers[row].fast_phase==((image.x&3)|((image.y&3)<<2));
-}
 static bool cover_favorite_needs_white_edge(const uint8_t *gray, EpdRect image, unsigned sw, unsigned sh);
-static void prepare_fast_covers(void) {
-    // 转换成功即释放灰阶；不释放仍有效的黑白缓存，避免重复切页重新解码。
-    // Release gray immediately after conversion, retaining valid packed artwork across tab changes.
-    if (s_view != SHELF || !app_settings_main_fast_refresh()) { release_fast_covers(); return; }
-    for (int row = 0; row < BOOK_ROWS; ++row) {
-        if (!s_covers[row].gray) continue;
-        EpdRect image = shelf_cover_image(row);
-        if (row < shelf_rows() && row < BOOK_GRID_ROWS && !fast_cover_matches(row, image)) {
-            free(s_covers[row].fast_bits); s_covers[row].fast_bits = NULL;
-            // 转换后回收的灰阶空间也计入保留量；内存不足时显示标题，不长期保留灰阶副本。
-            // Count reclaimed gray toward the reserve; on OOM show a title rather than retain a gray duplicate.
-            size_t free_after = heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) + BOOK_COVER_W * BOOK_COVER_H;
-            uint8_t *bits = free_after >= SHELF_FAST_CACHE_RESERVE + SHELF_FAST_COVER_BYTES
-                ? heap_caps_calloc(1, SHELF_FAST_COVER_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) : NULL;
-            if (bits) {
-                unsigned sw = app_settings_shelf_style() == 5 ? s_covers[row].width : BOOK_COVER_W;
-                unsigned sh = app_settings_shelf_style() == 5 ? s_covers[row].height : BOOK_COVER_H;
-                book_crop_t crop = book_cover_crop(sw, sh, image.width, image.height);
-                unsigned sample_x[SHELF_FAST_COVER_WIDTH];
-                uint8_t tones[256];
-                for(int x=0;x<image.width;++x)sample_x[x]=crop.x+(uint64_t)(unsigned)x*crop.width/(unsigned)image.width;
-                for(unsigned v=0;v<256;++v)tones[v]=(ui_contrast_gray((uint8_t)v)>>4)*17u;
-                for (int y = 0; y < image.height; ++y) {
-                    const unsigned sy = crop.y + (uint64_t)(unsigned)y * crop.height / (unsigned)image.height;
-                    for (int x = 0; x < image.width; ++x) {
-                        const unsigned sx = sample_x[x];
-                        uint8_t tone = tones[s_covers[row].gray[sy * sw + sx]];
-                        if (ui_image_dither_cover_bw(tone, image.x + x, image.y + y))
-                            bits[y * SHELF_FAST_COVER_STRIDE + x / 8] |= (uint8_t)(1u << (x & 7));
-                    }
-                }
-                s_covers[row].fast_white_edge = cover_favorite_needs_white_edge(s_covers[row].gray, image, sw, sh);
-                s_covers[row].fast_bits = bits;
-                s_covers[row].fast_contrast = app_settings_system_contrast();
-                s_covers[row].fast_phase = (image.x & 3) | ((image.y & 3) << 2);
-            }
-        }
-        free(s_covers[row].gray); s_covers[row].gray = NULL;
-    }
-}
 #if KIIKO_BOARD_METALIO47
 void app_book_cover_mode_changed(void) { metalio_cover_cache_clear(); invalidate_covers(); }
 #else
@@ -930,39 +871,6 @@ static uint8_t *load_shelf_cover_gray(int row, const char *source, const char *t
     return gray;
 }
 
-// 直接读最终点阵：不分配灰阶工作区，也不在每次书架切页重新转换。
-// Read the finished raster: no gray workspace or repeated conversion on shelf paging.
-static bool load_shelf_cover_fast(int row, int index) {
-    if (s_view != SHELF || !app_settings_main_fast_refresh() || row >= BOOK_GRID_ROWS ||
-        !pico_boot_asset_allowed(s_shelf[index].path)) return false;
-    EpdRect image = shelf_cover_image(row);
-    size_t bytes = (size_t)SHELF_FAST_COVER_STRIDE * image.height;
-    if (bytes > SHELF_FAST_COVER_BYTES || heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
-        < SHELF_FAST_CACHE_RESERVE + SHELF_FAST_COVER_BYTES) return false;
-    uint8_t *bits = heap_caps_calloc(1, SHELF_FAST_COVER_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    if (!bits) return false;
-    book_fast_cover_key_t key = {(unsigned)image.width, (unsigned)image.height, SHELF_FAST_COVER_STRIDE,
-        app_settings_system_contrast(), (image.x&3)|((image.y&3)<<2)};
-    bool edge;
-#if KIIKO_BOARD_METALIO47
-    if (!book_cover_fast_cache_peek(s_shelf[index].path, s_shelf[index].name, s_shelf[index].author,
-#else
-    if (!book_cover_fast_cache_read(s_shelf[index].path, s_shelf[index].name, s_shelf[index].author,
-#endif
-                                   key, bits, &edge)) { free(bits); return false; }
-    s_covers[row].fast_bits = bits; s_covers[row].fast_white_edge = edge;
-    s_covers[row].fast_contrast = key.contrast; s_covers[row].fast_phase = key.phase;
-    return true;
-}
-static void save_shelf_cover_fast(int row, int index) {
-    if (!s_covers[row].fast_bits) return;
-    EpdRect image = shelf_cover_image(row);
-    book_fast_cover_key_t key = {(unsigned)image.width, (unsigned)image.height, SHELF_FAST_COVER_STRIDE,
-        s_covers[row].fast_contrast, s_covers[row].fast_phase};
-    book_cover_fast_cache_write(s_shelf[index].path, s_shelf[index].name, s_shelf[index].author,
-                                key, s_covers[row].fast_bits, s_covers[row].fast_white_edge);
-}
-
 static unsigned prepare_cover_batch(app_ctx_t *ctx,bool cache_only) {
     if((s_view!=SHELF&&s_view!=MANAGE)||(!cache_only&&ctx->touch&&ctx->touch->touched))return 0;
     unsigned changed=0;
@@ -973,9 +881,8 @@ static unsigned prepare_cover_batch(app_ctx_t *ctx,bool cache_only) {
         if(index<0||index>=s_visible_count||s_covers[row].index!=index||s_shelf[index].removed){s_cover_pending_mask&=~bit;continue;}
         EpdRect image=shelf_cover_image(row);
         book_cover_job_t request={.list=s_view==SHELF&&app_settings_shelf_style()==5,
-            .fast=s_view==SHELF&&app_settings_main_fast_refresh(),.width=image.width,.height=image.height,
-            .stride=SHELF_FAST_COVER_STRIDE,.contrast=app_settings_system_contrast(),
-            .phase=(image.x&3)|((image.y&3)<<2),.x=image.x,.y=image.y};
+            .fast=false,.width=image.width,.height=image.height,
+            .contrast=app_settings_system_contrast()};
         copy_text(request.path,sizeof(request.path),s_shelf[index].path);
         copy_text(request.title,sizeof(request.title),s_shelf[index].name);
         copy_text(request.author,sizeof(request.author),s_shelf[index].author);
@@ -988,12 +895,10 @@ static unsigned prepare_cover_batch(app_ctx_t *ctx,bool cache_only) {
         if(!state)continue;
         s_cover_pending_mask&=~bit;s_cover_decode_mask&=~bit;
         if(state<0)continue;
-        free(s_covers[row].gray);free(s_covers[row].fast_bits);
+        free(s_covers[row].gray);
         s_covers[row].gray=result.fast?NULL:result.pixels;
-        s_covers[row].fast_bits=result.fast?result.pixels:NULL;
+        if(result.fast)free(result.pixels);
         s_covers[row].width=result.width;s_covers[row].height=result.height;
-        s_covers[row].fast_white_edge=result.white_edge;
-        s_covers[row].fast_contrast=request.contrast;s_covers[row].fast_phase=request.phase;
         changed|=bit;s_cover_dirty_mask|=bit;
     }
     return changed;
@@ -1018,28 +923,23 @@ static void prepare_covers(app_ctx_t* ctx) {
     }
     for (int row = 0; row < rows; ++row) {
         int index = ctx->leaf * rows + row;
-        EpdRect image = shelf_cover_image(row);
-        bool packed = s_view == SHELF && app_settings_main_fast_refresh();
-        if (s_covers[row].index == index &&
-            (packed ? fast_cover_matches(row, image) : s_covers[row].gray != NULL)) continue;
-        if (s_covers[row].index == index && !s_covers[row].gray && !s_covers[row].fast_bits) continue;
-        free(s_covers[row].gray); free(s_covers[row].fast_bits);
-        s_covers[row].gray = s_covers[row].fast_bits = NULL;
+        if (s_covers[row].index == index && s_covers[row].gray != NULL) continue;
+        if (s_covers[row].index == index && !s_covers[row].gray) continue;
+        free(s_covers[row].gray);
+        s_covers[row].gray = NULL;
         s_covers[row].index = index;
         s_cover_dirty_mask &= ~(1u<<row);
         if (index >= s_visible_count || index < 0 || s_shelf[index].removed) continue;
 #if KIIKO_BOARD_METALIO47
         // 暖缓存直接整页复制；冷数据仍交给有界 worker，不让前台等待 TF 解码。
         // Copy a warm RAM page immediately; cold IO/decoding remains in the bounded worker.
-        bool ready=packed&&load_shelf_cover_fast(row,index);
-        if(!packed) {
-            uint8_t *gray=heap_caps_malloc(BOOK_COVER_W*BOOK_COVER_H,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
-            unsigned w=0,h=0;
-            if(gray&&book_cover_peek_gray(s_shelf[index].path,s_shelf[index].name,s_shelf[index].author,
-                                         s_view==SHELF&&app_settings_shelf_style()==5,gray,&w,&h)) {
-                s_covers[row].gray=gray;s_covers[row].width=w;s_covers[row].height=h;ready=true;
-            } else free(gray);
-        }
+        bool ready = false;
+        uint8_t *gray=heap_caps_malloc(BOOK_COVER_W*BOOK_COVER_H,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+        unsigned w=0,h=0;
+        if(gray&&book_cover_peek_gray(s_shelf[index].path,s_shelf[index].name,s_shelf[index].author,
+                                     s_view==SHELF&&app_settings_shelf_style()==5,gray,&w,&h)) {
+            s_covers[row].gray=gray;s_covers[row].width=w;s_covers[row].height=h;ready=true;
+        } else free(gray);
         if(ready){s_cover_pending_mask&=~(1u<<row);s_cover_decode_mask&=~(1u<<row);s_cover_dirty_mask|=1u<<row;continue;}
 #else
         // Queue each slot, then gather cheap disk-cache hits before painting; decode misses later.
@@ -1048,7 +948,6 @@ static void prepare_covers(app_ctx_t* ctx) {
         s_cover_warm_mask |= 1u << row;
         s_cover_warm_after_ms = ctx->now_ms + 1500;
     }
-    prepare_fast_covers();
     (void)prepare_cover_batch(ctx, true);
 }
 
@@ -1185,9 +1084,7 @@ static void draw_shelf_cover(uint8_t* fb, EpdRect card, int row, const char* nam
     image.y += card.y - row_rect(row).y;
     const bool artwork = shelf_cover_frame_ready();
     ui_fill_rect_fast(image, UI_GRAY_LIGHT, fb);
-    if (artwork && app_settings_main_fast_refresh() && s_view==SHELF && fast_cover_matches(row,image)) {
-        ui_blit_mono_bitmap(fb,image,s_covers[row].fast_bits,SHELF_FAST_COVER_STRIDE);
-    } else if (artwork && s_covers[row].gray) {
+    if (artwork && s_covers[row].gray) {
 
         const uint8_t *gray = s_covers[row].gray;
         // 封面缓冲是 176×240、这一格是 164×214；按长边铺满 + 居中裁剪，避免被压扁。
@@ -1199,7 +1096,7 @@ static void draw_shelf_cover(uint8_t* fb, EpdRect card, int row, const char* nam
         const book_crop_t crop = book_cover_crop(sw, sh, frame_width, frame_height);
 #if KIIKO_BOARD_METALIO47
         EpdRect physical=ui_rotate_rect_to_fb(image);
-        bool raster=display_pipeline_enabled()&&s_view==SHELF&&!app_settings_main_fast_refresh()&&
+        bool raster=display_pipeline_enabled()&&s_view==SHELF&&
             !(physical.x&1)&&!(physical.width&1)&&physical.x>=0&&physical.y>=0&&
             physical.x+physical.width<=epd_width()&&physical.y+physical.height<=epd_height();
         metalio_cover_key_t raster_key={0};
@@ -1214,11 +1111,10 @@ static void draw_shelf_cover(uint8_t* fb, EpdRect card, int row, const char* nam
             if(metalio_cover_cache_get_rows(&raster_key,physical_pixels,epd_width()/2,physical.width/2,physical.height))goto cover_raster_done;
         }
 #endif
-        unsigned sample_x[SHELF_FAST_COVER_WIDTH];
+        uint16_t sample_x[164];
         uint8_t tones[256];
-        const bool sampled=image.width<=SHELF_FAST_COVER_WIDTH;
-        const bool binary=app_settings_main_fast_refresh()&&s_view==SHELF;
-        if(sampled)for(int x=0;x<image.width;++x)sample_x[x]=crop.x+(uint64_t)(unsigned)x*crop.width/frame_width;
+        const bool sampled = image.width <= 164;
+        if(sampled)for(int x=0;x<image.width;++x)sample_x[x]=(uint16_t)(crop.x+(uint64_t)(unsigned)x*crop.width/frame_width);
         for(unsigned v=0;v<256;++v)tones[v]=ui_contrast_gray((uint8_t)v);
         for (int y = 0; y < image.height; ++y) {
             const int sy = (int)(crop.y + (uint64_t)(unsigned)y * crop.height / frame_height);
@@ -1226,9 +1122,7 @@ static void draw_shelf_cover(uint8_t* fb, EpdRect card, int row, const char* nam
                 const unsigned sx = sampled?sample_x[x]:crop.x+(uint64_t)(unsigned)x*crop.width/frame_width;
                 const uint8_t tone = tones[gray[sy * sw + sx]];
                 epd_draw_pixel(image.x + x, image.y + y,
-                               binary
-                                   ? ui_image_dither_cover_bw((tone>>4)*17u, image.x + x, image.y + y)
-                                   : ui_image_dither_gray(tone, image.x + x, image.y + y), fb);
+                               ui_image_dither_gray(tone, image.x + x, image.y + y), fb);
             }
         }
 #if KIIKO_BOARD_METALIO47
@@ -1243,10 +1137,9 @@ cover_raster_done:;
     ui_draw_round_rect(fb, image, UI_PRESS_RADIUS_SM, UI_PRESS_BORDER);
     if (favorite && image.width >= 28 && image.height >= 42) {
         draw_shelf_favorite_icon(fb, image.x + 10, image.y + 8, 24, 31,
-                                 artwork && ((app_settings_main_fast_refresh() && s_view == SHELF && fast_cover_matches(row, image))
-                                     ? s_covers[row].fast_white_edge : cover_favorite_needs_white_edge(s_covers[row].gray, image,
-                                         app_settings_shelf_style() == 5 ? s_covers[row].width : BOOK_COVER_W,
-                                         app_settings_shelf_style() == 5 ? s_covers[row].height : BOOK_COVER_H)));
+                                 artwork && cover_favorite_needs_white_edge(s_covers[row].gray, image,
+                                     app_settings_shelf_style() == 5 ? s_covers[row].width : BOOK_COVER_W,
+                                     app_settings_shelf_style() == 5 ? s_covers[row].height : BOOK_COVER_H));
     }
 }
 static EpdRect paint_list_cover_feedback(app_ctx_t *ctx, int row) {
@@ -1354,12 +1247,25 @@ static void draw_shelf_pager(uint8_t *fb, int count, int page, int pages) {
     if(s_pressed_control>=116&&s_pressed_control<=119)pressed=s_pressed_control-116;
     ui_pager_draw(fb,label,page,pages,s_shelf_key_mode,pressed);
 }
+static void shelf_register_cover_bands(void) {
+    if (s_view != SHELF) return;
+    if (app_settings_main_refresh_mode() == APP_MAIN_REFRESH_NORMAL ||
+        app_settings_main_refresh_mode() == APP_MAIN_REFRESH_FAST) {
+        const EpdRect artwork = {0, 440, UI_LOCK_WIDTH, 552};
+#if KIIKO_BOARD_METALIO47
+        display_main_transition_cover_bands(&artwork, 1);
+#else
+        display_main_transition_gray_bands(&artwork, 1);
+#endif
+    }
+}
 // 只推分页小区；按压不重绘封面，翻页在下一轮输入后执行，可被切页打断。
 // Update only the pager; presses do not redraw covers. Page work follows on the next input tick and is cancellable by navigation.
 static app_redraw_t shelf_key_paint(app_ctx_t *ctx) {
     s_area=ui_pager_area();
     ui_fill_rect_fast(s_area,UI_GRAY_WHITE,ctx->fb);
     draw_shelf_pager(ctx->fb,s_visible_count,ctx->leaf,leaves());
+    shelf_register_cover_bands();
     s_shelf_key_paint_pending=true;
     return APP_REDRAW_AREA;
 }
@@ -1744,7 +1650,7 @@ static void draw_editor(uint8_t* fb) {
     ui_text(fb, 36, 378, 24, "Tên sách", EPD_DRAW_ALIGN_LEFT, false);
     EpdRect field = {36, 424, 612, 83};
     ui_text_input_draw(fb, &s_editor_input, field, 31, false, NULL);
-    if (s_editor_notice[0]) ui_text_fixed_vc(fb, 36, 530, 22, s_editor_notice, EPD_DRAW_ALIGN_LEFT, false);
+    if (s_editor_notice[0]) ui_text_fixed_vc(fb, 36, 530, 26, s_editor_notice, EPD_DRAW_ALIGN_LEFT, false);
     ui_keyboard_draw(fb, 560);
 }
 static void draw_search(uint8_t* fb) {
@@ -1753,7 +1659,7 @@ static void draw_search(uint8_t* fb) {
     ui_text_vc(fb, 342, 107, 34, "Tìm kiếm sách", EPD_DRAW_ALIGN_CENTER, false);
     ui_text_vc(fb, 646, 107, 25, "Áp dụng", EPD_DRAW_ALIGN_RIGHT, false);
     ui_text_input_draw(fb, &s_search_input, (EpdRect){UI_MARGIN, 200, ui_content_width(), 88}, UI_PX_BODY, false, NULL);
-    ui_text_fixed_vc(fb, 36, 337, 23, "Nhập tên sách hoặc tác giả (hỗ trợ tìm không dấu)", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text_fixed_vc(fb, 36, 337, 27, "Nhập tên sách hoặc tác giả (hỗ trợ tìm không dấu)", EPD_DRAW_ALIGN_LEFT, false);
     ui_draw_button(fb, (EpdRect){36, 392, 180, 66}, "Xóa hết", false);
     ui_keyboard_draw(fb, 560);
 }
@@ -3539,7 +3445,7 @@ static void draw_reader_panel(uint8_t* fb) {
         EpdRect tts_btn = {24, 1014, 204, 58};
         EpdRect ai_btn  = {240, 1014, 204, 58};
         EpdRect ink_btn = {456, 1014, 204, 58};
-        ui_press_draw_btn(fb, tts_btn, "Nghe TTS", UI_ICON_PH_HEADPHONES_DUOTONE, false);
+        ui_press_draw_btn(fb, tts_btn, "Nghe sách", UI_ICON_PH_HEADPHONES_DUOTONE, false);
         ui_press_draw_btn(fb, ai_btn,  "Hỏi AI",   UI_ICON_TB_SPARKLES, false);
         ui_press_draw_btn(fb, ink_btn, "Chia sẻ Mực", UI_ICON_PH_FEATHER_DUOTONE, true);
         ui_hairline(fb, 1084, 16, UI_LOCK_WIDTH - 32, tactile ? UI_TACTILE_BORDER : 0xd8);
@@ -4426,7 +4332,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     ui_nav_status(fb);
 
     /* Bespoke Editorial Press Masthead */
-    ui_text_fixed_ink_vc(fb, 36, 80, 24, "TỦ SÁCH · ZONHAND OS", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+    ui_text_fixed_ink_vc(fb, 36, 80, 28, "TỦ SÁCH · ZONHAND OS", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     char category_title[BOOK_STORE_PATH_MAX];
     copy_text(category_title,sizeof(category_title),s_category_selected ? shelf_category_name(s_category_selected) : "Tủ Sách");
     fit_fixed_text(category_title,46,356);
@@ -4444,10 +4350,10 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     };
     static const char *const src_names[5] = { "Kho Tệp", "Khám Phá", "OPDS", "Drive", "Nạp Sách" };
     const bool tactile_shelf = ui_theme_is_tactile();
-    int lbl_px = 22;
+    int lbl_px = 26;
     for (int i = 0; i < 5; ++i) {
         int max_w = shelf_source_tile_rect(i).width - 6;
-        while (lbl_px > 16 && ui_text_fixed_width_px(lbl_px, src_names[i]) > max_w) --lbl_px;
+        while (lbl_px > 18 && ui_text_fixed_width_px(lbl_px, src_names[i]) > max_w) --lbl_px;
     }
     for (int i = 0; i < 5; ++i) {
         EpdRect tile = shelf_source_tile_rect(i);
@@ -4479,16 +4385,18 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     char cnt_str[16], fav_str[16];
     snprintf(cnt_str, sizeof(cnt_str), "%d", s_visible_count);
     snprintf(fav_str, sizeof(fav_str), "%d", fav_count);
-    const char *b_titles[3] = { "ĐẦU SÁCH", "ĐÁNH DẤU", "NGHE TTS" };
-    const char *b_vals[3] = { cnt_str, fav_str, "TTS ›" };
+    const char *b_titles[3] = { "ĐẦU SÁCH", "ĐÁNH DẤU", "NGHE SÁCH" };
+    const char *b_vals[3] = { cnt_str, fav_str, "Nghe ›" };
     const ui_icon_t b_icons[3] = {
         UI_ICON_PH_BOOKS_DUOTONE, UI_ICON_PH_BOOKMARK_SIMPLE_DUOTONE, UI_ICON_PH_HEADPHONES_DUOTONE
     };
     for (int i = 0; i < 3; ++i) {
         EpdRect bcard = shelf_bento_rect(i);
+        int tpx = 27;
+        while (tpx > 20 && ui_text_fixed_width_px(tpx, b_titles[i]) > bcard.width - 50) --tpx;
         ui_draw_icon(fb, bcard.x + 22, bcard.y + 24, 34, b_icons[i], UI_PRESS_MUTED);
-        ui_text_fixed_ink_vc(fb, bcard.x + 44, bcard.y + 24, 23, b_titles[i], EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
-        ui_text_fixed_vc(fb, bcard.x + 14, bcard.y + 62, i == 2 ? 28 : 38, b_vals[i], EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_fixed_ink_vc(fb, bcard.x + 44, bcard.y + 24, tpx, b_titles[i], EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+        ui_text_fixed_vc(fb, bcard.x + 14, bcard.y + 62, i == 2 ? 34 : 38, b_vals[i], EPD_DRAW_ALIGN_LEFT, false);
     }
 
     ui_text_fixed_vc(fb, 36, 404, 30, "Sách gần đây", EPD_DRAW_ALIGN_LEFT, false);
@@ -4510,14 +4418,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
         if (app_settings_shelf_style() == 5) draw_list_row(fb, row, &s_shelf[i]);
     }
     draw_shelf_furniture(fb);
-    if(app_settings_main_refresh_mode()==APP_MAIN_REFRESH_NORMAL){
-        const EpdRect artwork={0,440,UI_LOCK_WIDTH,552};
-#if KIIKO_BOARD_METALIO47
-        display_main_transition_cover_bands(&artwork,1);
-#else
-        display_main_transition_gray_bands(&artwork,1);
-#endif
-    }
+    shelf_register_cover_bands();
     draw_shelf_pager(fb, s_visible_count, ctx->leaf, leaves());
     ui_nav_draw(fb, 1);
     if (s_category_menu) draw_category_menu(fb);
@@ -7141,13 +7042,13 @@ static void draw_reader_share_ink(uint8_t *fb) {
 
         char tline[128], aline[128];
         snprintf(tline, sizeof(tline), "%s", title);
-        reader_share_fit_line(tline, sizeof(tline), 24, 470);
-        ui_text_fixed_vc(fb, bcard.x + 102, bcard.y + 30, 24, tline, EPD_DRAW_ALIGN_LEFT, false);
+        reader_share_fit_line(tline, sizeof(tline), 28, 470);
+        ui_text_fixed_vc(fb, bcard.x + 102, bcard.y + 30, 28, tline, EPD_DRAW_ALIGN_LEFT, false);
 
         snprintf(aline, sizeof(aline), "%s · Tiến độ %u%%",
                  author[0] ? author : "Thư viện trên máy", percent(s_page));
-        reader_share_fit_line(aline, sizeof(aline), 20, 470);
-        ui_text_fixed_ink_vc(fb, bcard.x + 102, bcard.y + 62, 20, aline, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+        reader_share_fit_line(aline, sizeof(aline), 24, 470);
+        ui_text_fixed_ink_vc(fb, bcard.x + 102, bcard.y + 62, 24, aline, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
 
         ui_press_draw_btn(fb, (EpdRect){bcard.x + 102, bcard.y + 88, 170, 48},
                           "Đang đọc", UI_PRESS_ICON_NONE, s_share_ink_status == ZINK_BOOK_STATUS_READING);
@@ -7164,12 +7065,12 @@ static void draw_reader_share_ink(uint8_t *fb) {
             if (sel) epd_fill_circle(rr.x + 26, rr.y + rr.height / 2, 6, UI_PRESS_INK, fb);
             char cbuf[160];
             snprintf(cbuf, sizeof(cbuf), "%s", k_reader_share_comments[i]);
-            reader_share_fit_line(cbuf, sizeof(cbuf), 20, rr.width - 66);
-            ui_text_fixed_ink_vc(fb, rr.x + 48, rr.y + rr.height / 2, 20, cbuf,
+            reader_share_fit_line(cbuf, sizeof(cbuf), 24, rr.width - 66);
+            ui_text_fixed_ink_vc(fb, rr.x + 48, rr.y + rr.height / 2, 24, cbuf,
                                  EPD_DRAW_ALIGN_LEFT, sel ? UI_PRESS_INK : UI_PRESS_CHARCOAL);
         }
 
-        ui_text_fixed_ink_vc(fb, 342, top + 560, 20,
+        ui_text_fixed_ink_vc(fb, 342, top + 560, 24,
                              "Chia sẻ ẩn danh · Không lộ hồ sơ cá nhân",
                              EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
         ui_press_draw_btn(fb, (EpdRect){36, top + 592, 296, 64}, "Biên tập trước",
@@ -7181,9 +7082,9 @@ static void draw_reader_share_ink(uint8_t *fb) {
         if (s_share_quote_count == 0) {
             EpdRect empty = {36, top + 180, 612, 200};
             ui_press_draw_folio_card(fb, empty, UI_PRESS_PAPER, UI_PRESS_BORDER);
-            ui_text_fixed_vc(fb, 342, top + 254, 24, "Trang này chưa có câu trích dẫn",
+            ui_text_fixed_vc(fb, 342, top + 254, 28, "Trang này chưa có câu trích dẫn",
                              EPD_DRAW_ALIGN_CENTER, false);
-            ui_text_fixed_ink_vc(fb, 342, top + 300, 20,
+            ui_text_fixed_ink_vc(fb, 342, top + 300, 24,
                                  "Chạm [Biên tập trước] để tự nhập câu hay.",
                                  EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
         } else {
@@ -7205,17 +7106,17 @@ static void draw_reader_share_ink(uint8_t *fb) {
                 char qmeta[24];
                 snprintf(qmeta, sizeof(qmeta), "%u/280",
                          (unsigned)zink_utf8_codepoint_count(s_share_quotes[idx], strlen(s_share_quotes[idx])));
-                ui_text_fixed_ink_vc(fb, qr.x + qr.width - 14, qr.y + 26, 20, qmeta,
+                ui_text_fixed_ink_vc(fb, qr.x + qr.width - 14, qr.y + 26, 24, qmeta,
                                      EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
                 reader_share_draw_wrapped(fb, (EpdRect){qr.x + 50, qr.y + 18, qr.width - 134, qr.height - 24},
-                                          22, s_share_quotes[idx], 4,
+                                          26, s_share_quotes[idx], 4,
                                           sel ? UI_PRESS_INK : UI_PRESS_CHARCOAL);
             }
             char plbl[48];
             snprintf(plbl, sizeof(plbl), "Nhóm %d/%d (%d câu)", s_share_quote_page + 1, pages, s_share_quote_count);
             ui_press_draw_btn(fb, (EpdRect){36, top + 518, 148, 50}, "< Trước",
                               UI_PRESS_ICON_NONE, s_share_quote_page > 0);
-            ui_text_fixed_ink_vc(fb, 342, top + 543, 20, plbl, EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
+            ui_text_fixed_ink_vc(fb, 342, top + 543, 24, plbl, EPD_DRAW_ALIGN_CENTER, UI_PRESS_MUTED);
             ui_press_draw_btn(fb, (EpdRect){500, top + 518, 148, 50}, "Sau >",
                               UI_PRESS_ICON_NONE, s_share_quote_page + 1 < pages);
         }
@@ -8686,18 +8587,21 @@ static app_redraw_t paint_control(app_ctx_t* ctx, EpdRect rect) {
             EpdRect target = row_rect(row);
             if (memcmp(&rect, &target, sizeof(rect))) continue;
             s_area = paint_list_cover_feedback(ctx, row);
-            s_mode = app_settings_main_fast_refresh() ? MODE_DU : MODE_GL16;
+            shelf_register_cover_bands();
+            s_mode = MODE_GL16;
             s_shelf_feedback_pending = true;
             return APP_REDRAW_AREA;
         }
     }
     // 小按钮反馈只重画按钮，不重新绘制全部封面；其余装饰沿用原绘制路径。
     // Repaint small header buttons alone rather than every cover; other decorations retain their path.
-    if (s_view == SHELF && (!memcmp(&rect, &(EpdRect){518,88,52,52}, sizeof(rect)) || !memcmp(&rect, &(EpdRect){526,86,52,52}, sizeof(rect))))
+    if (s_view == SHELF && (!memcmp(&rect, &(EpdRect){518,88,52,52}, sizeof(rect)) || !memcmp(&rect, &(EpdRect){526,86,52,52}, sizeof(rect)))) {
         draw_shelf_header_button(ctx->fb, rect, false);
-    else if (s_view == SHELF && (!memcmp(&rect, &(EpdRect){586,88,52,52}, sizeof(rect)) || !memcmp(&rect, &(EpdRect){592,86,52,52}, sizeof(rect))))
+        shelf_register_cover_bands();
+    } else if (s_view == SHELF && (!memcmp(&rect, &(EpdRect){586,88,52,52}, sizeof(rect)) || !memcmp(&rect, &(EpdRect){592,86,52,52}, sizeof(rect)))) {
         draw_shelf_header_button(ctx->fb, rect, true);
-    else render(ctx, ctx->fb);
+        shelf_register_cover_bands();
+    } else render(ctx, ctx->fb);
     s_mode = MODE_DU;
     s_shelf_feedback_pending = false;
     if (s_view == SHELF) {
@@ -9746,7 +9650,7 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
         if (area.width) {
             render(ctx, ctx->fb);
             s_area = area;
-            s_mode = s_view == SHELF && app_settings_main_fast_refresh() ? MODE_DU : MODE_GL16;
+            s_mode = MODE_GL16;
             s_shelf_feedback_pending = s_view == SHELF;
             s_cover_batch_present_pending = true;
             s_cover_present_mask=changed;
@@ -9772,12 +9676,7 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
             s_cover_prefetch_ms=ctx->now_ms;
             if(leaf>=0 && index>=0 && index<s_visible_count && !s_shelf[index].removed &&
                pico_boot_asset_allowed(s_shelf[index].path)) {
-                if(app_settings_main_fast_refresh()) {
-                    EpdRect image=shelf_cover_image(step%rows);
-                    book_fast_cover_key_t key={(unsigned)image.width,(unsigned)image.height,SHELF_FAST_COVER_STRIDE,
-                        app_settings_system_contrast(),(image.x&3)|((image.y&3)<<2)};
-                    (void)book_cover_prefetch_fast_cached(s_shelf[index].path,s_shelf[index].name,s_shelf[index].author,key);
-                } else (void)book_cover_prefetch_cached(s_shelf[index].path,s_shelf[index].name,
+                (void)book_cover_prefetch_cached(s_shelf[index].path,s_shelf[index].name,
                     s_shelf[index].author,app_settings_shelf_style()==5);
             }
         }

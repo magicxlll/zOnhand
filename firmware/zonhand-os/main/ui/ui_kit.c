@@ -41,12 +41,13 @@ void ui_text_set_system_font(bool enabled) { s_system_ttf = enabled; }
 int ui_text_effective_px(int px) {
     if (!s_system_text_scale) return px;
     int base;
-    if (px <= 34) base = ((px + 2) * 170 + 50) / 100;
-    else if (px < 52) base = ((px + 2) * 145 + 50) / 100;
-    else base = px + 8;
+    if (px <= 26) base = ((px + 1) * 124 + 50) / 100;
+    else if (px <= 36) base = ((px + 1) * 120 + 50) / 100;
+    else if (px < 52) base = ((px + 1) * 112 + 50) / 100;
+    else base = px + 6;
     int out = (base * app_settings_system_font_size() + 50) / 100;
     if (out < 16) out = 16;
-    if (out > 112) out = 112;
+    if (out > 104) out = 104;
     return out;
 }
 

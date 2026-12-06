@@ -262,10 +262,14 @@ static esp_err_t zhub_acquire_network(bool *started_by_us, char *err_msg, size_t
     read_pico_transfer_status_t st = {0};
     read_pico_transfer_get_status(&st);
     if (st.mode == READ_PICO_TRANSFER_MODE_STA && st.network_ready) return ESP_OK;
+    if (st.state == READ_PICO_TRANSFER_UPLOADING) {
+        set_err(err_msg, err_cap, "Đang truyền tệp qua WiFi");
+        return ESP_ERR_INVALID_STATE;
+    }
 
     char ssid[33] = {0};
     bool configured = false;
-    if (read_pico_transfer_get_saved_wifi(ssid, &configured) != ESP_OK || !configured) {
+    if (read_pico_transfer_get_saved_wifi(ssid, &configured) != ESP_OK || !configured || !ssid[0]) {
         set_err(err_msg, err_cap, "Chưa cấu hình mạng WiFi");
         return ESP_ERR_NOT_FOUND;
     }
@@ -275,7 +279,7 @@ static esp_err_t zhub_acquire_network(bool *started_by_us, char *err_msg, size_t
         return err;
     }
     *started_by_us = true;
-    int64_t deadline = esp_timer_get_time() + 12000000LL;
+    int64_t deadline = esp_timer_get_time() + 5000000LL;
     while (esp_timer_get_time() < deadline) {
         read_pico_transfer_service_poll();
         read_pico_transfer_get_status(&st);
@@ -284,13 +288,16 @@ static esp_err_t zhub_acquire_network(bool *started_by_us, char *err_msg, size_t
             (void)read_pico_transfer_sync_time_online(&utc);
             return ESP_OK;
         }
-        if (st.state == READ_PICO_TRANSFER_ERROR) break;
+        if (st.state == READ_PICO_TRANSFER_ERROR || st.state == READ_PICO_TRANSFER_STOPPED) {
+            break;
+        }
         vTaskDelay(pdMS_TO_TICKS(100));
     }
     read_pico_transfer_stop();
     *started_by_us = false;
-    set_err(err_msg, err_cap, "Kết nối WiFi quá hạn");
-    return ESP_ERR_TIMEOUT;
+    set_err(err_msg, err_cap, "Không kết nối được WiFi");
+    return (st.state == READ_PICO_TRANSFER_ERROR && st.last_error != ESP_OK)
+           ? st.last_error : ESP_ERR_TIMEOUT;
 }
 
 static void zhub_release_network(bool started_by_us) {
@@ -318,7 +325,7 @@ static esp_err_t http_get_buffer(const char *url, uint8_t **out_data, size_t *ou
     esp_http_client_config_t cfg = {
         .url = url,
         .method = HTTP_METHOD_GET,
-        .timeout_ms = 15000,
+        .timeout_ms = 6000,
         .crt_bundle_attach = esp_crt_bundle_attach,
         .event_handler = http_mem_event,
         .user_data = &rx,
@@ -380,8 +387,8 @@ static esp_err_t http_get_buffer(const char *url, uint8_t **out_data, size_t *ou
     curl_easy_setopt(curl, CURLOPT_URL, url);
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 4L);
-    curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, 15000L);
-    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, 6000L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, 6000L);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, 4000L);
     curl_easy_setopt(curl, CURLOPT_USERAGENT, "zOnhandOS/2.0 (Sim)");
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curl_mem_write_cb);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &rx);
@@ -585,14 +592,20 @@ esp_err_t zhub_fetch_books(const char *source, const char *tab, const char *quer
     const char *tb = (tab && tab[0]) ? tab : "hot";
     if (page < 1) page = 1;
 
-    char q_enc[192] = {0};
+    char *q_enc = (char *)psram_alloc(192);
+    char *url = (char *)psram_alloc(512);
+    if (!q_enc || !url) {
+        free(q_enc);
+        free(url);
+        set_err(err_msg, err_cap, "Thiếu bộ nhớ tạo URL");
+        return ESP_ERR_NO_MEM;
+    }
     char src_enc[96] = {0};
     url_encode(src, src_enc, sizeof(src_enc));
-    url_encode(query ? query : "", q_enc, sizeof(q_enc));
+    url_encode(query ? query : "", q_enc, 192);
 
     const char *base = zhub_active_base_url();
-    char url[512];
-    snprintf(url, sizeof(url), "%s/api/eink/books?source=%s&tab=%s&q=%s&page=%d&limit=12",
+    snprintf(url, 512, "%s/api/eink/books?source=%s&tab=%s&q=%s&page=%d&limit=12",
              base, src_enc, tb, q_enc, page);
 
     cJSON *root = NULL;
@@ -600,16 +613,15 @@ esp_err_t zhub_fetch_books(const char *source, const char *tab, const char *quer
     esp_err_t err = fetch_json(url, &root, &status, err_msg, err_cap);
     if (err != ESP_OK && zhub_get_mode() == ZHUB_MODE_LAN) {
         /* Fallback to Z-Truyen shelf_server /opds/catalog */
-        char opds_url[512];
         if (query && query[0]) {
-            snprintf(opds_url, sizeof(opds_url), "%s/opds/search?q=%s", base, q_enc);
+            snprintf(url, 512, "%s/opds/search?q=%s", base, q_enc);
         } else {
-            snprintf(opds_url, sizeof(opds_url), "%s/opds/catalog", base);
+            snprintf(url, 512, "%s/opds/catalog", base);
         }
         uint8_t *raw = NULL;
         size_t raw_len = 0;
         int opds_status = 0;
-        if (http_get_buffer(opds_url, &raw, &raw_len, ZHUB_JSON_CAP, &opds_status, err_msg, err_cap) == ESP_OK &&
+        if (http_get_buffer(url, &raw, &raw_len, ZHUB_JSON_CAP, &opds_status, err_msg, err_cap) == ESP_OK &&
             opds_status == 200 && raw && raw_len > 0) {
             if (raw[0] == '{') {
                 root = cJSON_ParseWithLength((const char *)raw, raw_len);
@@ -619,6 +631,8 @@ esp_err_t zhub_fetch_books(const char *source, const char *tab, const char *quer
                 parse_opds_books_fallback(base, (const char *)raw, out);
                 out->page = page;
                 free(raw);
+                free(q_enc);
+                free(url);
                 set_err(err_msg, err_cap, "");
                 return ESP_OK;
             }
@@ -626,6 +640,8 @@ esp_err_t zhub_fetch_books(const char *source, const char *tab, const char *quer
             free(raw);
         }
     }
+    free(q_enc);
+    free(url);
     if (err != ESP_OK) return err;
 
     const cJSON *pg = cJSON_GetObjectItemCaseSensitive(root, "page");
@@ -671,17 +687,26 @@ esp_err_t zhub_fetch_book_detail(const char *source, const char *url,
     set_err(err_msg, err_cap, "");
 
     const char *src = (source && source[0]) ? source : "demo_ztruyen";
-    char src_enc[96], url_enc[384];
+    char src_enc[96];
+    char *url_enc = (char *)psram_alloc(384);
+    char *req_url = (char *)psram_alloc(768);
+    if (!url_enc || !req_url) {
+        free(url_enc);
+        free(req_url);
+        set_err(err_msg, err_cap, "Thiếu bộ nhớ tạo URL");
+        return ESP_ERR_NO_MEM;
+    }
     url_encode(src, src_enc, sizeof(src_enc));
-    url_encode(url, url_enc, sizeof(url_enc));
+    url_encode(url, url_enc, 384);
 
     const char *base = zhub_active_base_url();
-    char req_url[768];
-    snprintf(req_url, sizeof(req_url), "%.255s/api/eink/book?source=%.95s&url=%.383s",
+    snprintf(req_url, 768, "%.255s/api/eink/book?source=%.95s&url=%.383s",
              base, src_enc, url_enc);
 
     cJSON *root = NULL;
     esp_err_t err = fetch_json(req_url, &root, NULL, err_msg, err_cap);
+    free(url_enc);
+    free(req_url);
     if (err != ESP_OK) return err;
 
     const cJSON *bk = cJSON_GetObjectItemCaseSensitive(root, "book");
@@ -742,16 +767,25 @@ esp_err_t zhub_fetch_chapter_text(const char *source, const char *url,
     set_err(err_msg, err_cap, "");
 
     const char *src = (source && source[0]) ? source : "demo_ztruyen";
-    char src_enc[96], url_enc[384];
+    char src_enc[96];
+    char *url_enc = (char *)psram_alloc(384);
+    char *req_url = (char *)psram_alloc(768);
+    if (!url_enc || !req_url) {
+        free(url_enc);
+        free(req_url);
+        set_err(err_msg, err_cap, "Thiếu bộ nhớ tạo URL");
+        return ESP_ERR_NO_MEM;
+    }
     url_encode(src, src_enc, sizeof(src_enc));
-    url_encode(url, url_enc, sizeof(url_enc));
+    url_encode(url, url_enc, 384);
 
-    char req_url[768];
-    snprintf(req_url, sizeof(req_url), "%.255s/api/eink/chapter?source=%.95s&url=%.383s",
+    snprintf(req_url, 768, "%.255s/api/eink/chapter?source=%.95s&url=%.383s",
              zhub_active_base_url(), src_enc, url_enc);
 
     cJSON *root = NULL;
     esp_err_t err = fetch_json(req_url, &root, NULL, err_msg, err_cap);
+    free(url_enc);
+    free(req_url);
     if (err != ESP_OK) return err;
 
     const cJSON *ch = cJSON_GetObjectItemCaseSensitive(root, "chapter");
@@ -804,17 +838,26 @@ esp_err_t zhub_fetch_comic_chapter(const char *source, const char *url,
     if (bpp != 1 && bpp != 4 && bpp != 8) bpp = 4;
 
     const char *src = (source && source[0]) ? source : "demo_ztruyen";
-    char src_enc[96], url_enc[384];
+    char src_enc[96];
+    char *url_enc = (char *)psram_alloc(384);
+    char *req_url = (char *)psram_alloc(832);
+    if (!url_enc || !req_url) {
+        free(url_enc);
+        free(req_url);
+        set_err(err_msg, err_cap, "Thiếu bộ nhớ tạo URL");
+        return ESP_ERR_NO_MEM;
+    }
     url_encode(src, src_enc, sizeof(src_enc));
-    url_encode(url, url_enc, sizeof(url_enc));
+    url_encode(url, url_enc, 384);
 
     const char *base = zhub_active_base_url();
-    char req_url[832];
-    snprintf(req_url, sizeof(req_url), "%.255s/api/eink/comic/chapter?source=%.95s&url=%.383s&w=%d&bpp=%d",
+    snprintf(req_url, 832, "%.255s/api/eink/comic/chapter?source=%.95s&url=%.383s&w=%d&bpp=%d",
              base, src_enc, url_enc, width, bpp);
 
     cJSON *root = NULL;
     esp_err_t err = fetch_json(req_url, &root, NULL, err_msg, err_cap);
+    free(url_enc);
+    free(req_url);
     if (err != ESP_OK) return err;
 
     copy_json_str(root, "title", out->title, sizeof(out->title));
@@ -872,18 +915,23 @@ esp_err_t zhub_gdrive_list_folder(const char *folder_id,
     set_err(err_msg, err_cap, "");
 
     char id_enc[192];
+    char *url = (char *)psram_alloc(512);
+    if (!url) {
+        set_err(err_msg, err_cap, "Thiếu bộ nhớ tạo URL");
+        return ESP_ERR_NO_MEM;
+    }
     url_encode(folder_id, id_enc, sizeof(id_enc));
     const char *base = zhub_active_base_url();
-    char url[512];
-    snprintf(url, sizeof(url), "%.255s/api/eink/gdrive/folder?id=%.191s", base, id_enc);
+    snprintf(url, 512, "%.255s/api/eink/gdrive/folder?id=%.191s", base, id_enc);
 
     cJSON *root = NULL;
     int status = 0;
     esp_err_t err = fetch_json(url, &root, &status, err_msg, err_cap);
     if (err != ESP_OK && zhub_get_mode() == ZHUB_MODE_LAN) {
-        snprintf(url, sizeof(url), "%.255s/opds/gdrive?id=%.191s", base, id_enc);
+        snprintf(url, 512, "%.255s/opds/gdrive?id=%.191s", base, id_enc);
         err = fetch_json(url, &root, &status, err_msg, err_cap);
     }
+    free(url);
     if (err != ESP_OK) return err;
 
     copy_json_str(root, "folderId", out->folder_id, sizeof(out->folder_id));
@@ -1022,24 +1070,33 @@ esp_err_t zhub_download_file(const char *url, const char *dest_path,
     if (!url || !url[0] || !dest_path || !dest_path[0]) return ESP_ERR_INVALID_ARG;
     set_err(err_msg, err_cap, "");
 
-    char full_url[512];
-    resolve_url(zhub_active_base_url(), url, full_url, sizeof(full_url));
-
-    char part_path[320];
-    snprintf(part_path, sizeof(part_path), "%s.part", dest_path);
+    char *full_url = (char *)psram_alloc(512);
+    char *part_path = (char *)psram_alloc(320);
+    stream_dl_t *dl = (stream_dl_t *)psram_alloc(sizeof(stream_dl_t));
+    if (!full_url || !part_path || !dl) {
+        free(full_url);
+        free(part_path);
+        free(dl);
+        set_err(err_msg, err_cap, "Thiếu bộ nhớ tải tệp");
+        return ESP_ERR_NO_MEM;
+    }
+    memset(dl, 0, sizeof(*dl));
+    resolve_url(zhub_active_base_url(), url, full_url, 512);
+    snprintf(part_path, 320, "%s.part", dest_path);
 
     FILE *fp = fopen(part_path, "wb");
     if (!fp) {
+        free(full_url);
+        free(part_path);
+        free(dl);
         set_err(err_msg, err_cap, "Không thể tạo file tạm trên thẻ nhớ");
         return ESP_FAIL;
     }
 
-    stream_dl_t dl = {
-        .fp = fp,
-        .dest_path = dest_path,
-        .progress_cb = progress_cb,
-        .user_ctx = user_ctx,
-    };
+    dl->fp = fp;
+    dl->dest_path = dest_path;
+    dl->progress_cb = progress_cb;
+    dl->user_ctx = user_ctx;
 
     bool ok = false;
     int status = 0;
@@ -1049,6 +1106,9 @@ esp_err_t zhub_download_file(const char *url, const char *dest_path,
     if (zhub_acquire_network(&started_wifi, err_msg, err_cap) != ESP_OK) {
         fclose(fp);
         unlink(part_path);
+        free(full_url);
+        free(part_path);
+        free(dl);
         return ESP_FAIL;
     }
     esp_http_client_config_t cfg = {
@@ -1067,14 +1127,14 @@ esp_err_t zhub_download_file(const char *url, const char *dest_path,
         if (esp_http_client_open(client, 0) == ESP_OK) {
             int64_t clen = esp_http_client_fetch_headers(client);
             status = esp_http_client_get_status_code(client);
-            dl.total = clen > 0 ? (size_t)clen : 0;
+            dl->total = clen > 0 ? (size_t)clen : 0;
             if (status == 200) {
                 ok = true;
                 while (1) {
                     int r = esp_http_client_read(client, (char *)chunk, (int)ZHUB_CHUNK_SIZE);
                     if (r < 0) { ok = false; break; }
                     if (r == 0) break;
-                    if (!stream_dl_consume(&dl, chunk, (size_t)r)) { ok = false; break; }
+                    if (!stream_dl_consume(dl, chunk, (size_t)r)) { ok = false; break; }
                 }
             }
             esp_http_client_close(client);
@@ -1094,7 +1154,7 @@ esp_err_t zhub_download_file(const char *url, const char *dest_path,
         curl_easy_setopt(curl, CURLOPT_USERAGENT, "zOnhandOS/2.0 (Sim)");
         curl_easy_setopt(curl, CURLOPT_BUFFERSIZE, (long)ZHUB_CHUNK_SIZE);
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curl_dl_write_cb);
-        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &dl);
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, dl);
         CURLcode res = curl_easy_perform(curl);
         long code = 0;
         curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &code);
@@ -1103,21 +1163,27 @@ esp_err_t zhub_download_file(const char *url, const char *dest_path,
         curl_easy_cleanup(curl);
     }
 #endif
+    free(full_url);
 
     fflush(fp);
     fclose(fp);
 
-    if (ok && !dl.magic_checked) {
-        dl.magic_checked = true;
-        if (!has_valid_download_magic(dl.head, dl.head_len, dest_path)) {
-            dl.rejected = true;
+    if (ok && !dl->magic_checked) {
+        dl->magic_checked = true;
+        if (!has_valid_download_magic(dl->head, dl->head_len, dest_path)) {
+            dl->rejected = true;
             ok = false;
         }
     }
 
-    if (!ok || dl.rejected || dl.received == 0) {
+    bool rejected = dl->rejected;
+    size_t received = dl->received;
+    free(dl);
+
+    if (!ok || rejected || received == 0) {
         unlink(part_path);
-        if (dl.rejected) {
+        free(part_path);
+        if (rejected) {
             set_err(err_msg, err_cap, "Từ chối tệp: định dạng không hợp lệ hoặc trang HTML lỗi");
         } else if (status >= 400) {
             char msg[64];
@@ -1132,11 +1198,13 @@ esp_err_t zhub_download_file(const char *url, const char *dest_path,
     unlink(dest_path);
     if (rename(part_path, dest_path) != 0) {
         unlink(part_path);
+        free(part_path);
         set_err(err_msg, err_cap, "Không thể lưu tệp vào thư mục đích");
         return ESP_FAIL;
     }
+    free(part_path);
 
-    ESP_LOGI(TAG, "Downloaded %u bytes -> %s", (unsigned)dl.received, dest_path);
+    ESP_LOGI(TAG, "Downloaded %u bytes -> %s", (unsigned)received, dest_path);
     return ESP_OK;
 }
 
@@ -1147,13 +1215,18 @@ esp_err_t zhub_fetch_bytes(const char *url, uint8_t **out_data, size_t *out_len,
     *out_len = 0;
     set_err(err_msg, err_cap, "");
 
-    char full_url[512];
-    resolve_url(zhub_active_base_url(), url, full_url, sizeof(full_url));
+    char *full_url = (char *)psram_alloc(512);
+    if (!full_url) {
+        set_err(err_msg, err_cap, "Thiếu bộ nhớ tạo URL");
+        return ESP_ERR_NO_MEM;
+    }
+    resolve_url(zhub_active_base_url(), url, full_url, 512);
 
     int status = 0;
     esp_err_t err = http_get_buffer(full_url, out_data, out_len,
                                     max_bytes ? max_bytes : (8u * 1024u * 1024u),
                                     &status, err_msg, err_cap);
+    free(full_url);
     if (err != ESP_OK) return err;
     if (status != 200 || *out_len == 0) {
         free(*out_data);

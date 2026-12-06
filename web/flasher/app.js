@@ -1,6 +1,6 @@
 import { ESPLoader, Transport } from "./esptool-bundle.js";
 
-const FLASHER_VERSION = "v0.0.11";
+const FLASHER_VERSION = "v0.0.12";
 const FLASH_16MB_BYTES = 16 * 1024 * 1024;
 const OTA_0_MAX_BYTES = 5 * 1024 * 1024;
 const NVS_256K_OFFSET = 0xfb0000;
@@ -10,8 +10,8 @@ const OTADATA_SIZE = 0x2000;
 const APP_DEFAULT_OFFSET = 0x10000;
 
 const DEFAULT_MANIFEST = {
-  version: "0.0.11",
-  debug_build: "zOnhand v0.0.11",
+  version: "0.0.12",
+  debug_build: "zOnhand v0.0.12",
   notes: "zOnhand OS · Metalio E-Ink 4.7 Plus (ESP32-S31 · 256 KiB NVS @ 0xFB0000).",
   artifacts: {
     app: { file: "zOnhand_metalio47_firmware.bin", path: "./releases/zOnhand_metalio47_firmware.bin", offset: "0x10000", size: 0, sha256: "" },

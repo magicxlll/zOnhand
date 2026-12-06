@@ -73,6 +73,11 @@ esp_err_t bh1098g_set_pa(bool enable);
 /** Switch BH1098G mode with strict 700ms settle and 2000ms mode gap. */
 esp_err_t bh1098g_set_mode(bh1098g_mode_t mode);
 
+/** Non-blocking versions queued onto background worker task (< 5ms return). */
+esp_err_t bh1098g_set_mode_async(bh1098g_mode_t mode);
+esp_err_t bh1098g_scan_start_async(void);
+esp_err_t bh1098g_connect_async(const char *addr_hex, const char *opt_name);
+
 /** Start inquiry scan (switches to MODE_BT_HEADSET if needed, sends AT+INQUIRING). */
 esp_err_t bh1098g_scan_start(void);
 

@@ -144,8 +144,8 @@ def main() -> int:
     manifest["debug_build"] = f"zOnhand v{VERSION}"
     manifest["minimum_base_version"] = "0.0.1"
     manifest["notes"] = (
-        f"zOnhand v{VERSION} — Scale 100% chuẩn E-Ink 4.7\", "
-        "active dock đậm đen, bìa Home phân giải gốc & OTA GitHub tự động (115,200 baud)."
+        f"zOnhand v{VERSION} — Sửa toàn bộ nút Nghe sách/VOL-/+, tải giọng VieNeu offline ra thẻ SD, "
+        "vào Khám phá tức thì không treo, đồng bộ cỡ chữ x1.2 & bìa Làm mới nhanh sắc nét 16 tông xám."
     )
     manifest["artifacts"] = manifest_artifacts
     manifest_json = json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"

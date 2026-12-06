@@ -295,7 +295,7 @@ static void draw_upgrade_percent(uint8_t *fb) {
     EpdRect number = {496, 472, 132, 42};
     ui_fill_rect_fast(number, UI_GRAY_WHITE, fb);
     char progress[32]; snprintf(progress, sizeof(progress), "%lu%%", (unsigned long)percent);
-    ui_text_fixed(fb, 624, 477, 26, progress, EPD_DRAW_ALIGN_RIGHT, false);
+    ui_text_fixed(fb, 624, 477, 30, progress, EPD_DRAW_ALIGN_RIGHT, false);
     ui_image_bw_rect(fb, number);
 }
 static void draw_upgrade_progress(uint8_t *fb) {
@@ -357,7 +357,7 @@ static bool upgrade_note_line(const char **cursor, char *line, size_t capacity) 
         if (bytes > strlen(p) || used + bytes >= capacity) break;
         memcpy(line + used, p, bytes);
         line[used + bytes] = 0;
-        if (used && ui_text_fixed_width_px(26, line) > 540) { line[used] = 0; break; }
+        if (used && ui_text_fixed_width_px(30, line) > 540) { line[used] = 0; break; }
         used += bytes;
         p += bytes;
     }
@@ -368,19 +368,19 @@ static void draw_upgrade_notes(uint8_t *fb) {
     const char *cursor = s_update.release.notes;
     char line[sizeof(s_update.release.notes)];
     if (!*cursor) {
-        ui_text_fixed(fb, 60, 530, 26, "Không có ghi chú phát hành cho bản cập nhật này", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_fixed(fb, 60, 530, 30, "Không có ghi chú phát hành cho bản cập nhật này", EPD_DRAW_ALIGN_LEFT, false);
         return;
     }
     for (int row = 0; row < 6 && upgrade_note_line(&cursor, line, sizeof(line)); ++row) {
         if (row == 5 && *cursor) {
             size_t used = strlen(line);
-            while (used && (used + 4 > sizeof(line) || ui_text_fixed_width_px(26, line) > 514)) {
+            while (used && (used + 4 > sizeof(line) || ui_text_fixed_width_px(30, line) > 514)) {
                 do { --used; } while (used && ((unsigned char)line[used] & 0xc0) == 0x80);
                 line[used] = 0;
             }
             memcpy(line + used, "…", 4);
         }
-        ui_text_fixed(fb, 60, 530 + row * 38, 26, line, EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_fixed(fb, 60, 530 + row * 38, 30, line, EPD_DRAW_ALIGN_LEFT, false);
     }
 }
 static EpdRect upgrade_confirm_button(bool online, bool accept) {
@@ -522,14 +522,14 @@ static EpdRect system_font_sync_button(bool sync) { return (EpdRect){sync ? 351 
 static void draw_system_font_sync(uint8_t *fb) {
     // 仅一个有界弹窗，不额外打开阅读字体。/ One bounded dialog; never load the reading face here.
     settings_card(fb,(EpdRect){48,389,588,401},28,UI_GRAY_WHITE,0x58);
-    ui_text_fixed_vc(fb,342,448,32,"Đồng bộ làm phông đọc sách?",EPD_DRAW_ALIGN_CENTER,false);
+    ui_text_fixed_vc(fb,342,448,36,"Đồng bộ làm phông đọc sách?",EPD_DRAW_ALIGN_CENTER,false);
     char name[80]; snprintf(name,sizeof(name),"Đã chọn '%s'",system_font_label(s_font_sync_path));
-    while (ui_text_fixed_width_px(27,name) > 520 && strlen(name) > 6) {
+    while (ui_text_fixed_width_px(31,name) > 520 && strlen(name) > 6) {
         size_t n = strlen(name) - 1;
         while (n && ((unsigned char)name[n] & 0xc0) == 0x80) --n;
         name[n] = 0;
     }
-    ui_text_fixed_vc(fb,342,516,27,name,EPD_DRAW_ALIGN_CENTER,false);
+    ui_text_fixed_vc(fb,342,516,31,name,EPD_DRAW_ALIGN_CENTER,false);
     ui_text_fixed_vc(fb,342,570,24,"Bạn có muốn dùng phông chữ này cho cả nội dung đọc sách không?",EPD_DRAW_ALIGN_CENTER,false);
     ui_text_fixed_vc(fb,342,614,23,s_notice[0]?s_notice:"Nếu không đồng bộ, phông chữ đọc sách hiện tại sẽ giữ nguyên.",EPD_DRAW_ALIGN_CENTER,false);
     for (int i=0;i<2;++i) {
@@ -1276,9 +1276,9 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
 #if KIIKO_BOARD_METALIO47
     if (s_page == SETTINGS_SD_RECOVERY) {
         back_header(fb,"Khôi phục thẻ nhớ");
-        ui_text_fixed(fb,54,270,26,"Quét lại thẻ nhớ và danh sách phông chữ",EPD_DRAW_ALIGN_LEFT,false);
-        ui_text_fixed(fb,54,325,23,"Thử hạ xung nhịp và chế độ 1-bit để tăng tương thích thẻ nhớ",EPD_DRAW_ALIGN_LEFT,false);
-        ui_text_fixed(fb,54,380,23,"Không định dạng thẻ, không xóa sách và cài đặt",EPD_DRAW_ALIGN_LEFT,false);
+        ui_text_fixed(fb,54,270,30,"Quét lại thẻ nhớ và danh sách phông chữ",EPD_DRAW_ALIGN_LEFT,false);
+        ui_text_fixed(fb,54,325,27,"Thử hạ xung nhịp và chế độ 1-bit để tăng tương thích thẻ nhớ",EPD_DRAW_ALIGN_LEFT,false);
+        ui_text_fixed(fb,54,380,27,"Không định dạng thẻ, không xóa sách và cài đặt",EPD_DRAW_ALIGN_LEFT,false);
         app_sd_recovery_status_t status=app_sd_recovery_status();
         const char *message="Dùng khi thẻ nhớ chưa nhận hoặc chưa hiện phông chữ mới";
         switch(status.phase) {
@@ -1290,15 +1290,15 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             case APP_SD_RECOVERY_FAILED: message="Khôi phục chưa hoàn tất, hãy thử lại sau";break;
             default: break;
         }
-        ui_text_fixed(fb,54,510,25,message,EPD_DRAW_ALIGN_LEFT,false);
+        ui_text_fixed(fb,54,510,29,message,EPD_DRAW_ALIGN_LEFT,false);
         if(status.phase==APP_SD_RECOVERY_DONE) {
             char fonts[64];snprintf(fonts,sizeof(fonts),"Đã nhận diện %d phông chữ ngoài",status.fonts);
-            ui_text_fixed(fb,54,575,24,fonts,EPD_DRAW_ALIGN_LEFT,false);
+            ui_text_fixed(fb,54,575,28,fonts,EPD_DRAW_ALIGN_LEFT,false);
             if(!status.selected_font_ready)
-                ui_text_fixed(fb,54,635,22,"Không tải được phông đã chọn, vui lòng chọn lại",EPD_DRAW_ALIGN_LEFT,false);
+                ui_text_fixed(fb,54,635,26,"Không tải được phông đã chọn, vui lòng chọn lại",EPD_DRAW_ALIGN_LEFT,false);
         } else if(status.phase==APP_SD_RECOVERY_FAILED) {
-            ui_text_fixed(fb,54,575,21,esp_err_to_name(status.error),EPD_DRAW_ALIGN_LEFT,false);
-            ui_text_fixed(fb,54,635,22,"Hãy kiểm tra xem thẻ nhớ đã lắp chặt chưa hoặc thử thẻ khác",EPD_DRAW_ALIGN_LEFT,false);
+            ui_text_fixed(fb,54,575,25,esp_err_to_name(status.error),EPD_DRAW_ALIGN_LEFT,false);
+            ui_text_fixed(fb,54,635,26,"Hãy kiểm tra xem thẻ nhớ đã lắp chặt chưa hoặc thử thẻ khác",EPD_DRAW_ALIGN_LEFT,false);
         }
         if(s_sd_notice[0])ui_text_box(fb,(EpdRect){54,710,576,110},22,s_sd_notice,EPD_DRAW_ALIGN_LEFT,false);
         ui_draw_button(fb,sd_recovery_button(),app_sd_recovery_busy()?"Đang khôi phục…":"Bắt đầu khôi phục",false);
@@ -1397,7 +1397,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         ui_text_box(fb,(EpdRect){542,79,106,70},24,"Xong",EPD_DRAW_ALIGN_RIGHT,false);
         settings_line(fb, 36, 201, 21, desc, EPD_DRAW_ALIGN_LEFT, false);
         ui_text_input_draw(fb, &s_editor_input, (EpdRect){36, 243, 612, 82}, 28, false, NULL);
-        if (s_editor_notice[0]) ui_text_fixed_vc(fb, 36, 510, 22, s_editor_notice, EPD_DRAW_ALIGN_LEFT, false);
+        if (s_editor_notice[0]) ui_text_fixed_vc(fb, 36, 510, 26, s_editor_notice, EPD_DRAW_ALIGN_LEFT, false);
         ui_keyboard_draw(fb, UI_SYSTEM_KEYBOARD_TOP);
         settings_navigation(fb);
         return;
@@ -1483,19 +1483,19 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
 
             /* Right Details & Active Radio Stamp */
             int tx = 264;
-            ui_text_fixed_vc(fb, tx, y + 60, 30, titles[i], EPD_DRAW_ALIGN_LEFT, false);
-            ui_text_fixed_vc(fb, tx + 1, y + 60, 30, titles[i], EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_fixed_vc(fb, tx, y + 60, 36, titles[i], EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_fixed_vc(fb, tx + 1, y + 60, 36, titles[i], EPD_DRAW_ALIGN_LEFT, false);
             ui_text_box(fb, (EpdRect){tx, y + 96, 356, 56}, 20, subtitles[i], EPD_DRAW_ALIGN_LEFT, false);
             ui_text_box(fb, (EpdRect){tx, y + 162, 356, 62}, 20, specs[i], EPD_DRAW_ALIGN_LEFT, false);
 
             EpdRect pill = {tx, y + 252, 344, 52};
             if (active) {
                 ui_fill_round_rect(fb, pill, 8, 0x00);
-                ui_text_fixed_ink_vc(fb, pill.x + pill.width / 2, pill.y + pill.height / 2, 20,
+                ui_text_fixed_ink_vc(fb, pill.x + pill.width / 2, pill.y + pill.height / 2, 26,
                                      "Đang áp dụng ✓", EPD_DRAW_ALIGN_CENTER, 0xFF);
             } else {
                 ui_draw_round_rect(fb, pill, 8, 0x20);
-                ui_text_fixed_vc(fb, pill.x + pill.width / 2, pill.y + pill.height / 2, 20,
+                ui_text_fixed_vc(fb, pill.x + pill.width / 2, pill.y + pill.height / 2, 26,
                                  "Chọn giao diện này", EPD_DRAW_ALIGN_CENTER, false);
             }
         }
@@ -1666,8 +1666,8 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         if(s_notice[0])ui_text_box(fb,(EpdRect){190,settings_viewport_end()-66,304,48},20,s_notice,EPD_DRAW_ALIGN_CENTER,false);
         else settings_center_line(fb,342,settings_viewport_end()-42,20,pages,EPD_DRAW_ALIGN_CENTER,false);
 #else
-        ui_text_fixed_vc(fb,648,settings_viewport_end()-16,20,pages,EPD_DRAW_ALIGN_RIGHT,false);
-        if (s_notice[0]) ui_text_fixed_vc(fb,42,settings_viewport_end()-16,20,s_notice,EPD_DRAW_ALIGN_LEFT,false);
+        ui_text_fixed_vc(fb,648,settings_viewport_end()-16,24,pages,EPD_DRAW_ALIGN_RIGHT,false);
+        if (s_notice[0]) ui_text_fixed_vc(fb,42,settings_viewport_end()-16,24,s_notice,EPD_DRAW_ALIGN_LEFT,false);
 #endif
         settings_navigation(fb);
         if (s_font_sync_confirm) draw_system_font_sync(fb);
@@ -1684,7 +1684,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             char label[48];
             if (value == 100) snprintf(label, sizeof(label), "100%% (Mặc định)");
             else snprintf(label, sizeof(label), "%d%%", value);
-            ui_text_fixed_vc(fb, box.x + 22, box.y + box.height / 2, value == 100 ? 30 : 34, label, EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_fixed_vc(fb, box.x + 22, box.y + box.height / 2, value == 100 ? 32 : 36, label, EPD_DRAW_ALIGN_LEFT, false);
             if (active) epd_fill_circle(box.x + box.width - 25, box.y + box.height / 2, 9, UI_GRAY_BLACK, fb);
         }
         settings_navigation(fb);
@@ -1945,14 +1945,14 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             ui_text_box(fb,(EpdRect){64,box.y+72,552,46},20,details[i],EPD_DRAW_ALIGN_LEFT,false);
             if (active) epd_fill_circle(609, box.y + 66, 8, UI_GRAY_BLACK, fb);
         }
-        ui_text_fixed_vc(fb, 36, 650, 26, "Tự tắt sau khi ngủ nhẹ (1–24 giờ)", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_fixed_vc(fb, 36, 650, 30, "Tự tắt sau khi ngủ nhẹ (1–24 giờ)", EPD_DRAW_ALIGN_LEFT, false);
         const unsigned hours=app_settings_sleep_off_hours();
         char duration[48];snprintf(duration,sizeof(duration),"%u giờ",hours);
         settings_card(fb,(EpdRect){36,690,80,72},18,UI_GRAY_WHITE,0x70);
         settings_card(fb,(EpdRect){568,690,80,72},18,UI_GRAY_WHITE,0x70);
-        ui_text_fixed_vc(fb,76,726,40,"−",EPD_DRAW_ALIGN_CENTER,false);
-        ui_text_fixed_vc(fb,608,726,40,"+",EPD_DRAW_ALIGN_CENTER,false);
-        ui_text_fixed_vc(fb,342,726,36,duration,EPD_DRAW_ALIGN_CENTER,false);
+        ui_text_fixed_vc(fb,76,726,44,"−",EPD_DRAW_ALIGN_CENTER,false);
+        ui_text_fixed_vc(fb,608,726,44,"+",EPD_DRAW_ALIGN_CENTER,false);
+        ui_text_fixed_vc(fb,342,726,40,duration,EPD_DRAW_ALIGN_CENTER,false);
         settings_line(fb, 54, 822, 20, "Khóa thủ công hoặc tự khóa: vào ngủ nhẹ ngay", EPD_DRAW_ALIGN_LEFT, false);
         settings_line(fb, 54, 866, 20, "Đủ thời gian đã chọn mới tự tắt nguồn", EPD_DRAW_ALIGN_LEFT, false);
         settings_line(fb, 54, 910, 20, "Tạm hoãn ngủ khi cắm USB hoặc đang tải", EPD_DRAW_ALIGN_LEFT, false);
@@ -2006,57 +2006,57 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
     if (s_page == SETTINGS_UPGRADE) {
         back_header(fb, "Cập nhật hệ thống");
         settings_card(fb, (EpdRect){36, 202, 612, 124}, 22, UI_GRAY_WHITE, 0x70);
-        ui_text_fixed_ink_vc(fb, 60, 234, 24, "Phiên bản hiện tại", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+        ui_text_fixed_ink_vc(fb, 60, 234, 28, "Phiên bản hiện tại", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
         char cur_ver[64];
         const esp_app_desc_t *cur_desc = esp_app_get_description();
-        snprintf(cur_ver, sizeof(cur_ver), "zOnhand v%s · ESP32-S31", cur_desc && cur_desc->version[0] ? cur_desc->version : "0.0.11");
-        fit_fixed_text(cur_ver, 32, 564);
-        ui_text_fixed_vc(fb, 60, 282, 32, cur_ver, EPD_DRAW_ALIGN_LEFT, false);
+        snprintf(cur_ver, sizeof(cur_ver), "zOnhand v%s · ESP32-S31", cur_desc && cur_desc->version[0] ? cur_desc->version : "0.0.12");
+        fit_fixed_text(cur_ver, 36, 564);
+        ui_text_fixed_vc(fb, 60, 282, 36, cur_ver, EPD_DRAW_ALIGN_LEFT, false);
         if (s_upgrade_confirm) {
             settings_card(fb, (EpdRect){36, 356, 612, s_upgrade_online ? 574 : 344}, 22, UI_GRAY_WHITE, 0x70);
-            ui_text_fixed_vc(fb, 60, 396, 34, s_upgrade_online ? "Có phiên bản mới" : "Xác nhận cập nhật thẻ nhớ", EPD_DRAW_ALIGN_LEFT, false);
-            ui_text_fixed_vc(fb, 60, 456, 30, s_upgrade_online ? s_update.release.version : s_local_update.candidate_version,
+            ui_text_fixed_vc(fb, 60, 396, 38, s_upgrade_online ? "Có phiên bản mới" : "Xác nhận cập nhật thẻ nhớ", EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_fixed_vc(fb, 60, 456, 34, s_upgrade_online ? s_update.release.version : s_local_update.candidate_version,
                     EPD_DRAW_ALIGN_LEFT, false);
             if (s_upgrade_online) {
-                ui_text_fixed_vc(fb, 60, 502, 26, "Bản cập nhật này", EPD_DRAW_ALIGN_LEFT, false);
+                ui_text_fixed_vc(fb, 60, 502, 30, "Bản cập nhật này", EPD_DRAW_ALIGN_LEFT, false);
                 draw_upgrade_notes(fb);
             }
-            ui_text_fixed_vc(fb, 60, s_upgrade_online ? 776 : 520, 24, "Giữ nguồn điện ổn định trong suốt quá trình cài đặt", EPD_DRAW_ALIGN_LEFT, false);
-            ui_text_fixed_vc(fb, 60, s_upgrade_online ? 812 : 562, 23, "Giữ nguyên cài đặt, lịch sử đọc và tệp trên thẻ nhớ", EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_fixed_vc(fb, 60, s_upgrade_online ? 776 : 520, 27, "Giữ nguồn điện ổn định trong suốt quá trình cài đặt", EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_fixed_vc(fb, 60, s_upgrade_online ? 812 : 562, 26, "Giữ nguyên cài đặt, lịch sử đọc và tệp trên thẻ nhớ", EPD_DRAW_ALIGN_LEFT, false);
             ui_draw_button(fb, upgrade_confirm_button(s_upgrade_online, false), s_upgrade_online ? "Để sau" : "Hủy", false);
             ui_draw_button(fb, upgrade_confirm_button(s_upgrade_online, true), s_upgrade_online ? "Bắt đầu cập nhật" : "Xác nhận cập nhật", true);
         } else {
             settings_card(fb, (EpdRect){36, 346, 612, 290}, 22, UI_GRAY_WHITE, 0x70);
-            ui_text_fixed_vc(fb, 60, 386, 34, "Cập nhật OTA trực tuyến", EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_fixed_vc(fb, 60, 386, 38, "Cập nhật OTA trực tuyến", EPD_DRAW_ALIGN_LEFT, false);
             char detail[96];
 #if KIIKO_BOARD_METALIO47
             snprintf(detail, sizeof(detail), "%s", s_update.message[0] ? s_update.message : "Tự kiểm tra bản mới trên GitHub và cài đặt qua WiFi");
 #else
             snprintf(detail, sizeof(detail), "%s", s_update.message[0] ? s_update.message : "Kết nối WiFi để kiểm tra bản cập nhật firmware mới");
 #endif
-            fit_fixed_text(detail, 24, 564);
-            ui_text_fixed_ink_vc(fb, 60, 434, 24, detail, EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
+            fit_fixed_text(detail, 27, 564);
+            ui_text_fixed_ink_vc(fb, 60, 434, 27, detail, EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
             if (s_update.state == PICO_UPDATE_AVAILABLE && s_update.release.version[0]) {
                 char newv[96];
                 snprintf(newv, sizeof(newv), "Bản mới: zOnhand v%s (%lu KB)",
                          s_update.release.version, (unsigned long)(s_update.release.size / 1024));
-                fit_fixed_text(newv, 26, 564);
-                ui_text_fixed_vc(fb, 60, 480, 26, newv, EPD_DRAW_ALIGN_LEFT, false);
+                fit_fixed_text(newv, 29, 564);
+                ui_text_fixed_vc(fb, 60, 480, 29, newv, EPD_DRAW_ALIGN_LEFT, false);
             }
             if (s_update.state == PICO_UPDATE_DOWNLOADING) draw_upgrade_progress(fb);
             ui_draw_button(fb, (EpdRect){60, 548, 564, 68}, s_update.busy ? "Hủy cập nhật OTA" :
                 s_update.state == PICO_UPDATE_AVAILABLE ? "Tải & Cài đặt ngay" : "Cập nhật OTA tự động",
                 s_update.state == PICO_UPDATE_AVAILABLE || !s_update.busy);
             settings_card(fb, (EpdRect){36, 656, 612, 272}, 22, UI_GRAY_WHITE, 0x70);
-            ui_text_fixed_vc(fb, 60, 696, 34, "Cập nhật từ thẻ nhớ SD", EPD_DRAW_ALIGN_LEFT, false);
-            ui_text_fixed_ink_vc(fb, 60, 742, 24, "Đặt tệp .bin ở thư mục gốc thẻ nhớ microSD", EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
+            ui_text_fixed_vc(fb, 60, 696, 38, "Cập nhật từ thẻ nhớ SD", EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_fixed_ink_vc(fb, 60, 742, 27, "Đặt tệp .bin ở thư mục gốc thẻ nhớ microSD", EPD_DRAW_ALIGN_LEFT, UI_PRESS_CHARCOAL);
 #if KIIKO_BOARD_METALIO47
             char sd_lbl[96];
             snprintf(sd_lbl, sizeof(sd_lbl), "%s", s_local_update.ready ? s_local_update.candidate_version : "Chép zOnhand_metalio47_firmware.bin vào thẻ");
-            fit_fixed_text(sd_lbl, 24, 564);
-            ui_text_fixed_vc(fb, 60, 788, 24, sd_lbl, EPD_DRAW_ALIGN_LEFT, false);
+            fit_fixed_text(sd_lbl, 27, 564);
+            ui_text_fixed_vc(fb, 60, 788, 27, sd_lbl, EPD_DRAW_ALIGN_LEFT, false);
 #else
-            ui_text_fixed_vc(fb, 60, 788, 24, s_local_update.ready ? s_local_update.candidate_version : "Chép gói cập nhật vào thư mục gốc của thẻ nhớ", EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_fixed_vc(fb, 60, 788, 27, s_local_update.ready ? s_local_update.candidate_version : "Chép gói cập nhật vào thư mục gốc của thẻ nhớ", EPD_DRAW_ALIGN_LEFT, false);
 #endif
             ui_draw_button(fb, (EpdRect){60, 838, 564, 68}, s_local_pending ? "Đang cài đặt, vui lòng không tắt nguồn" :
                 s_local_update.ready ? "Cài đặt gói cập nhật trên thẻ nhớ" : "Kiểm tra lại thẻ nhớ", s_local_update.ready);
@@ -2064,10 +2064,10 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         if (s_upgrade_notice[0]) {
             char unotice[96];
             snprintf(unotice, sizeof(unotice), "%s", s_upgrade_notice);
-            fit_fixed_text(unotice, 24, 588);
-            ui_text_fixed_vc(fb, 48, 964, 24, unotice, EPD_DRAW_ALIGN_LEFT, false);
+            fit_fixed_text(unotice, 27, 588);
+            ui_text_fixed_vc(fb, 48, 964, 27, unotice, EPD_DRAW_ALIGN_LEFT, false);
         }
-        ui_text_fixed_ink_vc(fb, 48, 1024, 24, "Hoặc nạp lại ROM/Khôi phục qua USB Web Flasher (115200)", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+        ui_text_fixed_ink_vc(fb, 48, 1024, 27, "Hoặc nạp lại ROM/Khôi phục qua USB Web Flasher (115200)", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
         settings_navigation(fb);
         return;
     }
@@ -2095,7 +2095,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         settings_card(fb, info_card, 22, UI_GRAY_WHITE, 0x70);
         char v_line[80];
         const esp_app_desc_t *app_d = esp_app_get_description();
-        snprintf(v_line, sizeof(v_line), "Firmware: zOnhand v%s (%s)", app_d ? app_d->version : "0.0.11", "ESP32-S31");
+        snprintf(v_line, sizeof(v_line), "Firmware: zOnhand v%s (%s)", app_d ? app_d->version : "0.0.12", "ESP32-S31");
         settings_line(fb, 56, 324, 22, v_line, EPD_DRAW_ALIGN_LEFT, false);
         char heap_line[80];
         snprintf(heap_line, sizeof(heap_line), "RAM trống: %u KB · PSRAM trống: %u KB",
@@ -2252,7 +2252,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
     if (s_settings_group < 0) {
         /* zOnhand Control Deck (Monochrome-safe <=0x60 borders, 4-family icon law) */
         const bool tactile = ui_theme_is_tactile();
-        static const char *const ql_titles[3] = { "Sách Nói TTS", "Trợ Lý AI", "Đèn & Rung" };
+        static const char *const ql_titles[3] = { "Nghe sách", "Trợ Lý AI", "Đèn & Rung" };
         static const char *const ql_subs[3]   = { "Giọng đọc · BT", "Gemini / Groq", "Sáng · Ấm" };
         static const ui_icon_t ql_icons[3] = {
             UI_ICON_PH_HEADPHONES_DUOTONE,
@@ -2270,8 +2270,8 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
                 }
             }
             ui_draw_icon(fb, tile.x + 30, tile.y + 30, 44, ql_icons[q], UI_PRESS_INK);
-            ui_text_fixed_vc(fb, tile.x + 12, tile.y + 72, 28, ql_titles[q], EPD_DRAW_ALIGN_LEFT, false);
-            ui_text_fixed_ink_vc(fb, tile.x + 12, tile.y + 100, 24, ql_subs[q], EPD_DRAW_ALIGN_LEFT, 0x40);
+            ui_text_fixed_vc(fb, tile.x + 12, tile.y + 72, 32, ql_titles[q], EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_fixed_ink_vc(fb, tile.x + 12, tile.y + 100, 26, ql_subs[q], EPD_DRAW_ALIGN_LEFT, 0x40);
         }
         if (!tactile) {
             ui_fill_rect_fast((EpdRect){ 36, 282, 612, 1 }, 0x40, fb);
@@ -2306,24 +2306,24 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             /* Crisp top-left icon stamp + index tag + top-right chevron */
             ui_draw_round_rect(fb, (EpdRect){ card.x + 14, card.y + 12, 56, 56 }, 6, 0x20);
             ui_draw_icon(fb, card.x + 42, card.y + 40, 42, deck_icons[i], UI_PRESS_INK);
-            ui_text_fixed_ink_vc(fb, card.x + 80, card.y + 32, 24, deck_codes[i], EPD_DRAW_ALIGN_LEFT, 0x40);
+            ui_text_fixed_ink_vc(fb, card.x + 80, card.y + 32, 28, deck_codes[i], EPD_DRAW_ALIGN_LEFT, 0x40);
             ui_draw_icon(fb, card.x + card.width - 24, card.y + 36, 32, UI_ICON_CHEVRON_RIGHT, UI_PRESS_INK);
             char gtbuf[64], gsbuf[64];
             snprintf(gtbuf, sizeof(gtbuf), "%s", settings_group_titles[i]);
-            fit_fixed_text(gtbuf, 28, card.width - 28);
+            fit_fixed_text(gtbuf, 32, card.width - 28);
             snprintf(gsbuf, sizeof(gsbuf), "%s", deck_subs[i]);
-            fit_fixed_text(gsbuf, 24, card.width - 28);
-            ui_text_fixed_vc(fb, card.x + 14, card.y + 94, 28, gtbuf, EPD_DRAW_ALIGN_LEFT, false);
-            ui_text_fixed_ink_vc(fb, card.x + 14, card.y + 134, 24, gsbuf, EPD_DRAW_ALIGN_LEFT, 0x40);
+            fit_fixed_text(gsbuf, 26, card.width - 28);
+            ui_text_fixed_vc(fb, card.x + 14, card.y + 94, 32, gtbuf, EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_fixed_ink_vc(fb, card.x + 14, card.y + 134, 26, gsbuf, EPD_DRAW_ALIGN_LEFT, 0x40);
         }
 
         /* Band 3: Live Telemetry Ledger + Quick Maintenance Actions */
         char wifi_st[48];
         snprintf(wifi_st, sizeof(wifi_st), "%s", s_main_wifi_saved ? s_main_wifi : "Ngoại tuyến");
-        fit_fixed_text(wifi_st, 26, 240);
+        fit_fixed_text(wifi_st, 29, 240);
         char font_st[72];
         snprintf(font_st, sizeof(font_st), "%s", system_font_label(app_settings_system_font_path()));
-        fit_fixed_text(font_st, 26, 220);
+        fit_fixed_text(font_st, 29, 220);
 
         EpdRect tel = { 36, 842, 612, 144 };
         if (tactile) {
@@ -2336,9 +2336,9 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         } else {
             const esp_app_desc_t *tdesc = esp_app_get_description();
             char ver_tag[64];
-            snprintf(ver_tag, sizeof(ver_tag), "v%s · Metalio", tdesc && tdesc->version[0] ? tdesc->version : "0.0.11");
-            ui_text_fixed_ink_vc(fb, tel.x + 18, tel.y + 24, 24, "TRẠNG THÁI", EPD_DRAW_ALIGN_LEFT, 0x40);
-            ui_text_fixed_ink_vc(fb, tel.x + tel.width - 18, tel.y + 24, 24, ver_tag, EPD_DRAW_ALIGN_RIGHT, 0x40);
+            snprintf(ver_tag, sizeof(ver_tag), "v%s · Metalio", tdesc && tdesc->version[0] ? tdesc->version : "0.0.12");
+            ui_text_fixed_ink_vc(fb, tel.x + 18, tel.y + 24, 26, "TRẠNG THÁI", EPD_DRAW_ALIGN_LEFT, 0x40);
+            ui_text_fixed_ink_vc(fb, tel.x + tel.width - 18, tel.y + 24, 26, ver_tag, EPD_DRAW_ALIGN_RIGHT, 0x40);
             ui_fill_rect_fast((EpdRect){ tel.x + 18, tel.y + 46, tel.width - 36, 1 }, 0x40, fb);
             char line1[160], line2[128];
             snprintf(line1, sizeof(line1), "Mạng: %s · Phông: %s", wifi_st, font_st);
@@ -2346,10 +2346,10 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
                      app_settings_system_font_size(),
                      app_settings_system_contrast(),
                      app_settings_auto_lock_minutes());
-            fit_fixed_text(line1, 26, tel.width - 36);
-            fit_fixed_text(line2, 26, tel.width - 36);
-            ui_text_fixed_vc(fb, tel.x + 18, tel.y + 74, 26, line1, EPD_DRAW_ALIGN_LEFT, false);
-            ui_text_fixed_vc(fb, tel.x + 18, tel.y + 114, 26, line2, EPD_DRAW_ALIGN_LEFT, false);
+            fit_fixed_text(line1, 29, tel.width - 36);
+            fit_fixed_text(line2, 29, tel.width - 36);
+            ui_text_fixed_vc(fb, tel.x + 18, tel.y + 74, 29, line1, EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_fixed_vc(fb, tel.x + 18, tel.y + 114, 29, line2, EPD_DRAW_ALIGN_LEFT, false);
         }
 
         ui_press_draw_action_btn(fb, (EpdRect){ 36, 1000, 298, 66 }, "Tẩy bóng mờ", UI_ICON_TB_REFRESH, false);
@@ -2480,8 +2480,8 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
     ui_fill_rect_fast((EpdRect){0,0,UI_LOCK_WIDTH,160},UI_GRAY_WHITE,fb);
     ui_nav_status(fb);
     if (s_settings_group < 0) {
-        ui_text_fixed_ink_vc(fb, 36, 78, 24, "ĐIỀU KHIỂN · ZONHAND OS", EPD_DRAW_ALIGN_LEFT, 0x40);
-        ui_text_fixed_vc(fb, 36, 118, 48, "Hệ Thống", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_fixed_ink_vc(fb, 36, 78, 28, "ĐIỀU KHIỂN · ZONHAND OS", EPD_DRAW_ALIGN_LEFT, 0x40);
+        ui_text_fixed_vc(fb, 36, 118, UI_TYPE_TITLE, "Hệ Thống", EPD_DRAW_ALIGN_LEFT, false);
         const char *raw_dev = app_settings_device_name();
         const char *shown_dev = !raw_dev[0] ? "zOnhand" : raw_dev;
         char owner_pill[48];

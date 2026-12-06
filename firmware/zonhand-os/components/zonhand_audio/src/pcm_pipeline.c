@@ -34,6 +34,7 @@ static struct {
     int source_rate_hz;
     int channels;
     zonhand_audio_route_t route;
+    zonhand_audio_route_t opened_route;
     int vol_speaker;
     int vol_bt;
     float speed;
@@ -132,6 +133,11 @@ static inline int16_t float_to_s16(float v) {
     return (int16_t)(v * 32767.0f);
 }
 
+static bh1098g_mode_t route_to_bh_mode(zonhand_audio_route_t route) {
+    return (route == ZONHAND_AUDIO_ROUTE_BT_HEADSET)
+           ? BH1098G_MODE_BT_HEADSET : BH1098G_MODE_SPEAKER;
+}
+
 static void ensure_pa_live(void) {
     if (!s_pipe.paused && s_pipe.route == ZONHAND_AUDIO_ROUTE_SPEAKER && !s_pipe.pa_active) {
         (void)bh1098g_set_pa(true);
@@ -141,14 +147,24 @@ static void ensure_pa_live(void) {
 
 static void drain_sonic_to_sink(void) {
     if (!s_pipe.sonic) return;
-    int vol = (s_pipe.route == ZONHAND_AUDIO_ROUTE_BT_HEADSET) ? s_pipe.vol_bt : s_pipe.vol_speaker;
-    float gain = (float)vol / 100.0f;
-    gain *= gain; /* Perceptual quadratic taper */
-    int32_t scale_q16 = (int32_t)(gain * 65536.0f + 0.5f);
 
     for (;;) {
+        if (s_pipe.paused) break;
+        if (s_pipe.opened_route != s_pipe.route) {
+            bh1098g_mode_t want_mode = route_to_bh_mode(s_pipe.route);
+            (void)bh1098g_set_pa(false);
+            s_pipe.pa_active = false;
+            (void)bh1098g_set_mode(want_mode);
+            s_pipe.opened_route = s_pipe.route;
+        }
         int got = sonicReadShortFromStream(s_pipe.sonic, s_pipe.mono_buf, AUDIO_CHUNK_FRAMES);
         if (got <= 0) break;
+
+        int vol = (s_pipe.route == ZONHAND_AUDIO_ROUTE_BT_HEADSET) ? s_pipe.vol_bt : s_pipe.vol_speaker;
+        float gain = (float)vol / 100.0f;
+        gain *= gain; /* Perceptual quadratic taper */
+        int32_t scale_q16 = (int32_t)(gain * 65536.0f + 0.5f);
+
         ensure_pa_live();
         if (vol < 100) {
             for (int i = 0; i < got; ++i) {
@@ -158,7 +174,19 @@ static void drain_sonic_to_sink(void) {
                 s_pipe.mono_buf[i] = (int16_t)scaled;
             }
         }
-        (void)zonhand_audio_sink_write(s_pipe.mono_buf, (size_t)got);
+        int wr = zonhand_audio_sink_write(s_pipe.mono_buf, (size_t)got);
+        if (wr < 0 && !s_pipe.paused) {
+            /* Single recovery attempt when BH1098G I2S clock was missing */
+            bh1098g_mode_t want_mode = route_to_bh_mode(s_pipe.route);
+            ESP_LOGW(TAG, "Audio sink timeout; recovering BH1098G mode=%d", (int)want_mode);
+            (void)bh1098g_set_mode(BH1098G_MODE_OFF);
+            (void)bh1098g_set_mode(want_mode);
+            s_pipe.opened_route = s_pipe.route;
+            bool want_pa = (s_pipe.route == ZONHAND_AUDIO_ROUTE_SPEAKER);
+            (void)bh1098g_set_pa(want_pa);
+            s_pipe.pa_active = want_pa;
+            (void)zonhand_audio_sink_write(s_pipe.mono_buf, (size_t)got);
+        }
     }
 }
 
@@ -181,7 +209,16 @@ esp_err_t zonhand_audio_open(int source_rate_hz, int channels) {
     if (source_rate_hz <= 0) source_rate_hz = ZONHAND_AUDIO_OUTPUT_RATE_HZ;
     if (channels != 1 && channels != 2) channels = 1;
 
-    if (s_pipe.open && s_pipe.source_rate_hz == source_rate_hz && s_pipe.channels == channels) {
+    bh1098g_mode_t want_mode = route_to_bh_mode(s_pipe.route);
+    if (s_pipe.open && s_pipe.source_rate_hz == source_rate_hz &&
+        s_pipe.channels == channels && s_pipe.opened_route == s_pipe.route) {
+        bh1098g_status_t bt = {0};
+        bh1098g_get_status(&bt);
+        if (!bt.initialized || bt.mode != want_mode) {
+            (void)bh1098g_set_mode(want_mode);
+            (void)bh1098g_set_pa(false);
+            s_pipe.pa_active = false;
+        }
         s_pipe.paused = false;
         s_pipe.idle_since_ms = 0;
         return ESP_OK;
@@ -205,9 +242,8 @@ esp_err_t zonhand_audio_open(int source_rate_hz, int channels) {
     if (err != ESP_OK) return err;
 
     /* BH1098G is the I2S BCLK/WS clock master: put it into active mode BEFORE starting I2S0 Slave */
-    bh1098g_mode_t want_mode = (s_pipe.route == ZONHAND_AUDIO_ROUTE_BT_HEADSET)
-                               ? BH1098G_MODE_BT_HEADSET : BH1098G_MODE_SPEAKER;
     (void)bh1098g_set_mode(want_mode);
+    s_pipe.opened_route = s_pipe.route;
     (void)bh1098g_set_pa(false);
     s_pipe.pa_active = false;
 
@@ -341,15 +377,13 @@ esp_err_t zonhand_audio_set_route(zonhand_audio_route_t route) {
     load_prefs_once();
     s_pipe.route = route;
     save_pref_u8("route", (uint8_t)route);
-    bh1098g_mode_t mode = (route == ZONHAND_AUDIO_ROUTE_BT_HEADSET)
-                          ? BH1098G_MODE_BT_HEADSET : BH1098G_MODE_SPEAKER;
-    esp_err_t err = bh1098g_set_mode(mode);
-    if (s_pipe.open && !s_pipe.paused) {
-        (void)bh1098g_set_pa(route == ZONHAND_AUDIO_ROUTE_SPEAKER);
-    } else {
+    if (route == ZONHAND_AUDIO_ROUTE_BT_HEADSET || !s_pipe.open || s_pipe.paused) {
         (void)bh1098g_set_pa(false);
+        s_pipe.pa_active = false;
+    } else {
+        s_pipe.pa_active = false;
     }
-    return err;
+    return bh1098g_set_mode_async(route_to_bh_mode(route));
 }
 
 zonhand_audio_route_t zonhand_audio_get_route(void) {
@@ -401,9 +435,16 @@ void zonhand_audio_set_paused(bool paused) {
         s_pipe.idle_since_ms = esp_timer_get_time() / 1000LL;
     } else {
         s_pipe.idle_since_ms = 0;
-        if (s_pipe.open && s_pipe.route == ZONHAND_AUDIO_ROUTE_SPEAKER) {
-            (void)bh1098g_set_pa(true);
-            s_pipe.pa_active = true;
+        if (s_pipe.open) {
+            bh1098g_status_t bt = {0};
+            bh1098g_get_status(&bt);
+            if (!bt.initialized) {
+                (void)bh1098g_set_mode_async(route_to_bh_mode(s_pipe.route));
+            }
+            if (s_pipe.route == ZONHAND_AUDIO_ROUTE_SPEAKER) {
+                (void)bh1098g_set_pa(true);
+                s_pipe.pa_active = true;
+            }
         }
     }
 }

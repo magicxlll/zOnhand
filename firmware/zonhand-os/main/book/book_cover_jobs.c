@@ -77,7 +77,7 @@ static void prepare(cover_job_slot_t *job,unsigned generation) {
             job->result.pixels=gray;job->state=AUTO;return;
         }
     }
-    if(!q->fast){job->result.pixels=gray;q->width=sw;q->height=sh;goto ready;}
+    if(!q->fast){job->result.pixels=gray;job->result.fast=false;q->width=sw;q->height=sh;goto ready;}
     if(q->natural){q->width=sw;q->height=sh;q->stride=(sw+7)/8;}
     uint8_t *bits=heap_caps_calloc(q->height,q->stride,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
     if(!bits){free(gray);return;}
