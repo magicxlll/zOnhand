@@ -154,43 +154,118 @@ typedef struct {
     uint32_t start, end, size;
     bool valid;
 } download_range_t;
+typedef struct {
+    download_range_t *range;
+    char location[2048];
+    char current_url[2048];
+    bool location_overflow;
+} http_ctx_t;
+static bool redirect_url_allowed(const char *url) {
+    static const char *const prefixes[] = {
+        "https://github.com/magicxlll/zOnhand/",
+        "https://objects.githubusercontent.com/",
+        "https://release-assets.githubusercontent.com/",
+        "https://raw.githubusercontent.com/magicxlll/zOnhand/",
+        "https://cdn.jsdelivr.net/gh/magicxlll/zOnhand@main/"
+    };
+    if (!url || !*url || strlen(url) >= 2048) return false;
+    bool prefix_ok = false;
+    for (size_t i = 0; i < sizeof(prefixes) / sizeof(prefixes[0]); ++i) {
+        if (!strncmp(url, prefixes[i], strlen(prefixes[i]))) {
+            prefix_ok = true;
+            break;
+        }
+    }
+    if (!prefix_ok) return false;
+    const char *query = strchr(url, '?');
+    for (const unsigned char *p = (const unsigned char *)url; *p; ++p) {
+        if (*p <= 0x20 || *p >= 0x7f || *p == '\\') return false;
+        if ((!query || (const char *)p < query) && p[0] == '.' && p[1] == '.') return false;
+    }
+    return true;
+}
 static esp_err_t range_header(esp_http_client_event_t *event) {
-    download_range_t *range = event->user_data;
-    if (!range || event->event_id != HTTP_EVENT_ON_HEADER || !event->header_key || !event->header_value)
+    if (!event || event->event_id != HTTP_EVENT_ON_HEADER || !event->user_data ||
+        !event->header_key || !event->header_value)
         return ESP_OK;
-    if (!strcasecmp(event->header_key, "Content-Range")) {
+    http_ctx_t *ctx = event->user_data;
+    if (!strcasecmp(event->header_key, "Content-Range") && ctx->range) {
+        download_range_t *range = ctx->range;
         unsigned long start, end, size; char tail;
         range->valid = strnlen(event->header_value, 96) < 96 &&
             sscanf(event->header_value, "bytes %lu-%lu/%lu%c", &start, &end, &size, &tail) == 3 &&
             start <= end && end < size && size <= UINT32_MAX;
         if (range->valid) { range->start = start; range->end = end; range->size = size; }
+    } else if (!strcasecmp(event->header_key, "Location")) {
+        size_t len = strnlen(event->header_value, sizeof(ctx->location));
+        if (len == 0 || len >= sizeof(ctx->location)) {
+            ctx->location_overflow = true;
+            ctx->location[0] = 0;
+        } else {
+            memcpy(ctx->location, event->header_value, len + 1);
+            ctx->location_overflow = false;
+        }
     }
     return ESP_OK;
 }
 static esp_http_client_handle_t open_http_range(const char *url, uint32_t offset,
         download_range_t *range, int *status, int64_t *length) {
-    if (range) memset(range, 0, sizeof(*range));
-    esp_http_client_config_t cfg = {.url = url, .timeout_ms = 15000, .buffer_size = 4096,
-        .buffer_size_tx = 2048, .crt_bundle_attach = esp_crt_bundle_attach,
-        .max_redirection_count = 4, .keep_alive_enable = true,
-        .event_handler = range_header, .user_data = range};
-    esp_http_client_handle_t client = esp_http_client_init(&cfg);
-    if (!client) return NULL;
-    esp_http_client_set_header(client, "User-Agent", PICO_OTA_CAPABILITY);
-    esp_http_client_set_header(client, "Accept-Encoding", "identity");
-    esp_http_client_set_header(client, "Cache-Control", "no-cache");
-    if (offset) {
-        char value[48]; snprintf(value, sizeof(value), "bytes=%lu-", (unsigned long)offset);
-        if (esp_http_client_set_header(client, "Range", value) != ESP_OK) goto fail;
+    if (!url || !status || !length || strlen(url) >= 2048) return NULL;
+    http_ctx_t *ctx = heap_caps_calloc(1, sizeof(*ctx), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!ctx) return NULL;
+    ctx->range = range;
+    snprintf(ctx->current_url, sizeof(ctx->current_url), "%s", url);
+
+    for (unsigned hop = 0; hop <= 4; ++hop) {
+        if (range) memset(range, 0, sizeof(*range));
+        ctx->location[0] = 0;
+        ctx->location_overflow = false;
+        esp_http_client_config_t cfg = {
+            .url = ctx->current_url,
+            .timeout_ms = 15000,
+            .buffer_size = 4096,
+            .buffer_size_tx = 4096,
+            .crt_bundle_attach = esp_crt_bundle_attach,
+            .disable_auto_redirect = true,
+            .keep_alive_enable = true,
+            .event_handler = range_header,
+            .user_data = ctx
+        };
+        esp_http_client_handle_t client = esp_http_client_init(&cfg);
+        if (!client) break;
+        esp_http_client_set_header(client, "User-Agent", PICO_OTA_CAPABILITY);
+        esp_http_client_set_header(client, "Accept-Encoding", "identity");
+        esp_http_client_set_header(client, "Cache-Control", "no-cache");
+        if (offset) {
+            char value[48]; snprintf(value, sizeof(value), "bytes=%lu-", (unsigned long)offset);
+            if (esp_http_client_set_header(client, "Range", value) != ESP_OK) {
+                esp_http_client_cleanup(client); break;
+            }
+        }
+        if (esp_http_client_open(client, 0) != ESP_OK || atomic_load(&s_cancel)) {
+            esp_http_client_cleanup(client); break;
+        }
+        *length = esp_http_client_fetch_headers(client);
+        *status = esp_http_client_get_status_code(client);
+        bool is_redirect = (*status == 301 || *status == 302 || *status == 303 ||
+                            *status == 307 || *status == 308);
+        if (is_redirect) {
+            esp_http_client_cleanup(client);
+            if (atomic_load(&s_cancel) || hop >= 4 || ctx->location_overflow ||
+                !redirect_url_allowed(ctx->location)) {
+                break;
+            }
+            memcpy(ctx->current_url, ctx->location, strlen(ctx->location) + 1);
+            continue;
+        }
+        if ((*length < 0 && !esp_http_client_is_chunked_response(client)) || atomic_load(&s_cancel)) {
+            esp_http_client_cleanup(client); break;
+        }
+        esp_http_client_set_timeout_ms(client, 1500);
+        heap_caps_free(ctx);
+        return client;
     }
-    if (esp_http_client_open(client, 0) != ESP_OK || atomic_load(&s_cancel)) goto fail;
-    *length = esp_http_client_fetch_headers(client);
-    if ((*length < 0 && !esp_http_client_is_chunked_response(client)) || atomic_load(&s_cancel)) goto fail;
-    *status = esp_http_client_get_status_code(client);
-    esp_http_client_set_timeout_ms(client, 1500);
-    return client;
-fail:
-    esp_http_client_cleanup(client);
+    heap_caps_free(ctx);
     return NULL;
 }
 static esp_http_client_handle_t open_http(const char *url, int *status, int64_t *length) {
@@ -255,16 +330,19 @@ static bool check_feed(void) {
     if (!valid) { state(PICO_UPDATE_FAILED, "Không kết nối được máy chủ cập nhật, vui lòng thử lại sau"); goto failed; }
     const esp_app_desc_t *running = esp_app_get_description();
     bool project_matches = !strcmp(release->project, running->project_name) ||
-        (!strcmp(release->project, "dpReader") && !strcmp(running->project_name, "Kiikoread_Metalio_S31"));
+        (!strcmp(running->project_name, "Kiikoread_Metalio_S31") &&
+         (!strcmp(release->project, "dpReader") || !strcmp(release->project, "zOnhand")));
+    bool legacy_zn = !strncmp(running->version, "2.0.0-zn", 8);
     if (!project_matches || !layout_valid() ||
-        pico_version_compare(running->version, release->minimum_base_version) < 0) {
+        (!legacy_zn && pico_version_compare(running->version, release->minimum_base_version) < 0)) {
         state(PICO_UPDATE_FAILED, "Gói cơ sở không tương thích, cần nạp lại toàn bộ ROM"); goto failed;
     }
     xSemaphoreTake(s_mutex, portMAX_DELAY);
     memcpy(&s_status->release, release, sizeof(*release));
     xSemaphoreGive(s_mutex);
-    state(pico_version_compare(release->version, running->version) > 0 ? PICO_UPDATE_AVAILABLE : PICO_UPDATE_LATEST,
-          pico_version_compare(release->version, running->version) > 0 ? "Có phiên bản mới, sẵn sàng tải và cài đặt" : "Đang ở phiên bản mới nhất");
+    bool newer = legacy_zn || pico_version_compare(release->version, running->version) > 0;
+    state(newer ? PICO_UPDATE_AVAILABLE : PICO_UPDATE_LATEST,
+          newer ? "Có phiên bản mới, sẵn sàng tải và cài đặt" : "Đang ở phiên bản mới nhất");
     heap_caps_free(json); heap_caps_free(release);
     return true;
 failed:
@@ -290,19 +368,12 @@ static bool download(void) {
     if (!layout_valid() || !target || target == esp_ota_get_running_partition() || release->size > target->size) {
         state(PICO_UPDATE_FAILED, "Gói cơ sở không tương thích, cần nạp lại toàn bộ ROM"); goto failed;
     }
-    // 两个允许的 HTTPS 源使用同一固定文件名和 SHA，连接失败才切换备用源。
-    // Both trusted HTTPS origins use the same immutable name/hash; switch only after connection failure.
-    static const char *const origins[] = {
-        "https://dephia31.github.io/dpReader31/releases/",
-        "https://raw.githubusercontent.com/dephia31/dpReader31/main/releases/"
+    // Tải trực tiếp URL từ GitHub Releases (có theo dõi chuyển hướng 302 CDN), dự phòng latest release.
+    if (!pico_release_url_valid(release->url)) goto failed;
+    const char *download_urls[2] = {
+        release->url,
+        "https://github.com/magicxlll/zOnhand/releases/latest/download/zOnhand_metalio47_firmware.bin"
     };
-    const char *filename = strrchr(release->url, '/');
-    if (!filename || !pico_release_url_valid(release->url)) goto failed;
-    char download_urls[2][256];
-    for (unsigned source = 0; source < 2; ++source) {
-        int size = snprintf(download_urls[source], sizeof(download_urls[source]), "%s%s", origins[source], filename + 1);
-        if (size < 0 || (size_t)size >= sizeof(download_urls[source])) goto failed;
-    }
     unsigned download_source = 0;
     int code = -1; int64_t length = -1;
     esp_http_client_handle_t client = NULL;
@@ -377,14 +448,14 @@ static bool download(void) {
     }
     if (error != ESP_OK) {
         if (begun) flash_finish(handle, true);
-        state(PICO_UPDATE_FAILED, "下载中断或校验失败，当前版本保持不变"); goto failed;
+        state(PICO_UPDATE_FAILED, "Tải gián đoạn hoặc lỗi kiểm tra, giữ nguyên bản hiện tại"); goto failed;
     }
     error = flash_finish(handle, false);
-    if (error != ESP_OK) { state(PICO_UPDATE_FAILED, "固件校验失败，当前版本保持不变"); goto failed; }
+    if (error != ESP_OK) { state(PICO_UPDATE_FAILED, "Xác thực firmware thất bại, giữ nguyên bản hiện tại"); goto failed; }
     // 后台仅验证镜像；主线程处理最终启动切换，取消时不影响当前槽。
     // The worker verifies only; the main task commits boot, so cancellation cannot change the running slot.
     xSemaphoreTake(s_mutex, portMAX_DELAY); s_verified = target; xSemaphoreGive(s_mutex);
-    state(PICO_UPDATE_READY, "校验通过，即将重启安装");
+    state(PICO_UPDATE_READY, "Xác thực thành công, sắp khởi động lại để cài đặt");
     heap_caps_free(release); heap_caps_free(buffer); heap_caps_free(header);
     return true;
 failed:
@@ -406,7 +477,7 @@ static void worker(void *unused) {
     }
     if (restore_ps) (void)esp_wifi_set_ps(previous_ps);
     if (owned) read_pico_transfer_stop();
-    if (atomic_load(&s_cancel)) state(PICO_UPDATE_CANCELLED, "已取消，当前版本保持不变");
+    if (atomic_load(&s_cancel)) state(PICO_UPDATE_CANCELLED, "Đã hủy cập nhật, giữ nguyên bản hiện tại");
     xSemaphoreTake(s_mutex, portMAX_DELAY); s_status->busy = false; ++s_status->revision; xSemaphoreGive(s_mutex);
     xSemaphoreGive(s_done);
     vTaskDelete(NULL);
@@ -433,7 +504,7 @@ static esp_err_t start(bool downloading) {
           downloading ? "Đang tải xuống, sẽ tự kết nối lại nếu mạng chập chờn" : "Đang kết nối và kiểm tra bản cập nhật");
     if (xTaskCreate(worker, "kiikoread_ota", 12288, NULL, 4, NULL) != pdPASS) {
         xSemaphoreTake(s_mutex, portMAX_DELAY); s_status->busy = false; xSemaphoreGive(s_mutex);
-        state(PICO_UPDATE_FAILED, "内存不足，无法开始升级"); return ESP_ERR_NO_MEM;
+        state(PICO_UPDATE_FAILED, "Không đủ bộ nhớ để bắt đầu cập nhật"); return ESP_ERR_NO_MEM;
     }
     s_joinable = true;
     return ESP_OK;
@@ -446,7 +517,7 @@ void pico_online_cancel_join(void) {
         xSemaphoreTake(s_done, portMAX_DELAY); s_joinable = false;
     }
     s_verified = NULL;
-    if (s_status && s_status->state == PICO_UPDATE_READY) state(PICO_UPDATE_CANCELLED, "已取消，当前版本保持不变");
+    if (s_status && s_status->state == PICO_UPDATE_READY) state(PICO_UPDATE_CANCELLED, "Đã hủy cập nhật, giữ nguyên bản hiện tại");
 }
 esp_err_t pico_online_commit(void) {
     if (s_joinable) { xSemaphoreTake(s_done, portMAX_DELAY); s_joinable = false; }
@@ -455,6 +526,6 @@ esp_err_t pico_online_commit(void) {
     esp_err_t error = esp_ota_set_boot_partition(s_verified);
     pico_online_display_end(held);
     s_verified = NULL;
-    if (error != ESP_OK) state(PICO_UPDATE_FAILED, "启动切换失败，当前版本保持不变");
+    if (error != ESP_OK) state(PICO_UPDATE_FAILED, "Chuyển phân vùng khởi động thất bại, giữ nguyên bản hiện tại");
     return error;
 }

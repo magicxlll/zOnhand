@@ -156,6 +156,33 @@
   - `zink_space_host_test` + `bash sim/test_zonhand.sh` (**`35/35`** PNGs + `tts_capture.wav rms=1723.4` + `pico_ota_inspect -> ready=1`): **PASS 100%**.
   - `build_zonhand.py` + `verify_zonhand_release.py`: **`verified: true`**, `app_bytes = 4,848,176 B`, `ota_slot_free_bytes = 394,704 B`, `app_sha256 = cf26e11ba00d6c504ddbe5972e96a08614e67db4366e06bc361d127deb6fe5b7`, `partitions_match_dpreader_256k_nvs = true`, `zero_usb_ota_compatible = true`, `binary_zero_pii_verified = true`.
 
+---
+
+## `zOnhand v0.0.11` (`2026-12-06`)
+- **Phạm vi (Khắc phục toàn bộ 5 lỗi máy thật sau `v0.0.9`/`v0.0.10` & Tích hợp GitHub Releases Online OTA 1-Chạm):**
+  1. **Đồng Bộ SemVer Gỡ Lỗi `0.0.11` Thay `"2.0.0-zn"` (`board.json`, `CMakeLists.txt`, `ota_update.c`, `app_device_settings.c`, `build_zonhand.py`, `verify_zonhand_release.py`, `pack_1click_installer.sh`, `web/flasher/app.js`, `web/sim/server.mjs`, `sim/test_zonhand.sh`, `sim/zonhand-sim/`):**
+     - Bơm `ZONHAND_PROJECT_VER` từ `board.json` qua CMake vào `esp_app_desc_t.version` (giữ nguyên `PROJECT_NAME = "Kiikoread_Metalio_S31"` để tương thích Dual-OTA).
+     - Thay toàn bộ chuỗi tĩnh `"2.0.0-zn"` trên card Telemetry, màn hình Nâng cấp, Log Xuất, Web Flasher và tên file ZIP/manifest bằng phiên bản động `0.0.11` (`zOnhand v0.0.11`).
+  2. **Chuẩn Hóa Mặc Định `100%` Tương Đương `170%` Cũ Cho E-Ink 4.7" ~297 PPI (`settings.c`, `ui_kit.c`, `ui_zen_theme.{h,c}`, `ui_nav.c`, `ui_click_feedback.c`, `ui_quick_menu.c`, `ui_ai_menu.c`, `app_device_settings.c`, `app_dashboard.c`, `app_book.c`, `app_files.c`, `app_ztruyen.c`, `app_ink_space.c`):**
+     - Hiệu chỉnh `ui_text_effective_px()` đạt mốc `1.70x` cho `px <= 34`, `1.45x` cho `35..51`, `+8px` cho `>= 52`, trần `[16, 112]` (tự động tắt trên thân trang sách); nâng token chữ & icon cố định (`UI_TYPE_* = 26..60`, `UI_ICON_SZ_* = 40..60`, Bottom Dock icon `60px`, nhãn `28px`), phạm vi chỉnh cỡ hệ thống mới `80%..150%` (mặc định `100%`).
+     - Bổ sung khóa NVS chuyển đổi một lần `sys_sz_v2` trong `settings.c` đặt lại `s_system_size = 100` sau khi đóng handle `NVS_READONLY` để máy đang lưu `170%` không bị phóng đại kép.
+     - Vá lỗi `app_book.c` gọi nhầm `fit_text()` (`1.7x`) trước `ui_text_fixed_vc()` khiến nhãn 5 ô nguồn Tủ Sách bị cắt cụt, đổi sang `fit_fixed_text()` + tự co size đồng bộ.
+  3. **Sửa Active Dock Đáy Không Đổi Đen Trên Phần Cứng Thật Metalio 4.7 Plus (`boards/metalio47/src/main/display.c`, `main/app/app_loop.c`, `main/ui/ui_nav.c`):**
+     - *RCA:* `display.c` gọi `main_freeze_navigation()` chép đè lại vùng `y = 1102..1216` từ `back_fb` cũ và chỉ cập nhật vạch mảnh 5px; đồng thời `app_loop.c` cắt vùng làm mới trang trên `UI_NAV_MARKER_SCAN_END (1120)` khiến phần cứng thật bỏ sót toàn bộ dải icon dock `1088..1216`.
+     - Thêm `main_nav_changed(hl)`, bỏ qua `main_freeze_navigation()` khi `nav_dirty`, đẩy toàn bộ dải dock `1088..1216` bằng `MODE_GL16` (`display_main_navigation_waveform()`), thêm bù làm mới `1088..1216` trong `app_present_impl()`, và làm rõ trạng thái active (`Mực Giấy`: Fill đen `0x00` + thanh đỉnh `6px`; `Phím Nổi`: phím nổi đen đặc `0x00` + icon trắng).
+  4. **Nâng Cao Độ Sắc Nét Bìa Sách Trang Home (`book_cover.{h,c}`, `book_cover_jobs.{h,c}`, `app_dashboard.c`):**
+     - Giải mã bìa Hero ở độ phân giải gốc (`BOOK_HERO_COVER_MAX_W=360`, `H=480`) kèm bộ lọc tăng nét 3×3 trên vòng đệm 2 dòng PSRAM (`cover_unsharp_3x3()`, cache biến thể `4` + `-hero.bin` trên SD), lấy mẫu song tuyến Q8 (`home_sample_bilinear8`), giữ nguyên dải xám 8-bit (`home_contrast_gray8()`) trước khi rải hạt Bayer, và đăng ký dải cover Hero qua `display_main_transition_cover_bands`. Nếu sách không có ảnh bìa nhúng, tự động vẽ bìa vector/TTF 1:1 sắc nét.
+  5. **Tích Hợp Online OTA GitHub Releases Tự Động 1-Chạm (`ota_online.h`, `ota_release.c`, `boards/metalio47/src/main/ota_online.c`, `app_device_settings.c`, `ota/metalio-s31-update.json`, `scripts/publish_ota_release.sh`):**
+     - Trỏ nguồn feed về `raw.githubusercontent.com/magicxlll/zOnhand/main/ota/metalio-s31-update.json` (dự phòng `cdn.jsdelivr.net/gh/magicxlll/zOnhand@main/ota/metalio-s31-update.json`), nới validator nhận hậu tố `-zn`/`-zn.N` và URL GitHub Releases có thẻ tag `vX.Y.Z/*.bin`.
+     - Trong `boards/metalio47/src/main/ota_online.c`, tắt auto-redirect mặc định của `esp_http_client`, triển khai vòng lặp chuyển hướng HTTPS tối đa 4 bước dùng `http_ctx_t` (2048 B trên **PSRAM**, `buffer_size_tx=4096`) kiểm tra whitelist miền GitHub/CDN (`github.com/magicxlll/zOnhand/`, `objects.githubusercontent.com/`, `release-assets.githubusercontent.com/`, `raw.githubusercontent.com/...`, jsDelivr), giữ `Range` resume + xác thực toàn bộ SHA-256 & header chip/project, cho phép máy đang chạy `2.0.0-zn` nâng cấp thẳng lên `0.0.11+`, tự tải ngay khi phát hiện bản mới (`upgrade_status_redraw()`), Việt hóa 100% thông báo trạng thái, và bổ sung `scripts/publish_ota_release.sh`.
+- **Kiểm định:**
+  - Host C & Python tests (`ota_release_test`, `ota_online_test` có ASan+UBSan `-Wframe-larger-than=2500`, `zreading_awards_test`, `zink_space_test`, `zpack_test`, `ui_icon_generator_host_test.py` `100` masks): **PASS 100%**.
+  - Build ESP32-S31 (`build_zonhand.py` + `verify_zonhand_release.py`): **`verified: true`**, `app_bytes = 4,853,984 B`, `ota_slot_free_bytes = 388,896 B`, `full_bytes = 4,919,520 B`, `app_sha256 = 02eb36833b506d535f5a653f9a229cee11e7c6876a54507378f1c1914ea5a2f6`, `partitions_match_dpreader_256k_nvs = true`, `zero_usb_ota_compatible = true`, `binary_zero_pii_verified = true`.
+  - RISC-V ELF full-prologue stack audit (`dpReader.elf`, bao gồm cặp `li/lui + add sp`): **`app_main = 1,008 B`** (`< 10 KB`), max hàm `zOnhand` = **`2,032 B`** (`< 4 KB`; ngoại trừ thư viện ngoài `mp3dec_decode_frame` đã chạy trong worker stack `28,672 B` & `fill_inverse_cmap`), **0 vi phạm**.
+  - Simulator E2E (`bash sim/test_zonhand.sh` **35/35** PNGs, `tts_capture.wav rms=1723.4`, `pico_ota_inspect -> ver=0.0.11`), `run_web_sim.sh --check` (`15` frames, `pcm_non_silent=17211`), `pack_1click_installer.sh` + `unzip -t` (`17 files`, `5.2 MB`, `0 errors`), `launch_flasher.sh --check` (HTTP 200), `flash_usb.sh --check` (5/5 SHA-256), `node --check`: **PASS 100%**.
+  - Visual QA subagent 2 vòng (`01_home`, `02_ztruyen`, `04_tts_player`, `07_library`, `08_files`, `09_settings_root`, `10_blind_bag`, `14_theme_picker`, `15_tactile_home`, `16_tactile_settings`, `17_tactile_library`, `21_ink_space_feed` + 10 màn hình mở rộng): **`VERDICT: PASS (0 defects)`**.
+
+
 
 
 

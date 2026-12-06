@@ -5,6 +5,8 @@
 
 #define BOOK_COVER_W 176
 #define BOOK_COVER_H 240
+#define BOOK_HERO_COVER_MAX_W 360
+#define BOOK_HERO_COVER_MAX_H 480
 
 // Output is one grayscale byte per pixel (0=black, 255=white).
 bool book_cover_thumbnail(const uint8_t *data, size_t size, bool png,
@@ -43,6 +45,12 @@ bool book_jpeg_frame(const uint8_t *data, size_t size, uint8_t *sof, unsigned *w
 bool book_cover_load_list_gray(const char *path, const char *title, const char *author,
                                uint8_t out[BOOK_COVER_W * BOOK_COVER_H], bool allow_decode,
                                bool *pending, unsigned *width, unsigned *height);
+
+/// Decode an embedded EPUB cover up to native Hero showcase bounds (e.g. 344x462)
+/// with 3x3 unsharp clarity and optional PSRAM/SD caching. Returns false if no embedded art.
+bool book_cover_load_hero_gray(const char *path, const char *title, const char *author,
+                               unsigned max_w, unsigned max_h,
+                               uint8_t *out, unsigned *width, unsigned *height);
 
 #if KIIKO_BOARD_METALIO47
 // S31 shared fast thumbnails and bounded idle disk-to-RAM prefetch.

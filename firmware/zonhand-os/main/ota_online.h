@@ -17,9 +17,9 @@
 #define PICO_OTA_PROJECT "Kiikoread_Metalio_S31"
 #define PICO_OTA_LAYOUT "metalio-s31-dual-5m-v1"
 #define PICO_OTA_BOARD "Metalio-EINK4-Plus-S31"
-#define PICO_OTA_CAPABILITY "zOnhand/2.0 (Metalio47; ESP32-S31)"
-#define PICO_OTA_FEED_URL "https://zonhand.os/releases/metalio-s31-update.json"
-#define PICO_OTA_FEED_FALLBACK_URL "https://zonhand.os/metalio-s31-update.json"
+#define PICO_OTA_CAPABILITY "zOnhand/0.0.11 (Metalio47; ESP32-S31)"
+#define PICO_OTA_FEED_URL "https://raw.githubusercontent.com/magicxlll/zOnhand/main/ota/metalio-s31-update.json"
+#define PICO_OTA_FEED_FALLBACK_URL "https://cdn.jsdelivr.net/gh/magicxlll/zOnhand@main/ota/metalio-s31-update.json"
 #else
 #define PICO_OTA_IMAGE_MAX 0x400000
 #define PICO_OTA_PROJECT "KiikoRead"

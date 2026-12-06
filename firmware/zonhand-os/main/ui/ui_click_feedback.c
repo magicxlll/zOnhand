@@ -57,7 +57,7 @@ void ui_click_feedback_begin(uint8_t *fb) {
 void ui_click_feedback_register(uint8_t *fb, EpdRect rect, ui_click_kind_t kind, ui_icon_t icon) {
     if (fb != s_frame || !fb) return;
     if (rect.x < 0 || rect.y < 0 || rect.width <= 0 || rect.height <= 0 ||
-        rect.width > 64 || rect.height > 64 || rect.x + rect.width > epd_rotated_display_width() ||
+        rect.width > 96 || rect.height > 96 || rect.x + rect.width > epd_rotated_display_width() ||
         rect.y + rect.height > epd_rotated_display_height()) return;
     for (unsigned i = 0; i < s_count; ++i) if (!memcmp(&s_controls[i].area, &rect, sizeof(rect))) {
         s_controls[i] = (click_control_t){rect, kind, icon}; return;
@@ -143,8 +143,8 @@ bool ui_click_feedback_press(uint8_t *fb, int x, int y, EpdRect *area) {
             /* Sample outer keycap/rail background pixel rather than icon center stroke/fill */
             uint8_t bg = s_pixels[0];
             uint8_t fg = (bg < 0x80u) ? UI_GRAY_WHITE : UI_GRAY_BLACK;
-            epd_fill_rect((EpdRect){cx - 21, cy - 21, 42, 42}, bg, fb);
-            ui_draw_icon(fb, cx, cy + 1, 38, s_active.icon, fg);
+            epd_fill_rect((EpdRect){cx - 32, cy - 32, 64, 64}, bg, fb);
+            ui_draw_icon(fb, cx, cy + 1, 56, s_active.icon, fg);
         }
         *area = changed_area(fb);
         return true;
@@ -179,8 +179,8 @@ static void nav_pose(uint8_t *fb) {
     int cx=r.x+r.width/2,cy=r.y+r.height/2;
     uint8_t bg = s_pixels[0];
     uint8_t fg = (bg < 0x80u) ? UI_GRAY_WHITE : UI_GRAY_BLACK;
-    epd_fill_rect((EpdRect){cx-28,cy-28,56,56},bg,fb);
-    ui_draw_icon(fb,cx,cy+(s_nav.accent?0:1),s_nav.accent?54:56,s_active.icon,fg);
+    epd_fill_rect((EpdRect){cx-32,cy-32,64,64},bg,fb);
+    ui_draw_icon(fb,cx,cy+(s_nav.accent?0:1),s_nav.accent?62:64,s_active.icon,fg);
 }
 bool ui_click_feedback_nav_tick(uint8_t *fb,int64_t now_ms,EpdRect *area) {
     if(!ui_click_feedback_nav_pending()||fb!=s_frame)return false;
@@ -201,7 +201,7 @@ bool ui_click_feedback_nav_tick(uint8_t *fb,int64_t now_ms,EpdRect *area) {
         int center = 12 + 66 + slot * 132;
         ui_icon_t fallback_icon = (s_nav.tab == 5) ? UI_ICON_PH_COMPASS_FILL :
                                   (s_nav.tab == 9) ? UI_ICON_PH_DROP_FILL : tabs[s_nav.tab];
-        s_active = control ? *control : (click_control_t){(EpdRect){center - 30, 1118, 60, 58}, UI_CLICK_NAV, fallback_icon};
+        s_active = control ? *control : (click_control_t){(EpdRect){center - 34, 1104, 68, 68}, UI_CLICK_NAV, fallback_icon};
         EpdRect r=s_active.area;
         s_pixels=heap_caps_malloc((size_t)r.width*r.height,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
         if(!s_pixels) {

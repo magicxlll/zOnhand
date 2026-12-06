@@ -29,7 +29,8 @@ mkdir -p "$QA_DIR" "$SD_DIR/books" "$SD_DIR/comics" "$SD_DIR/voices" "$SD_DIR/pi
 rm -f "$QA_DIR"/*.bmp "$QA_DIR"/*.png "$QA_DIR"/tts_capture.wav
 
 # Copy real ESP32-S31 release binary if present for pico_ota_inspect() check
-FW_BIN="$ROOT/releases/v2.0.0-zn/zOnhand_metalio47_firmware.bin"
+FW_VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["version"])' "$ROOT/firmware/zonhand-os/boards/metalio47/board.json")"
+FW_BIN="$ROOT/releases/v$FW_VERSION/zOnhand_metalio47_firmware.bin"
 [ -f "$FW_BIN" ] || { echo "FAIL: Missing $FW_BIN (build release first)"; exit 1; }
 cp "$FW_BIN" "$SD_DIR/zOnhand_metalio47_firmware.bin"
 

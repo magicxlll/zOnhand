@@ -24,7 +24,7 @@ static bool version_parts(const char *s, unsigned parts[4]) {
     // 正式版排在该版本所有 rc 之后。/ A stable release sorts after its release candidates.
     parts[3] = 65536;
     if (!*s) return true;
-    if (!strncmp(s, "-vn", 3)) {
+    if (!strncmp(s, "-vn", 3) || !strncmp(s, "-zn", 3)) {
         s += 3;
         parts[3] = 65537;
         if (!*s) return true;
@@ -52,24 +52,39 @@ int pico_version_compare(const char *a, const char *b) {
     return 0;
 }
 bool pico_release_url_valid(const char *url) {
-    // 升级源限定官方 HTTPS 站点，避免重定向泄漏或被替换为任意下载源。
-    // Limit updates to the official HTTPS origin; do not follow arbitrary redirects.
-    static const char *const prefixes[] = {
-        "https://zonhand.os/releases/",
-        "https://zonhand.os/"
+    // Allow official zOnhand GitHub Releases and OTA feeds over HTTPS only.
+    static const struct {
+        const char *prefix;
+        bool allow_tag_slash;
+    } origins[] = {
+        {"https://github.com/magicxlll/zOnhand/releases/download/", true},
+        {"https://raw.githubusercontent.com/magicxlll/zOnhand/main/ota/", false},
+        {"https://cdn.jsdelivr.net/gh/magicxlll/zOnhand@main/ota/", false}
     };
     if (!url || strlen(url) >= 256) return false;
-    const char *name = NULL;
-    for (size_t i = 0; i < sizeof(prefixes) / sizeof(prefixes[0]); ++i) {
-        size_t n = strlen(prefixes[i]);
-        if (!strncmp(url, prefixes[i], n)) { name = url + n; break; }
+    const char *rest = NULL;
+    bool allow_tag_slash = false;
+    for (size_t i = 0; i < sizeof(origins) / sizeof(origins[0]); ++i) {
+        size_t n = strlen(origins[i].prefix);
+        if (!strncmp(url, origins[i].prefix, n)) {
+            rest = url + n;
+            allow_tag_slash = origins[i].allow_tag_slash;
+            break;
+        }
     }
-    if (!name) return false;
-    if (!*name || strstr(name, "..") || strchr(name, '/') || strchr(name, '\\')) return false;
-    for (const char *p = name; *p; ++p)
+    if (!rest || !*rest || strstr(rest, "..") || strchr(rest, '\\')) return false;
+    const char *slash = strchr(rest, '/');
+    if (!allow_tag_slash) {
+        if (slash) return false;
+    } else if (slash) {
+        if (slash == rest || strlen(slash + 1) <= 4 || strchr(slash + 1, '/')) return false;
+    }
+    for (const char *p = rest; *p; ++p) {
+        if (*p == '/' && allow_tag_slash) continue;
         if (!isalnum((unsigned char)*p) && *p != '-' && *p != '_' && *p != '.') return false;
-    size_t n = strlen(name);
-    return n > 4 && !strcmp(name + n - 4, ".bin");
+    }
+    size_t n = strlen(rest);
+    return n > 4 && !strcmp(rest + n - 4, ".bin");
 }
 static bool field(const cJSON *root, const char *key, char *out, size_t cap) {
     const cJSON *v = cJSON_GetObjectItemCaseSensitive(root, key);

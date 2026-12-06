@@ -260,6 +260,19 @@ static bool main_body_changed(EpdiyHighlevelState* hl) {
     return false;
 }
 
+static bool main_nav_changed(const EpdiyHighlevelState *hl) {
+    if (!hl || !hl->front_fb || !hl->back_fb || !main_nav_geometry()) return false;
+    const size_t stride = (size_t)epd_width() / 2;
+    const size_t nav_off = (size_t)UI_NAV_REFRESH_END / 2;
+    const size_t nav_bytes = stride - nav_off;
+    for (int y = 0; y < epd_height(); ++y) {
+        if (memcmp(hl->front_fb + y * stride + nav_off,
+                   hl->back_fb + y * stride + nav_off, nav_bytes))
+            return true;
+    }
+    return false;
+}
+
 // 三条最终灰阶最多约90KiB；首帧跳过它们，实际输出成功才提交back。
 // Three final gray bands cost at most about 90 KiB; skip them in the first pass and commit back only after successful output.
 static size_t main_band_bytes(void) {
@@ -407,14 +420,13 @@ static bool main_begin(EpdiyHighlevelState* hl, enum EpdDrawError* result) {
     if (!owner || !hl || !hl->front_fb || !hl->back_fb) return false;
     if (s_main_fault) { *result = main_recover(hl, EPD_DRAW_SUCCESS); return true; }
     if (!main_nav_geometry()) return false;
-    // 8帧整页方案被实机否定；用户接受主页面黑白、亚克力灰阶，黑白改用完整20相。
-    // Hardware rejected whole-page 8-frame output; the user accepted black/white main pages with gray acrylic. Use the full 20-phase black/white table.
-    main_freeze_navigation(hl, true);
+    const bool nav_dirty = changing_page || main_nav_changed(hl);
+    if (!nav_dirty) {
+        main_freeze_navigation(hl, false);
+    }
     if (fast) main_normalize_body(hl);
     const bool changed = main_body_changed(hl);
-    // 连横条也未变化时不唤醒高压；故障已在上面恢复，显式全刷仍走独立出口。
-    // Avoid waking HV when even the marker is unchanged; faults recover above and explicit full refresh uses its own path.
-    if (!changed && !ui_page_changed(hl)) {
+    if (!changed && !nav_dirty && !ui_page_changed(hl)) {
         s_main_band_count = 0;
         epd_hl_waveform(hl, &E0470_WAVEFORM);
         use_scan_for(&E0470_WAVEFORM, MODE_GL16);
@@ -422,17 +434,11 @@ static bool main_begin(EpdiyHighlevelState* hl, enum EpdDrawError* result) {
         *result = EPD_DRAW_SUCCESS;
         return true;
     }
-    if (main_periodic_cleanup(hl, changed, result)) return true;
+    if (main_periodic_cleanup(hl, changed || nav_dirty, result)) return true;
     uint8_t *cache = fast && changed && s_main_band_count
         ? heap_caps_aligned_alloc(16, main_band_bytes(), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) : NULL;
     const bool gray_fallback = water || (fast && changed && s_main_band_count && !cache);
-    // 黑白表的等灰迁移均不驱动；仅把有变化的横条并入同次扫描，固定图标保持原样。
-    // The BW/exit tables hold every equal pair. Include only the changing marker
-    // in this scan; frozen divider/labels/icons receive no drive. This removes
-    // an additional comparison and eight-frame serial marker update.
-    // 页面切换把横条并入同次输出，冻住的分隔线/图标由等值迁移保持。
-    // Fuse the marker into the same transition; equal pairs hold frozen furniture/icons.
-    bool marker_with_body=changed&&!cache&&((fast&&!gray_fallback)||changing_page);
+    bool marker_with_body = !nav_dirty && changed && !cache && ((fast && !gray_fallback) || changing_page);
     EpdRect body_area=main_body_area();
     if(marker_with_body)body_area.height=UI_NAV_MARKER_SCAN_END;
     if (cache) main_band_copy(hl, cache, false);
@@ -453,7 +459,7 @@ static bool main_begin(EpdiyHighlevelState* hl, enum EpdDrawError* result) {
     }
     const bool shelf_regions=normal&&changed&&(s_main_band_count||body_full)&&(changing_page||body_full||shelf37_soft);
     if(shelf37_soft)body_wave=shelf37_soft;
-    if(shelf_regions){marker_with_body=true;body_area.height=UI_NAV_MARKER_SCAN_END;}
+    if(shelf_regions){marker_with_body=!nav_dirty;body_area.height=marker_with_body?UI_NAV_MARKER_SCAN_END:UI_NAV_REFRESH_END;}
     if(body_full&&!shelf_regions){marker_with_body=false;body_area=main_body_area();}
     if(!body_full)body_wave=main_switch_waveform(body_wave,body_mode);
     use_scan_for(body_wave, body_mode);
@@ -533,11 +539,21 @@ static bool main_begin(EpdiyHighlevelState* hl, enum EpdDrawError* result) {
     }
     if(cleanup_applied)ui_page_cleaned(*result);
     s_main_band_count = 0;
-    if (*result == EPD_DRAW_SUCCESS && !marker_with_body) {
+    if (*result == EPD_DRAW_SUCCESS && nav_dirty) {
+        const EpdRect nav_area = {
+            0, UI_NAV_REFRESH_END,
+            epd_rotated_display_width(),
+            epd_rotated_display_height() - UI_NAV_REFRESH_END
+        };
+        const bool nav_gray = main_nav_changed(hl);
+        const EpdWaveform *nav_wave = nav_gray ? display_main_navigation_waveform() : &E0470_FOLLOW_WAVEFORM;
+        const enum EpdDrawMode nav_mode = nav_gray ? MODE_GL16 : MODE_DU;
+        epd_hl_waveform(hl, nav_wave);
+        use_scan_for(nav_wave, nav_mode);
+        *result = epd_hl_update_area(hl, nav_mode, 25, nav_area);
+    } else if (*result == EPD_DRAW_SUCCESS && !marker_with_body) {
         const EpdRect marker = {0, UI_NAV_MARKER_TOP, epd_rotated_display_width(),
                                UI_NAV_MARKER_BOTTOM - UI_NAV_MARKER_TOP};
-        // 同页重绘横条无变化时 highlevel 自动跳过；32列扩展范围中其余像素来自 back，保持不驱动。
-        // Highlevel skips an unchanged marker; all other pixels in its expanded 32-column crop come from back and remain undriven.
         epd_hl_waveform(hl, &E0470_FOLLOW_WAVEFORM);
         use_scan_for(&E0470_FOLLOW_WAVEFORM, MODE_DU);
         *result = epd_hl_update_area(hl, MODE_DU, 25, marker);

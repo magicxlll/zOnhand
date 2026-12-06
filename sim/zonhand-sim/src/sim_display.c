@@ -28,6 +28,7 @@ const EpdWaveform* display_main_gray_waveform(void) { return &E0470_WAVEFORM; }
 const EpdWaveform* display_main_bw_waveform(void) { return &E0470_WAVEFORM; }
 const EpdWaveform* display_main_normal_waveform(void) { return &E0470_WAVEFORM; }
 const EpdWaveform* display_main_water_waveform(void) { return &E0470_WAVEFORM; }
+const EpdWaveform* display_main_navigation_waveform(void) { return &E0470_WAVEFORM; }
 const EpdWaveform* display_reader_text_waveform(void) { return &E0470_FULL_WAVEFORM; }
 
 int epd_width(void) { return DISPLAY_WIDTH; }

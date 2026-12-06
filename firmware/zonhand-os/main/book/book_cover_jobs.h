@@ -8,7 +8,7 @@
 /// 请求只存快照，不借用页面字符串。/ Requests own snapshots instead of borrowing page strings.
 typedef struct {
     char path[288],title[256],author[128];
-    bool list,fast,natural;
+    bool list,fast,natural,hero;
     // Reader idle preparation must never render placeholder glyphs with the reading face.
     bool artwork_only;
     unsigned width,height,stride,contrast,phase;

@@ -60,6 +60,7 @@ static bool reader_full_pages_valid(uint8_t pages) {
 #define NVS_KEY_FONT "font"
 #define NVS_KEY_SYS_FONT "sys_font"
 #define NVS_KEY_SYS_SIZE "sys_size"
+#define NVS_KEY_SYS_SIZE_V2 "sys_sz_v2"
 #define NVS_KEY_SYS_CONTRAST "sys_contrast"
 #define NVS_KEY_LOCK_STYLE "lock_ui"
 #define NVS_KEY_WALLPAPER "wallpaper"
@@ -152,7 +153,7 @@ static char s_avatar[288];
 static char s_status_signature[96];
 static char s_font[FONT_PATH_MAX];
 static char s_system_font[FONT_PATH_MAX];
-static uint8_t s_system_size = 120;
+static uint8_t s_system_size = 100;
 static uint8_t s_system_contrast = 100;
 static int8_t s_zen_contrast = 0;
 static bool s_auto_frontlight = false;
@@ -382,10 +383,13 @@ void app_settings_init(void) {
     font_len = sizeof(s_system_font);
     if (nvs_get_str(h, NVS_KEY_SYS_FONT, s_system_font, &font_len) != ESP_OK)
         s_system_font[0] = 0;
-    uint8_t system_size = 120;
+    uint8_t system_size = 100;
     if (nvs_get_u8(h, NVS_KEY_SYS_SIZE, &system_size) == ESP_OK &&
-        system_size >= 100 && system_size <= 200 && system_size % 10 == 0)
+        system_size >= 80 && system_size <= 150 && system_size % 10 == 0)
         s_system_size = system_size;
+    uint8_t size_v2 = 0;
+    bool migrate_sys_size_v2 = nvs_get_u8(h, NVS_KEY_SYS_SIZE_V2, &size_v2) != ESP_OK || size_v2 != 1;
+    if (migrate_sys_size_v2) s_system_size = 100;
     uint8_t system_contrast = 100;
     if (nvs_get_u8(h, NVS_KEY_SYS_CONTRAST, &system_contrast) == ESP_OK &&
         system_contrast >= 100 && system_contrast <= 140 && system_contrast % 10 == 0)
@@ -531,6 +535,12 @@ void app_settings_init(void) {
         if (saved == ESP_OK) saved = nvs_commit(h);
         nvs_close(h);
         if (saved == ESP_OK && old_default_hold) s_reader_hold_action = APP_READER_KEY_HOME;
+    }
+    if (migrate_sys_size_v2 && nvs_open(NVS_NS, NVS_READWRITE, &h) == ESP_OK) {
+        esp_err_t saved = nvs_set_u8(h, NVS_KEY_SYS_SIZE, 100);
+        if (saved == ESP_OK) saved = nvs_set_u8(h, NVS_KEY_SYS_SIZE_V2, 1);
+        if (saved == ESP_OK) (void)nvs_commit(h);
+        nvs_close(h);
     }
     ESP_LOGI(
         TAG, "sleep mode %s, font %s, reader weight %d, middle hold %u",
@@ -732,7 +742,7 @@ void app_settings_set_system_font_path(const char* path) {
 
 uint8_t app_settings_system_font_size(void) { return s_system_size; }
 void app_settings_set_system_font_size(uint8_t percent) {
-    if (percent < 100 || percent > 200 || percent % 10 || percent == s_system_size) return;
+    if (percent < 80 || percent > 150 || percent % 10 || percent == s_system_size) return;
     nvs_handle_t h;
     if(nvs_open(NVS_NS,NVS_READWRITE,&h)!=ESP_OK)return;
     esp_err_t err=nvs_set_u8(h,NVS_KEY_SYS_SIZE,percent);
@@ -1560,7 +1570,7 @@ static bool backup_valid(const settings_backup_v1_t *backup) {
     for (int i = 0; i < 4; ++i) checksum |= (uint32_t)backup->checksum[i] << (i * 8);
     if (!backup_version(backup) || checksum != backup_checksum(backup)) return false;
     if (f[BK_SLEEP] > APP_SLEEP_OFF || f[BK_PICKUP] > 1 ||
-        f[BK_SYS_SIZE] < 100 || f[BK_SYS_SIZE] > 200 || f[BK_SYS_SIZE] % 10 ||
+        f[BK_SYS_SIZE] < 80 || f[BK_SYS_SIZE] > 200 || f[BK_SYS_SIZE] % 10 ||
         f[BK_SYS_CONTRAST] < 100 || f[BK_SYS_CONTRAST] > 140 || f[BK_SYS_CONTRAST] % 10 ||
         f[BK_LOCK] > 3 || f[BK_BOOK_PX] < BOOK_READER_PX_MIN || f[BK_BOOK_PX] > BOOK_READER_PX_MAX ||
         f[BK_SHAKE] > 1 || !reader_full_pages_valid(f[BK_FULL_PAGES]) ||
@@ -1794,7 +1804,8 @@ esp_err_t app_settings_backup_restore(void) {
     strlcpy(s_avatar, profile.avatar, sizeof(s_avatar));
     strlcpy(s_status_signature, profile.status_signature, sizeof(s_status_signature));
     s_pickup_wake = f[BK_PICKUP];
-    s_system_size = f[BK_SYS_SIZE];
+    s_system_size = (f[BK_SYS_SIZE] >= 80 && f[BK_SYS_SIZE] <= 150 && (f[BK_SYS_SIZE] % 10 == 0))
+        ? f[BK_SYS_SIZE] : 100;
     s_system_contrast = f[BK_SYS_CONTRAST];
     s_lock_style = f[BK_LOCK];
     s_book_px = f[BK_BOOK_PX];

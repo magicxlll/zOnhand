@@ -420,13 +420,21 @@ static void app_present_impl(app_ctx_t* ctx, const app_desc_t* app, app_redraw_t
         ui_text_set_system_scale(true);
         bool prepared=redraw==APP_REDRAW_PAGE?display_page_prepare_begin():false;
         if (app->render) app->render(ctx, ctx->fb);
-        // 动画和高层区域都使用旋转后逻辑坐标；物理全屏会触发裁剪错误与整屏恢复。
-        // Animation/high-level areas use rotated logical coordinates; a physical full screen causes crop failure and full recovery.
-        const EpdRect screen={0,0,epd_rotated_display_width(),
-            navigation_page_ready(ctx,app)?UI_NAV_MARKER_SCAN_END:epd_rotated_display_height()};
-        result = redraw == APP_REDRAW_FULL ? update_display_full(ctx->hl) : returning || root_water
-            ? update_display_water_turn(ctx->hl,screen,returning?E0470_TURN_LTR:E0470_TURN_RTL)
-            : update_display_area_diff_with(ctx->hl,display_main_bw_waveform(),MODE_DU,screen);
+        const int rw = epd_rotated_display_width(), rh = epd_rotated_display_height();
+        const bool has_nav = navigation_page_ready(ctx, app);
+        if (redraw == APP_REDRAW_FULL) {
+            result = update_display_full(ctx->hl);
+        } else if (returning || root_water) {
+            const EpdRect body_area = {0, 0, rw, has_nav ? UI_NAV_REFRESH_END : rh};
+            result = update_display_water_turn(ctx->hl, body_area, returning ? E0470_TURN_LTR : E0470_TURN_RTL);
+            if (result == EPD_DRAW_SUCCESS && has_nav) {
+                const EpdRect nav_area = {0, UI_NAV_REFRESH_END, rw, rh - UI_NAV_REFRESH_END};
+                result = update_display_area_diff_with(ctx->hl, display_main_navigation_waveform(), MODE_GL16, nav_area);
+            }
+        } else {
+            const EpdRect full_screen = {0, 0, rw, rh};
+            result = update_display_area_diff_with(ctx->hl, display_main_bw_waveform(), MODE_DU, full_screen);
+        }
         if(redraw==APP_REDRAW_PAGE)display_page_prepare_end(prepared);
         guard_draw_result(ctx->hl, result);
         main_present_finished(ctx, app, redraw);

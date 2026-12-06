@@ -44,6 +44,15 @@ static void prepare(cover_job_slot_t *job,unsigned generation) {
     struct stat st;if(!current(generation)||stat(q->path,&st)||!S_ISREG(st.st_mode))return;
     if(job->automatic&&(job->result.size!=st.st_size||job->result.modified!=st.st_mtime))return;
     job->result.size=st.st_size;job->result.modified=st.st_mtime;
+    if(q->hero && q->width && q->height && q->width<=BOOK_HERO_COVER_MAX_W && q->height<=BOOK_HERO_COVER_MAX_H) {
+        const size_t need=(size_t)q->width*q->height;
+        if(heap_caps_get_free_size(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT)<need+1536u*1024u)return;
+        uint8_t *hgray=heap_caps_malloc(need,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);if(!hgray)return;
+        if(book_cover_load_hero_gray(q->path,q->title,q->author,q->width,q->height,hgray,&sw,&sh)&&current(generation)) {
+            q->width=sw;q->height=sh;job->result.pixels=hgray;job->result.fast=false;goto ready;
+        }
+        free(hgray);return;
+    }
     if(!job->automatic&&q->fast&&(!q->natural||book_cover_list_cache_dimensions(q->path,q->title,q->author,&sw,&sh))){
         if(q->natural){q->width=sw;q->height=sh;q->stride=(sw+7)/8;}
         size_t bytes=(size_t)q->stride*q->height;
@@ -138,7 +147,7 @@ unsigned book_cover_jobs_begin(void) {
 }
 static bool same_request(const book_cover_job_t *a,const book_cover_job_t *b) {
     return !strcmp(a->path,b->path)&&!strcmp(a->title,b->title)&&!strcmp(a->author,b->author)&&
-        a->list==b->list&&a->fast==b->fast&&a->natural==b->natural&&a->artwork_only==b->artwork_only&&a->width==b->width&&a->height==b->height&&
+        a->list==b->list&&a->fast==b->fast&&a->natural==b->natural&&a->hero==b->hero&&a->artwork_only==b->artwork_only&&a->width==b->width&&a->height==b->height&&
         a->stride==b->stride&&a->contrast==b->contrast&&a->phase==b->phase&&a->x==b->x&&a->y==b->y;
 }
 bool book_cover_jobs_submit(unsigned generation,unsigned slot,const book_cover_job_t *request) {

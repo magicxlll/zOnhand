@@ -736,10 +736,10 @@ static void render_feed(uint8_t *fb) {
     char pg_lbl[96];
     snprintf(pg_lbl, sizeof(pg_lbl), "Trang %d/%d · %d tin", s_feed_page + 1, pages, total);
     draw_ink_editorial_control(fb, feed_pager_prev_rect(), "← Trước", UI_PRESS_ICON_NONE,
-                               s_feed_page > 0, false, s_feed_page > 0, 24, EPD_DRAW_ALIGN_LEFT);
-    ui_text_fixed_ink_vc(fb, 342, 1024, 22, pg_lbl, EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
+                               s_feed_page > 0, false, s_feed_page > 0, 26, EPD_DRAW_ALIGN_LEFT);
+    ui_text_fixed_ink_vc(fb, 342, 1024, 25, pg_lbl, EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
     draw_ink_editorial_control(fb, feed_pager_next_rect(), "Sau →", UI_PRESS_ICON_NONE,
-                               s_feed_page + 1 < pages, false, s_feed_page + 1 < pages, 24, EPD_DRAW_ALIGN_RIGHT);
+                               s_feed_page + 1 < pages, false, s_feed_page + 1 < pages, 26, EPD_DRAW_ALIGN_RIGHT);
 
     ui_nav_draw(fb, 9);
 }
@@ -766,15 +766,15 @@ static void render_book_folio(uint8_t *fb) {
 
     snprintf(abuf, sizeof(abuf), "Tác giả: %s",
              s_book_filter_author[0] ? s_book_filter_author : "Chưa rõ tác giả");
-    fit_line_ellipsis(abuf, sizeof(abuf), 22, tw);
-    ui_text_fixed_ink_vc(fb, tx, hero.y + 72, 22, abuf, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+    fit_line_ellipsis(abuf, sizeof(abuf), 25, tw);
+    ui_text_fixed_ink_vc(fb, tx, hero.y + 72, 25, abuf, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
 
     const zink_book_post_t *posts[ZINK_FEED_CACHE_MAX];
     int total = collect_feed_posts(posts, ZINK_FEED_CACHE_MAX);
     char meta[96];
     snprintf(meta, sizeof(meta), "%d tin chia sẻ & trích dẫn", total);
-    fit_line_ellipsis(meta, sizeof(meta), 20, tw);
-    ui_text_fixed_ink_vc(fb, tx, hero.y + 104, 20, meta, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+    fit_line_ellipsis(meta, sizeof(meta), 24, tw);
+    ui_text_fixed_ink_vc(fb, tx, hero.y + 104, 24, meta, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
 
     bool saved = zink_space_is_book_saved(s_book_filter_ref);
     draw_theme_pill_or_chip(fb, (EpdRect){ tx, hero.y + 132, 210, 52 },
@@ -804,10 +804,10 @@ static void render_book_folio(uint8_t *fb) {
     char pg_lbl[64];
     snprintf(pg_lbl, sizeof(pg_lbl), "Trang %d / %d", s_book_page + 1, pages);
     draw_ink_editorial_control(fb, feed_pager_prev_rect(), "← Trước", UI_PRESS_ICON_NONE,
-                               s_book_page > 0, false, s_book_page > 0, 24, EPD_DRAW_ALIGN_LEFT);
-    ui_text_fixed_ink_vc(fb, 342, 1024, 22, pg_lbl, EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
+                               s_book_page > 0, false, s_book_page > 0, 26, EPD_DRAW_ALIGN_LEFT);
+    ui_text_fixed_ink_vc(fb, 342, 1024, 25, pg_lbl, EPD_DRAW_ALIGN_CENTER, UI_PRESS_CHARCOAL);
     draw_ink_editorial_control(fb, feed_pager_next_rect(), "Sau →", UI_PRESS_ICON_NONE,
-                               s_book_page + 1 < pages, false, s_book_page + 1 < pages, 24, EPD_DRAW_ALIGN_RIGHT);
+                               s_book_page + 1 < pages, false, s_book_page + 1 < pages, 26, EPD_DRAW_ALIGN_RIGHT);
     ui_nav_draw(fb, 9);
 }
 

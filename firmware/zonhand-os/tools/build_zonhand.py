@@ -15,7 +15,8 @@ import sys
 TOOLS_DIR = Path(__file__).resolve().parent
 FW_ROOT = TOOLS_DIR.parent
 REPO_ROOT = FW_ROOT.parents[1]
-VERSION = "2.0.0-zn"
+BOARD_JSON = FW_ROOT / "boards/metalio47/board.json"
+VERSION = json.loads(BOARD_JSON.read_text(encoding="utf-8"))["version"]
 
 ARTIFACTS = [
     ("app", "zOnhand_metalio47_firmware.bin", "0x10000"),
@@ -140,11 +141,35 @@ def main() -> int:
         "minimum_base_version": "1.0.0",
     }
     manifest["version"] = VERSION
+    manifest["debug_build"] = f"zOnhand v{VERSION}"
+    manifest["minimum_base_version"] = "0.0.1"
+    manifest["notes"] = (
+        f"zOnhand v{VERSION} — Scale 100% chuẩn E-Ink 4.7\", "
+        "active dock đậm đen, bìa Home phân giải gốc & OTA GitHub tự động (115,200 baud)."
+    )
     manifest["artifacts"] = manifest_artifacts
     manifest_json = json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
-    manifest_path.write_text(manifest_json)
-    (rel_dir / "manifest.json").write_text(manifest_json)
-    (flasher_rel_dir / "manifest.json").write_text(manifest_json)
+    manifest_path.write_text(manifest_json, encoding="utf-8")
+    (rel_dir / "manifest.json").write_text(manifest_json, encoding="utf-8")
+    (flasher_rel_dir / "manifest.json").write_text(manifest_json, encoding="utf-8")
+
+    ota_feed_dir = REPO_ROOT / "ota"
+    ota_feed_dir.mkdir(parents=True, exist_ok=True)
+    ota_feed = {
+        "schema": 1,
+        "version": VERSION,
+        "project": "Kiikoread_Metalio_S31",
+        "board": "Metalio-EINK4-Plus-S31",
+        "layout": "metalio-s31-dual-5m-v1",
+        "minimum_base_version": "0.0.1",
+        "url": f"https://github.com/magicxlll/zOnhand/releases/download/v{VERSION}/zOnhand_metalio47_firmware.bin",
+        "sha256": manifest_artifacts["app"]["sha256"],
+        "notes": manifest["notes"],
+        "size": manifest_artifacts["app"]["size"],
+    }
+    (ota_feed_dir / "metalio-s31-update.json").write_text(
+        json.dumps(ota_feed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
 
     print(
         json.dumps(

@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "version": "0.0.11",
+  "project": "Kiikoread_Metalio_S31",
+  "board": "Metalio-EINK4-Plus-S31",
+  "layout": "metalio-s31-dual-5m-v1",
+  "minimum_base_version": "0.0.1",
+  "url": "https://github.com/magicxlll/zOnhand/releases/download/v0.0.11/zOnhand_metalio47_firmware.bin",
+  "sha256": "02eb36833b506d535f5a653f9a229cee11e7c6876a54507378f1c1914ea5a2f6",
+  "notes": "zOnhand v0.0.11 — Scale 100% chuẩn E-Ink 4.7\", active dock đậm đen, bìa Home phân giải gốc & OTA GitHub tự động (115,200 baud).",
+  "size": 4853984
+}

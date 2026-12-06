@@ -78,7 +78,7 @@ bool ui_quick_menu_draw_button(uint8_t *fb,unsigned i,bool enabled,bool pressed,
     if(s_key_pixels&&s_frame==fb&&s_rotation==epd_get_rotation())restore_tile(fb,r,s_key_pixels+i*KEY_BYTES);else solid_key(fb,i);
     // 与Pico相同：启用只改变状态点，保留原玻璃底图和黑色图标。
     // Like Pico, activation changes only the badge, retaining refracted glass and the black icon.
-    ui_draw_icon(fb,cx,cy,48,icons[i],UI_GRAY_BLACK);
+    ui_draw_icon(fb,cx,cy,52,icons[i],UI_GRAY_BLACK);
     if(enabled){epd_fill_circle(cx+22,cy-22,5,UI_GRAY_WHITE,fb);epd_draw_circle(cx+22,cy-22,5,0x50,fb);}
     if(pressed){epd_draw_circle(cx,cy,rad-7,UI_GRAY_BLACK,fb);epd_draw_circle(cx,cy,rad-8,UI_GRAY_BLACK,fb);}
 #else
@@ -166,7 +166,7 @@ static uint8_t *save_underlay(const uint8_t *fb) {
     // 图标固定白底，填充只在深灰和白色间变化；原厂DU只到黑白，灰阶仍用已有FOLLOW差分。
     // The icon well stays white; gray/white changes use existing FOLLOW diff, not binary-only native DU.
     epd_fill_circle(x0+UI_QUICK_SLIDER_WIDTH/2,UI_QUICK_SLIDER_Y1-54,32,UI_GRAY_WHITE,fb);
-    ui_draw_icon(fb,x0+UI_QUICK_SLIDER_WIDTH/2,UI_QUICK_SLIDER_Y1-54,44,
+    ui_draw_icon(fb,x0+UI_QUICK_SLIDER_WIDTH/2,UI_QUICK_SLIDER_Y1-54,50,
         warmth?UI_ICON_TB_TEMPERATURE:UI_ICON_TB_SUN_HIGH,UI_GRAY_BLACK);
 #else
     return saved;

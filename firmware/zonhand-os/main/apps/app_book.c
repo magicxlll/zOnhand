@@ -822,7 +822,7 @@ static EpdRect shelf_cover_image(int row) {
     return (EpdRect){62, card.y + 13, 108, 140};
 }
 static EpdRect shelf_source_tile_rect(int i) {
-    return (EpdRect){36 + i * 124, 166, 114, 96};
+    return (EpdRect){36 + i * 124, 166, 116, 96};
 }
 static EpdRect shelf_bento_rect(int i) {
     return (EpdRect){36 + i * 204, 274, 204, 92};
@@ -4426,13 +4426,13 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     ui_nav_status(fb);
 
     /* Bespoke Editorial Press Masthead */
-    ui_text_fixed_ink_vc(fb, 36, 80, 20, "TỦ SÁCH · ZONHAND OS", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+    ui_text_fixed_ink_vc(fb, 36, 80, 24, "TỦ SÁCH · ZONHAND OS", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     char category_title[BOOK_STORE_PATH_MAX];
     copy_text(category_title,sizeof(category_title),s_category_selected ? shelf_category_name(s_category_selected) : "Tủ Sách");
-    fit_text(category_title,42,360);
-    ui_text_fixed_vc(fb, 36, 120, 42, category_title, EPD_DRAW_ALIGN_LEFT, false);
-    int title_width=ui_text_fixed_width_px(42,category_title);
-    ui_draw_icon(fb,36+title_width+24,120,26,
+    fit_fixed_text(category_title,46,356);
+    ui_text_fixed_vc(fb, 36, 120, 46, category_title, EPD_DRAW_ALIGN_LEFT, false);
+    int title_width=ui_text_fixed_width_px(46,category_title);
+    ui_draw_icon(fb,36+title_width+24,120,32,
                  s_category_menu ? UI_ICON_CHEVRON_UP : UI_ICON_CHEVRON_DOWN,UI_PRESS_INK);
     draw_shelf_header_button(fb, shelf_manage_rect(), false);
     draw_shelf_header_button(fb, shelf_import_rect(), true);
@@ -4444,6 +4444,11 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     };
     static const char *const src_names[5] = { "Kho Tệp", "Khám Phá", "OPDS", "Drive", "Nạp Sách" };
     const bool tactile_shelf = ui_theme_is_tactile();
+    int lbl_px = 22;
+    for (int i = 0; i < 5; ++i) {
+        int max_w = shelf_source_tile_rect(i).width - 6;
+        while (lbl_px > 16 && ui_text_fixed_width_px(lbl_px, src_names[i]) > max_w) --lbl_px;
+    }
     for (int i = 0; i < 5; ++i) {
         EpdRect tile = shelf_source_tile_rect(i);
         if (tactile_shelf) {
@@ -4454,11 +4459,11 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
                 ui_fill_rect_fast((EpdRect){ tile.x - 4, tile.y + 14, 1, tile.height - 28 }, UI_PRESS_RULE_LIGHT, fb);
             }
         }
-        ui_draw_icon(fb, tile.x + tile.width / 2, tile.y + 30, 36, src_icons[i], UI_PRESS_INK);
+        ui_draw_icon(fb, tile.x + tile.width / 2, tile.y + 30, 44, src_icons[i], UI_PRESS_INK);
         char slbl[24];
         copy_text(slbl, sizeof(slbl), src_names[i]);
-        fit_text(slbl, 20, tile.width - 8);
-        ui_text_fixed_vc(fb, tile.x + tile.width / 2, tile.y + 70, 20, slbl, EPD_DRAW_ALIGN_CENTER, false);
+        fit_fixed_text(slbl, lbl_px, tile.width - 6);
+        ui_text_fixed_vc(fb, tile.x + tile.width / 2, tile.y + 73, lbl_px, slbl, EPD_DRAW_ALIGN_CENTER, false);
     }
 
     /* 3-Column Unboxed Hairline Telemetry Strip (Phosphor Duotone) */
@@ -4481,12 +4486,12 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
     };
     for (int i = 0; i < 3; ++i) {
         EpdRect bcard = shelf_bento_rect(i);
-        ui_draw_icon(fb, bcard.x + 22, bcard.y + 24, 28, b_icons[i], UI_PRESS_MUTED);
-        ui_text_fixed_ink_vc(fb, bcard.x + 44, bcard.y + 24, 20, b_titles[i], EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
-        ui_text_fixed_vc(fb, bcard.x + 14, bcard.y + 62, i == 2 ? 26 : 34, b_vals[i], EPD_DRAW_ALIGN_LEFT, false);
+        ui_draw_icon(fb, bcard.x + 22, bcard.y + 24, 34, b_icons[i], UI_PRESS_MUTED);
+        ui_text_fixed_ink_vc(fb, bcard.x + 44, bcard.y + 24, 23, b_titles[i], EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+        ui_text_fixed_vc(fb, bcard.x + 14, bcard.y + 62, i == 2 ? 28 : 38, b_vals[i], EPD_DRAW_ALIGN_LEFT, false);
     }
 
-    ui_text_fixed_vc(fb, 36, 404, 26, "Sách gần đây", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text_fixed_vc(fb, 36, 404, 30, "Sách gần đây", EPD_DRAW_ALIGN_LEFT, false);
 
     if (s_message[0] || s_shelf_warning[0])
         ui_text(fb, UI_MARGIN, 988, 21, s_message[0] ? s_message : s_shelf_warning,

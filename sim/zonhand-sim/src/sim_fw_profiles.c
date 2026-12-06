@@ -88,7 +88,7 @@ static void scan_books(void) {
 // ---------------------------------------------------------------------------
 static const char *kBootOsList[7] = {
     "1. CloudZao Metalio Plus (Chinh Hang Slash Grid)",
-    "2. zOnhand OS v2.0.0-zn (Doc Sach Chuyen Sau)",
+    "2. zOnhand OS v0.0.11 (Doc Sach Chuyen Sau)",
     "3. Ricky OS v1.2.9 (CrossPoint Minimalism)",
     "4. Crosslink E-Reader (Cloud Sync Edition)",
     "5. Crosspink Pixel Edition (Retro 8-Bit UI)",

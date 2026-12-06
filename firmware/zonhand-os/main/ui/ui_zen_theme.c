@@ -410,25 +410,25 @@ bool ui_theme_is_tactile(void) {
 }
 
 static int draw_centered_icon_and_text(uint8_t *fb, EpdRect rect, const char *label, int icon_id, bool solid_dark) {
-    int px = rect.height >= 56 ? 30 : rect.height >= 46 ? 27 : 24;
+    int px = rect.height >= 64 ? 36 : rect.height >= 52 ? 32 : 28;
     uint8_t fg = solid_dark ? UI_PRESS_PAPER : UI_PRESS_INK;
     bool has_lbl = (label && label[0] != '\0');
     int span_w = 0;
 
     if (icon_id >= 0 && icon_id < UI_ICON_COUNT) {
-        int isz = rect.height >= 52 ? UI_ICON_SZ_MD : UI_ICON_SZ_SM + 4;
+        int isz = rect.height >= 52 ? UI_ICON_SZ_SM : 36;
         if (has_lbl) {
             int tw = ui_text_fixed_width_px(px, label);
-            int max_tw = rect.width - isz - 16;
+            int max_tw = rect.width - isz - 14;
             if (max_tw < 20) max_tw = 20;
-            while (tw > max_tw && px > UI_TYPE_MICRO) {
+            while (tw > max_tw && px > 22) {
                 --px;
                 tw = ui_text_fixed_width_px(px, label);
             }
-            int total_w = isz + 8 + tw;
+            int total_w = isz + 6 + tw;
             int sx = rect.x + (rect.width - total_w) / 2;
             ui_draw_icon(fb, sx + isz / 2, rect.y + rect.height / 2, isz, (ui_icon_t)icon_id, fg);
-            ui_text_fixed_vc(fb, sx + isz + 8, rect.y + rect.height / 2, px, label, EPD_DRAW_ALIGN_LEFT, solid_dark);
+            ui_text_fixed_vc(fb, sx + isz + 6, rect.y + rect.height / 2, px, label, EPD_DRAW_ALIGN_LEFT, solid_dark);
             span_w = total_w;
         } else {
             ui_draw_icon(fb, rect.x + rect.width / 2, rect.y + rect.height / 2, isz, (ui_icon_t)icon_id, fg);
@@ -508,19 +508,19 @@ void ui_tactile_draw_keycap_btn(uint8_t *fb, EpdRect rect, const char *label, in
     draw_centered_icon_and_text(fb, cap, label, icon_id, primary);
     if (primary && !pressed && label && label[0] != '\0') {
         EpdRect shift = { cap.x + 1, cap.y, cap.width, cap.height };
-        int px = cap.height >= 56 ? 30 : cap.height >= 46 ? 27 : 24;
+        int px = cap.height >= 64 ? 36 : cap.height >= 52 ? 32 : 28;
         if (icon_id >= 0 && icon_id < UI_ICON_COUNT) {
-            int isz = cap.height >= 52 ? UI_ICON_SZ_MD : UI_ICON_SZ_SM + 4;
+            int isz = cap.height >= 52 ? UI_ICON_SZ_SM : 36;
             int tw = ui_text_fixed_width_px(px, label);
-            int max_tw = cap.width - isz - 16;
+            int max_tw = cap.width - isz - 14;
             if (max_tw < 20) max_tw = 20;
-            while (tw > max_tw && px > UI_TYPE_MICRO) {
+            while (tw > max_tw && px > 22) {
                 --px;
                 tw = ui_text_fixed_width_px(px, label);
             }
-            int total_w = isz + 8 + tw;
+            int total_w = isz + 6 + tw;
             int sx = shift.x + (shift.width - total_w) / 2;
-            ui_text_fixed_vc(fb, sx + isz + 8, shift.y + shift.height / 2, px, label, EPD_DRAW_ALIGN_LEFT, true);
+            ui_text_fixed_vc(fb, sx + isz + 6, shift.y + shift.height / 2, px, label, EPD_DRAW_ALIGN_LEFT, true);
         } else {
             draw_centered_icon_and_text(fb, shift, label, UI_PRESS_ICON_NONE, true);
         }
@@ -571,13 +571,13 @@ void ui_tactile_draw_section_header(uint8_t *fb, int x, int y, int width,
     if (!fb || width < 60) return;
     int tw = 0;
     if (title && title[0]) {
-        ui_text_fixed_ink_vc(fb, x, y, 22, title, EPD_DRAW_ALIGN_LEFT, UI_TACTILE_INK);
-        tw = ui_text_fixed_width_px(22, title) + 18;
+        ui_text_fixed_ink_vc(fb, x, y, 27, title, EPD_DRAW_ALIGN_LEFT, UI_TACTILE_INK);
+        tw = ui_text_fixed_width_px(27, title) + 16;
     }
     int bw = 0;
     if (right_badge && right_badge[0]) {
-        ui_text_fixed_ink_vc(fb, x + width, y, 20, right_badge, EPD_DRAW_ALIGN_RIGHT, UI_TACTILE_INK);
-        bw = ui_text_fixed_width_px(20, right_badge) + 16;
+        ui_text_fixed_ink_vc(fb, x + width, y, 25, right_badge, EPD_DRAW_ALIGN_RIGHT, UI_TACTILE_INK);
+        bw = ui_text_fixed_width_px(25, right_badge) + 14;
     }
     int rule_w = width - tw - bw;
     if (rule_w > 12) {
@@ -591,8 +591,8 @@ void ui_tactile_draw_kbd_chip(uint8_t *fb, EpdRect rect, const char *text, bool 
                                inverted ? UI_TACTILE_INK : UI_TACTILE_PAPER,
                                2, 2, false);
     if (text && text[0]) {
-        int px = rect.height >= 34 ? 21 : 19;
-        while (px > 16 && ui_text_fixed_width_px(px, text) > rect.width - 8) --px;
+        int px = rect.height >= 34 ? 26 : 23;
+        while (px > 18 && ui_text_fixed_width_px(px, text) > rect.width - 8) --px;
         ui_text_fixed_ink_vc(fb, rect.x + rect.width / 2, rect.y + rect.height / 2,
                              px, text, EPD_DRAW_ALIGN_CENTER,
                              inverted ? UI_TACTILE_PAPER : UI_TACTILE_INK);
@@ -612,13 +612,13 @@ void ui_press_draw_double_rule(uint8_t *fb, int x, int y, int width) {
 void ui_press_draw_masthead(uint8_t *fb, const char *eyebrow, const char *title, const char *right_meta, int rule_y) {
     if (!fb) return;
     if (eyebrow && eyebrow[0]) {
-        ui_text_fixed_ink_vc(fb, 36, 84, 21, eyebrow, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
+        ui_text_fixed_ink_vc(fb, 36, 82, 25, eyebrow, EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
     }
     if (title && title[0]) {
-        ui_text_fixed_vc(fb, 36, 122, 48, title, EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_fixed_vc(fb, 36, 122, 52, title, EPD_DRAW_ALIGN_LEFT, false);
     }
     if (right_meta && right_meta[0]) {
-        ui_text_fixed_ink_vc(fb, UI_LOCK_WIDTH - 36, 124, 22, right_meta, EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
+        ui_text_fixed_ink_vc(fb, UI_LOCK_WIDTH - 36, 124, 26, right_meta, EPD_DRAW_ALIGN_RIGHT, UI_PRESS_MUTED);
     }
     ui_press_draw_double_rule(fb, 36, rule_y, UI_LOCK_WIDTH - 72);
 }
@@ -662,18 +662,18 @@ void ui_press_draw_action_btn(uint8_t *fb, EpdRect rect, const char *label, int 
         if (label && label[0] != '\0') {
             EpdRect bold_shift = { rect.x + 1, rect.y, rect.width, rect.height };
             if (icon_id >= 0 && icon_id < UI_ICON_COUNT) {
-                int px = rect.height >= 56 ? 30 : rect.height >= 46 ? 27 : 24;
-                int isz = rect.height >= 52 ? UI_ICON_SZ_MD : UI_ICON_SZ_SM + 4;
+                int px = rect.height >= 64 ? 36 : rect.height >= 52 ? 32 : 28;
+                int isz = rect.height >= 52 ? UI_ICON_SZ_SM : 36;
                 int tw = ui_text_fixed_width_px(px, label);
-                int max_tw = rect.width - isz - 16;
+                int max_tw = rect.width - isz - 14;
                 if (max_tw < 20) max_tw = 20;
-                while (tw > max_tw && px > UI_TYPE_MICRO) {
+                while (tw > max_tw && px > 22) {
                     --px;
                     tw = ui_text_fixed_width_px(px, label);
                 }
-                int total_w = isz + 8 + tw;
+                int total_w = isz + 6 + tw;
                 int sx = bold_shift.x + (bold_shift.width - total_w) / 2;
-                ui_text_fixed_vc(fb, sx + isz + 8, bold_shift.y + bold_shift.height / 2, px, label, EPD_DRAW_ALIGN_LEFT, false);
+                ui_text_fixed_vc(fb, sx + isz + 6, bold_shift.y + bold_shift.height / 2, px, label, EPD_DRAW_ALIGN_LEFT, false);
             } else {
                 draw_centered_icon_and_text(fb, bold_shift, label, UI_PRESS_ICON_NONE, false);
             }
@@ -724,9 +724,9 @@ void ui_press_draw_icon_stamp(uint8_t *fb, EpdRect rect, int icon_id, bool solid
     } else if (icon_id == UI_PRESS_ICON_SEARCH) {
         ui_press_draw_search_icon(fb, cx, cy, sz / 2 + 1, fg);
     } else if (icon_id >= 0 && icon_id < UI_ICON_COUNT) {
-        int isz = (sz * 4) / 3;
-        if (isz < 28) isz = 28;
-        if (isz > 40) isz = 40;
+        int isz = (sz * 3) / 2;
+        if (isz < 34) isz = 34;
+        if (isz > 48) isz = 48;
         ui_draw_icon(fb, cx, cy, isz, (ui_icon_t)icon_id, fg);
     }
     if (!tactile && solid_dark) {
@@ -747,7 +747,7 @@ void ui_press_draw_tab_strip(uint8_t *fb, EpdRect bar, const char *const labels[
 
     int pad = tactile ? 3 : 4;
     int seg_w = (bar.width - pad * 2) / count;
-    int px = bar.height >= 50 ? 27 : 24;
+    int px = bar.height >= 50 ? 32 : 28;
     for (int i = 0; i < count; ++i) {
         EpdRect seg = {
             .x = bar.x + pad + i * seg_w,
@@ -797,7 +797,7 @@ void ui_press_draw_search_field(uint8_t *fb, EpdRect rect, const char *text, boo
     if (text && text[0]) {
         char buf[128];
         snprintf(buf, sizeof(buf), "%s", text);
-        int px = 26;
+        int px = 30;
         int max_w = rect.width - (tactile ? 132 : 70);
         while (buf[0] && ui_text_fixed_width_px(px, buf) > max_w) {
             size_t n = strlen(buf) - 1;

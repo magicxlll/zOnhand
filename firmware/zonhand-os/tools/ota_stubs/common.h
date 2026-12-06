@@ -26,6 +26,7 @@
 #define ESP_CHIP_ID_ESP32S3 9
 #define ESP_CHIP_ID_ESP32S31 32
 #define ESP_APP_DESC_MAGIC_WORD 0xabcd5432
+#define READ_PICO_TRANSFER_STOPPED 0
 #define READ_PICO_TRANSFER_MODE_STA 1
 #define READ_PICO_TRANSFER_ERROR 3
 #define PSA_SUCCESS 0
@@ -87,6 +88,7 @@ esp_err_t esp_http_client_open(esp_http_client_handle_t,int);
 int64_t esp_http_client_fetch_headers(esp_http_client_handle_t);
 int esp_http_client_get_status_code(esp_http_client_handle_t);
 esp_err_t esp_http_client_set_timeout_ms(esp_http_client_handle_t,int);
+bool esp_http_client_is_chunked_response(esp_http_client_handle_t);
 int esp_http_client_read(esp_http_client_handle_t,char*,int);
 bool esp_http_client_is_complete_data_received(esp_http_client_handle_t);
 esp_err_t esp_http_client_cleanup(esp_http_client_handle_t);

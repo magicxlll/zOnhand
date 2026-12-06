@@ -523,7 +523,7 @@ void sim_web_bridge_push_state(bool force) {
         "{\"w\":%d,\"h\":%d,\"rotation\":%d,"
         "\"frontlight\":{\"enabled\":%s,\"brightness\":%u,\"warmth\":%u},"
         "\"wifiOnline\":%s,\"ghosting\":%s,\"waveform\":%s,\"sharpness\":%s,"
-        "\"inReader\":%s,\"version\":\"2.0.0-zn\",\"debugBuild\":\"zOnhand v0.0.10\"}",
+        "\"inReader\":%s,\"version\":\"0.0.11\",\"debugBuild\":\"zOnhand v0.0.11\"}",
         w, h, rot,
         fl_on ? "true" : "false", fl_b, fl_w,
         wifi ? "true" : "false",

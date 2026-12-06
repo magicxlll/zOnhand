@@ -658,9 +658,129 @@ static bool book_cover_load_list_gray_impl(const char *path, const char *title, 
         }
     }
     return good;
-#if KIIKO_BOARD_METALIO47
 }
 
+static void cover_unsharp_3x3(uint8_t *gray, unsigned w, unsigned h) {
+    if (!gray || w < 3 || h < 3) return;
+    uint8_t *ring = cover_alloc((size_t)w * 2u);
+    if (!ring) return;
+    uint8_t *prev = ring;
+    uint8_t *curr = ring + w;
+    memcpy(prev, gray, w);
+    memcpy(curr, gray + w, w);
+    for (unsigned y = 1; y + 1 < h; ++y) {
+        const uint8_t *next = gray + (size_t)(y + 1) * w;
+        uint8_t *dst = gray + (size_t)y * w;
+        for (unsigned x = 1; x + 1 < w; ++x) {
+            int sum = prev[x - 1] + prev[x] + prev[x + 1] +
+                      curr[x - 1] + curr[x] + curr[x + 1] +
+                      next[x - 1] + next[x] + next[x + 1];
+            int blur = sum / 9;
+            int v = (int)curr[x] + (((int)curr[x] - blur) * 3) / 8;
+            dst[x] = (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v);
+        }
+        uint8_t *tmp = prev;
+        prev = curr;
+        curr = tmp;
+        memcpy(curr, next, w);
+    }
+    free(ring);
+}
+
+bool book_cover_load_hero_gray(const char *path, const char *title, const char *author,
+                               unsigned max_w, unsigned max_h,
+                               uint8_t *out, unsigned *width, unsigned *height) {
+    if (!path || !*path || !out || !width || !height ||
+        !max_w || !max_h || max_w > BOOK_HERO_COVER_MAX_W || max_h > BOOK_HERO_COVER_MAX_H)
+        return false;
+    *width = max_w;
+    *height = max_h;
+    char canonical[160], cache_path[120];
+    if (book_title_from_path(path, canonical, sizeof(canonical))) title = canonical;
+    if (!title || !*title) return false;
+    cover_cache_header_t key;
+    if (!cover_cache_key(path, title, author, cache_path, sizeof(cache_path), &key)) return false;
+#if KIIKO_BOARD_METALIO47
+    const metalio_cover_key_t ram = ram_key(&key, 4);
+    metalio_cover_meta_t meta;
+    if (metalio_cover_cache_get(&ram, out, (size_t)max_w * max_h, &meta) &&
+        meta.width <= max_w && meta.height <= max_h) {
+        *width = meta.width;
+        *height = meta.height;
+        return true;
+    }
+#endif
+    char *suffix = strrchr(cache_path, '.');
+    if (!suffix || (size_t)(suffix - cache_path) + 10 >= sizeof(cache_path)) return false;
+    strcpy(suffix, "-hero.bin");
+    FILE *file = fopen(cache_path, "rb");
+    if (file) {
+        cover_cache_header_t found;
+        bool good = fread(&found, 1, sizeof(found), file) == sizeof(found) &&
+            found.magic == key.magic && found.schema == key.schema &&
+            found.template_version == key.template_version && found.file_size == key.file_size &&
+            found.modified == key.modified && found.path_hash == key.path_hash && found.text_hash == key.text_hash &&
+            found.width && found.height && found.width <= max_w && found.height <= max_h;
+        size_t bytes = good ? (size_t)found.width * found.height : 0;
+        if (good) good = fread(out, 1, bytes, file) == bytes && fgetc(file) == EOF;
+        fclose(file);
+        if (good) {
+            *width = found.width;
+            *height = found.height;
+#if KIIKO_BOARD_METALIO47
+            metalio_cover_cache_put(&ram, out, bytes, (metalio_cover_meta_t){*width, *height, false});
+#endif
+            return true;
+        }
+    }
+
+    const char *ext = strrchr(path, '.');
+    if (!ext || strcasecmp(ext, ".epub") != 0) return false;
+    uint8_t *data = NULL;
+    size_t size = 0;
+    bool png = false;
+    size_t available = heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    size_t budget = available > 1536u * 1024u ? available - 1536u * 1024u : 0;
+    if (budget > 4u * 1024u * 1024u) budget = 4u * 1024u * 1024u;
+    esp_err_t error = budget ? book_epub_cover_bounded(path, &data, &size, &png, budget) : ESP_ERR_NO_MEM;
+    unsigned sw = 0, sh = 0;
+    bool good = false;
+    if (error == ESP_OK && book_image_dimensions(data, size, png, &sw, &sh) && sw && sh) {
+        if ((uint64_t)sw * max_h > (uint64_t)sh * max_w) {
+            *width = max_w;
+            *height = (unsigned)(((uint64_t)sh * max_w + sw / 2) / sw);
+        } else {
+            *height = max_h;
+            *width = (unsigned)(((uint64_t)sw * max_h + sh / 2) / sh);
+        }
+        if (!*width) *width = 1;
+        if (!*height) *height = 1;
+        good = book_image_grayscale(data, size, png, *width, *height, out);
+    }
+    free(data);
+    if (!good) return false;
+    cover_unsharp_3x3(out, *width, *height);
+#if KIIKO_BOARD_METALIO47
+    metalio_cover_cache_put(&ram, out, (size_t)*width * *height, (metalio_cover_meta_t){*width, *height, false});
+    key.width = *width;
+    key.height = *height;
+    char temp[128];
+    if ((!mkdir("/sdcard/.metalio_s31", 0777) || errno == EEXIST) &&
+        (!mkdir("/sdcard/.metalio_s31/covers", 0777) || errno == EEXIST) &&
+        snprintf(temp, sizeof(temp), "%s.tmp", cache_path) < (int)sizeof(temp)) {
+        file = fopen(temp, "wb");
+        if (file) {
+            size_t bytes = (size_t)*width * *height;
+            bool saved = fwrite(&key, 1, sizeof(key), file) == sizeof(key) && fwrite(out, 1, bytes, file) == bytes;
+            if (fclose(file)) saved = false;
+            if (!saved || rename(temp, cache_path)) (void)remove(temp);
+        }
+    }
+#endif
+    return true;
+}
+
+#if KIIKO_BOARD_METALIO47
 // 快刷缩略图的键包含尺寸、对比度与点阵相位。/ Fast raster keys include size, contrast and dither phase.
 static bool fast_ram_key(const char *path,const char *title,const char *author,unsigned style,
                           unsigned width,unsigned height,unsigned contrast,unsigned phase,metalio_cover_key_t *out) {
@@ -695,9 +815,8 @@ bool book_cover_prefetch_cached(const char *path,const char *title,const char *a
     bool ok=list?book_cover_load_list_gray(path,title,author,scratch,false,&pending,&w,&h):
                  book_cover_load_gray(path,title,author,scratch,false,&pending);
     free(scratch); return ok;
-#else
-#endif
 }
+#endif
 
 /* ---- 已处理的黑白点阵落卡 / Persistent finished monochrome raster ---- */
 // 更改封面点阵算法时递增此版本；首页与书架各保留一个快刷结果，不按相位累积文件。

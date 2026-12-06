@@ -39,11 +39,15 @@ void ui_text_set_system_scale(bool enabled) { s_system_text_scale = enabled; }
 void ui_text_set_system_font(bool enabled) { s_system_ttf = enabled; }
 
 int ui_text_effective_px(int px) {
-    px += 2;
-    // 系统界面与阅读工具跟随系统字号；正文关闭此开关，保持书内字号。
-    // System screens and reader controls follow UI size; body drawing disables this switch.
-    return s_system_text_scale && px < 46 ?
-        (px * app_settings_system_font_size() + 50) / 100 : px;
+    if (!s_system_text_scale) return px;
+    int base;
+    if (px <= 34) base = ((px + 2) * 170 + 50) / 100;
+    else if (px < 52) base = ((px + 2) * 145 + 50) / 100;
+    else base = px + 8;
+    int out = (base * app_settings_system_font_size() + 50) / 100;
+    if (out < 16) out = 16;
+    if (out > 112) out = 112;
+    return out;
 }
 
 uint8_t ui_contrast_gray(uint8_t gray) {

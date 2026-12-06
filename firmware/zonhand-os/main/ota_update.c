@@ -29,9 +29,13 @@
  * để máy đang chạy Firmware gốc của nhà sản xuất (Metalio-S31) có thể cập nhật thẳng
  * lên zOnhand qua thẻ nhớ SD (/sdcard/Metalio-S31-update.bin) mà không cần cáp USB.
  */
+#ifndef ZONHAND_PROJECT_VER
+#define ZONHAND_PROJECT_VER "0.0.11"
+#endif
+
 const __attribute__((section(".rodata_desc"))) esp_app_desc_t esp_app_desc = {
     .magic_word = ESP_APP_DESC_MAGIC_WORD,
-    .version = "2.0.0-zn",
+    .version = ZONHAND_PROJECT_VER,
     .project_name = "Kiikoread_Metalio_S31",
     .idf_ver = IDF_VER,
     .secure_version = 0,

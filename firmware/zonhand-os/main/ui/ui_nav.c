@@ -32,17 +32,15 @@
 
 // 底栏图标盒、返回键箭头、充电闪电的边长。
 // Box sizes for the bar icons, the back chevron and the charging bolt.
-#define UI_NAV_TAB_ICON_PX 52
-#define UI_NAV_TAB_LABEL_PX 24
-#define UI_NAV_BACK_ICON_PX 48
-#define UI_NAV_BOLT_ICON_PX 30
-#define UI_NAV_NETWORK_ICON_PX 36
-#define UI_STATUS_TIME_PX 40
-#define UI_STATUS_PERCENT_PX 40
-#define UI_STATUS_SIGNATURE_PX 40
-// 用户修订：状态文字与40px阅读页脚一致，保持在原56px状态带内。
-// User revision: status text matches the 40px reader footer within the existing 56px band.
-#define UI_STATUS_TITLE_PX 40
+#define UI_NAV_TAB_ICON_PX 60
+#define UI_NAV_TAB_LABEL_PX 28
+#define UI_NAV_BACK_ICON_PX 56
+#define UI_NAV_BOLT_ICON_PX 34
+#define UI_NAV_NETWORK_ICON_PX 42
+#define UI_STATUS_TIME_PX 42
+#define UI_STATUS_PERCENT_PX 42
+#define UI_STATUS_SIGNATURE_PX 42
+#define UI_STATUS_TITLE_PX 42
 
 static bool s_status_reading;
 // 阅读页把状态栏中段让给书名：中段原本显示用户签名，阅读时书名更有用。
@@ -188,7 +186,7 @@ void ui_nav_back(uint8_t *fb, int x, int y) {
 }
 
 void ui_nav_wifi_icon(uint8_t *fb, int cx, int cy, int size, uint8_t gray) {
-    if (!fb || size < 16 || size > 40) return;
+    if (!fb || size < 16 || size > 48) return;
     ui_draw_icon(fb, cx, cy, size, UI_ICON_WIFI, gray);
 }
 
@@ -218,14 +216,14 @@ static void icon(uint8_t *fb, int slot, int cx, int cy, bool active) {
     };
     if (slot < 0 || slot >= 5) return;
     ui_icon_t chosen = active ? tabs_fill[slot] : tabs_duotone[slot];
-    ui_click_feedback_register(fb, (EpdRect){cx - 30, cy - 28, 60, 58}, UI_CLICK_NAV, chosen);
-    uint8_t icon_gray = (active && ui_theme_is_tactile()) ? UI_TACTILE_PAPER : (active ? UI_PRESS_INK : UI_PRESS_CHARCOAL);
+    ui_click_feedback_register(fb, (EpdRect){cx - 34, cy - 34, 68, 68}, UI_CLICK_NAV, chosen);
+    uint8_t icon_gray = (active && ui_theme_is_tactile()) ? UI_TACTILE_PAPER : (active ? UI_PRESS_INK : 0x50);
     ui_draw_icon(fb, cx, cy, UI_NAV_TAB_ICON_PX, chosen, icon_gray);
 }
 
 static void draw_nav_label(uint8_t *fb, int cx, int cy, const char *text, bool active, uint8_t color) {
     int px = UI_NAV_TAB_LABEL_PX;
-    while (px > 20 && ui_text_fixed_width_px(px, text) > 114) --px;
+    while (px > 24 && ui_text_fixed_width_px(px, text) > 120) --px;
     ui_text_fixed_ink_vc(fb, cx, cy, px, text, EPD_DRAW_ALIGN_CENTER, color);
     if (active) {
         ui_text_fixed_ink_vc(fb, cx + 1, cy, px, text, EPD_DRAW_ALIGN_CENTER, color);
@@ -251,7 +249,7 @@ void ui_nav_draw(uint8_t *fb, int active) {
             ui_tactile_draw_shadow_box(fb, tile, UI_TACTILE_RADIUS_MD,
                                        is_active ? UI_TACTILE_INK : UI_TACTILE_PAPER,
                                        is_active ? 1 : 2, is_active ? 1 : 2, false);
-            icon(fb, slot, center, 1146, is_active);
+            icon(fb, slot, center, 1138, is_active);
             uint8_t lbl_gray = is_active ? UI_TACTILE_PAPER : UI_PRESS_CHARCOAL;
             draw_nav_label(fb, center, 1192, k_rail_labels[slot], is_active, lbl_gray);
         }
@@ -262,18 +260,18 @@ void ui_nav_draw(uint8_t *fb, int active) {
     ui_press_draw_double_rule(fb, 24, 1096, 636);
 
     for (int d = 0; d < 4; ++d) {
-        ui_fill_rect_fast((EpdRect){144 + d * 132, 1122, 1, 74}, UI_PRESS_TRACK, fb);
+        ui_fill_rect_fast((EpdRect){144 + d * 132, 1120, 1, 78}, UI_PRESS_TRACK, fb);
     }
 
     for (int slot = 0; slot < 5; ++slot) {
         int center = nav_slot_center_x(slot);
         bool is_active = (slot == active_slot);
         if (is_active) {
-            ui_fill_rect_fast((EpdRect){center - 44, 1095, 88, 4}, UI_PRESS_INK, fb);
+            ui_fill_rect_fast((EpdRect){center - 48, 1096, 96, 6}, UI_PRESS_INK, fb);
         }
-        icon(fb, slot, center, 1146, is_active);
+        icon(fb, slot, center, 1138, is_active);
         draw_nav_label(fb, center, 1192, k_rail_labels[slot], is_active,
-                       is_active ? UI_PRESS_INK : UI_PRESS_CHARCOAL);
+                       is_active ? UI_PRESS_INK : UI_PRESS_MUTED);
     }
 }
 

@@ -30,6 +30,7 @@ elseif(DEFINED ENV{PICO_PROJECT_VER} AND NOT "$ENV{PICO_PROJECT_VER}" STREQUAL "
 else()
     set(PROJECT_VER "${KIIKO_PROJECT_VER}")
 endif()
+add_compile_definitions(ZONHAND_PROJECT_VER="${PROJECT_VER}")
 project(${KIIKO_PROJECT_NAME})
 idf_build_set_property(COMPILE_OPTIONS "-fmacro-prefix-map=${CMAKE_BINARY_DIR}=build" APPEND)
 idf_build_set_property(COMPILE_OPTIONS "-fmacro-prefix-map=/${CMAKE_BINARY_DIR}=build" APPEND)

@@ -1,29 +1,29 @@
 {
   "schema": 1,
   "name": "zOnhand OS",
-  "version": "2.0.0-zn",
-  "debug_build": "zOnhand v0.0.8",
+  "version": "0.0.11",
+  "debug_build": "zOnhand v0.0.11",
   "project_name": "Kiikoread_Metalio_S31",
   "board": "Metalio-EINK4-Plus-S31",
   "chip": "ESP32-S31",
   "chip_id": 32,
   "layout": "metalio-s31-dual-5m-v1",
-  "minimum_base_version": "1.0.0",
-  "notes": "zOnhand v0.0.8 (2.0.0-zn) — Đã kiểm chứng cài & chạy thành công trên máy thật Metalio 4.7 Plus (ESP32-S31, 256 KiB NVS @ 0xFB0000); mặc định Web Serial 115,200 baud (Stub) ổn định.",
+  "minimum_base_version": "0.0.1",
+  "notes": "zOnhand v0.0.11 — Scale 100% chuẩn E-Ink 4.7\", active dock đậm đen, bìa Home phân giải gốc & OTA GitHub tự động (115,200 baud).",
   "artifacts": {
     "app": {
       "file": "zOnhand_metalio47_firmware.bin",
       "path": "./releases/zOnhand_metalio47_firmware.bin",
       "offset": "0x10000",
-      "size": 4848176,
-      "sha256": "cf26e11ba00d6c504ddbe5972e96a08614e67db4366e06bc361d127deb6fe5b7"
+      "size": 4853984,
+      "sha256": "02eb36833b506d535f5a653f9a229cee11e7c6876a54507378f1c1914ea5a2f6"
     },
     "full": {
       "file": "zOnhand_metalio47_full.bin",
       "path": "./releases/zOnhand_metalio47_full.bin",
       "offset": "0x0",
-      "size": 4913712,
-      "sha256": "7f19408b38d1da7e1f45b785618324093697f5f581f2c1345728c91a9e10ffb1"
+      "size": 4919520,
+      "sha256": "881ae0559bfa5f5d35c4e239ed545f4698b8482a92f154a94c3a37d69190d385"
     },
     "bootloader": {
       "file": "bootloader.bin",

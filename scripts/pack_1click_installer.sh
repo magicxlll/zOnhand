@@ -7,7 +7,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 FLASHER_DIR="$REPO_ROOT/web/flasher"
 OUT_DIR="$REPO_ROOT/releases"
 OUT_ZIP="$OUT_DIR/zOnhand-1Click-Installer.zip"
-PKG_NAME="zOnhand-v0.0.8-1Click-Installer"
+VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["version"])' "$FLASHER_DIR/manifest.json")"
+PKG_NAME="zOnhand-v${VERSION}-1Click-Installer"
 
 echo "[1/3] Kiểm chứng toàn bộ 5 tệp nhị phân phát hành (SHA-256)..."
 bash "$REPO_ROOT/scripts/flash_usb.sh" --check

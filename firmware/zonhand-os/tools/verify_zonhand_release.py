@@ -12,7 +12,7 @@ import sys
 TOOLS_DIR = Path(__file__).resolve().parent
 FW_ROOT = TOOLS_DIR.parent
 REPO_ROOT = FW_ROOT.parents[1]
-VERSION = "2.0.0-zn"
+VERSION = json.loads((FW_ROOT / "boards/metalio47/board.json").read_text(encoding="utf-8"))["version"]
 OTA_SLOT_BYTES = 5 * 1024 * 1024  # 5,242,880 bytes
 
 
