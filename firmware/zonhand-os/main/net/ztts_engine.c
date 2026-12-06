@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "ztts_engine.h"
+#include "bh1098g_bt.h"
 #include "zonhand_audio.h"
 
 #define MINIMP3_IMPLEMENTATION
@@ -76,9 +77,11 @@ static struct {
 
     /* Active playback state */
     volatile bool running;
+    volatile bool worker_active;
     volatile bool stop_req;
     volatile bool paused;
     volatile int skip_delta; /* +1 next, -1 prev */
+    volatile uint32_t session_gen;
     ztts_state_t state;
     ztts_mode_t active_tier;
 
@@ -306,6 +309,29 @@ static void *ztts_alloc_psram(size_t sz) {
     if (p) return p;
 #endif
     return calloc(1, sz);
+}
+
+static void *ztts_alloc_psram_aligned16(size_t sz) {
+    if (sz == 0) sz = 16;
+#if defined(ESP_PLATFORM) && !defined(ZONHAND_SIM) && !defined(ZONHAND_HOST_TEST)
+    size_t aligned_sz = (sz + 15u) & ~(size_t)15u;
+    void *p = heap_caps_aligned_alloc(16, aligned_sz, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (p) {
+        memset(p, 0, sz);
+        return p;
+    }
+#endif
+    return calloc(1, sz);
+}
+
+static void *ztts_alloc_sram_aligned16(size_t sz) {
+#if defined(ESP_PLATFORM) && !defined(ZONHAND_SIM) && !defined(ZONHAND_HOST_TEST)
+    if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) >= (136u * 1024u + sz)) {
+        return heap_caps_aligned_alloc(16, (sz + 15u) & ~(size_t)15u, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    }
+#endif
+    (void)sz;
+    return NULL;
 }
 
 static bool mp3_stream_init(mp3_stream_t *st) {
@@ -894,6 +920,20 @@ static esp_err_t play_gemini_tts_sentence(const char *sentence) {
 
 #define ZTTS_VIENEU_ZIP_URL    "https://github.com/hva-org/echopoint/releases/download/2.3.0-echo.1/echopoint-voices-2.3.0-echo.1.zip"
 #define ZTTS_VIENEU_ZIP_TMP    "/sdcard/voices/_vieneu.zip.tmp"
+#define ZTTS_VOICE_CATALOG_MAX 24
+
+typedef struct {
+    char name[64];
+    char path[256];
+} ztts_voice_entry_t;
+
+typedef struct {
+    char sub[256];
+    char full[256];
+} vtts_scan_scratch_t;
+
+static ztts_voice_entry_t *s_voice_catalog = NULL;
+static int s_voice_catalog_count = 0;
 
 static struct {
     bool active;
@@ -922,90 +962,210 @@ static bool vtts_filename_valid(const char *name) {
     return len > 5 && strcasecmp(name + len - 5, ".vtts") == 0;
 }
 
+static bool vtts_file_valid(const char *full_path) {
+    if (!full_path || !full_path[0]) return false;
+    struct stat st;
+    if (stat(full_path, &st) != 0 || !S_ISREG(st.st_mode)) return false;
+#ifdef ZONHAND_SIM
+    if (st.st_size <= 0) return false;
+    if (st.st_size <= 64) return false; /* Reject mock/dummy stubs in sim cleanly */
+#else
+    if (st.st_size < 65536 || st.st_size > 16777216) return false;
+#endif
+    FILE *fp = fopen(full_path, "rb");
+    if (!fp) return false;
+    uint8_t magic[4] = {0};
+    bool ok = (fread(magic, 1, 4, fp) == 4 && memcmp(magic, "VTTS", 4) == 0);
+    fclose(fp);
+    return ok;
+}
+
 static int vtts_filename_priority(const char *name) {
     if (!name) return 9;
     if (ci_strstr(name, "vtts-vien-nuen-m")) return 0;
     if (ci_strstr(name, "vtts-vien-nuen-s")) return 1;
-    if (ci_strstr(name, "vien")) return 2;
-    if (strncasecmp(name, "vi-", 3) == 0 || ci_strstr(name, "vi-")) return 3;
-    return 4;
+    if (ci_strstr(name, "vtts-vien-nu10-m")) return 2;
+    if (ci_strstr(name, "vtts-vien-nu10-s")) return 3;
+    if (ci_strstr(name, "vien")) return 4;
+    if (strncasecmp(name, "vi-", 3) == 0 || ci_strstr(name, "vi-")) return 4;
+    if (ci_strstr(name, "vtts-en-")) return 5;
+    return 6;
+}
+
+static void add_catalog_entry(ztts_voice_entry_t *cat, int *count, const char *name, const char *full) {
+    if (!cat || !count || !name || !full) return;
+    if (*count >= ZTTS_VOICE_CATALOG_MAX) return;
+    for (int i = 0; i < *count; ++i) {
+        if (strcmp(cat[i].name, name) == 0) return;
+    }
+    if (!vtts_file_valid(full)) return;
+    snprintf(cat[*count].name, sizeof(cat[*count].name), "%s", name);
+    snprintf(cat[*count].path, sizeof(cat[*count].path), "%s", full);
+    (*count)++;
+}
+
+static void scan_vtts_dir_flat(const char *dir_path, ztts_voice_entry_t *cat,
+                               int *count, vtts_scan_scratch_t *sc) {
+    if (!dir_path || !sc || *count >= ZTTS_VOICE_CATALOG_MAX) return;
+    DIR *dir = opendir(dir_path);
+    if (!dir) return;
+    struct dirent *ent;
+    while ((ent = readdir(dir)) != NULL) {
+        const char *name = ent->d_name;
+        if (!vtts_filename_valid(name)) continue;
+        int n = snprintf(sc->full, sizeof(sc->full), "%s/%s", dir_path, name);
+        if (n > 0 && (size_t)n < sizeof(sc->full)) {
+            add_catalog_entry(cat, count, name, sc->full);
+        }
+    }
+    closedir(dir);
+}
+
+static void scan_vtts_dir_tree(const char *root_dir, ztts_voice_entry_t *cat,
+                               int *count, vtts_scan_scratch_t *sc) {
+    if (!root_dir || !sc || *count >= ZTTS_VOICE_CATALOG_MAX) return;
+    scan_vtts_dir_flat(root_dir, cat, count, sc);
+
+    DIR *dir = opendir(root_dir);
+    if (!dir) return;
+    struct dirent *ent;
+    while ((ent = readdir(dir)) != NULL) {
+        if (*count >= ZTTS_VOICE_CATALOG_MAX) break;
+        const char *name = ent->d_name;
+        if (!name || !name[0] || name[0] == '.') continue;
+        int n = snprintf(sc->sub, sizeof(sc->sub), "%s/%s", root_dir, name);
+        if (n <= 0 || (size_t)n >= sizeof(sc->sub)) continue;
+        struct stat st;
+        if (stat(sc->sub, &st) == 0 && S_ISDIR(st.st_mode)) {
+            scan_vtts_dir_flat(sc->sub, cat, count, sc);
+        }
+    }
+    closedir(dir);
+}
+
+void ztts_invalidate_offline_cache(void) {
+    lock_tts();
+    s_dl.count_valid = false;
+    unlock_tts();
 }
 
 static bool resolve_vtts_full_path(const char *basename, char *out_path, size_t cap) {
     if (!basename || !basename[0] || !out_path || cap == 0) return false;
-    static const char *const dirs[] = { "/sdcard/voices", "/sdcard/vtts" };
-    for (size_t d = 0; d < sizeof(dirs) / sizeof(dirs[0]); ++d) {
-        int n = snprintf(out_path, cap, "%s/%s", dirs[d], basename);
-        if (n > 0 && (size_t)n < cap) {
-            struct stat st;
-            if (stat(out_path, &st) == 0 && S_ISREG(st.st_mode)) {
+    lock_tts();
+    if (s_voice_catalog) {
+        for (int i = 0; i < s_voice_catalog_count; ++i) {
+            if (strcmp(s_voice_catalog[i].name, basename) == 0) {
+                snprintf(out_path, cap, "%s", s_voice_catalog[i].path);
+                unlock_tts();
+                return vtts_file_valid(out_path);
+            }
+        }
+    }
+    unlock_tts();
+
+    (void)ztts_list_offline_voices(NULL, 0);
+    lock_tts();
+    if (s_voice_catalog) {
+        for (int i = 0; i < s_voice_catalog_count; ++i) {
+            if (strcmp(s_voice_catalog[i].name, basename) == 0) {
+                snprintf(out_path, cap, "%s", s_voice_catalog[i].path);
+                unlock_tts();
                 return true;
             }
         }
     }
+    unlock_tts();
     return false;
 }
 
 int ztts_list_offline_voices(char out_names[][64], int max_items) {
-    enum { MAX_SCAN = 32 };
-    char (*list)[64] = calloc(MAX_SCAN, 64);
-    if (!list) return 0;
+    ztts_voice_entry_t *cat = (ztts_voice_entry_t *)ztts_alloc_psram(
+        sizeof(ztts_voice_entry_t) * ZTTS_VOICE_CATALOG_MAX);
+    vtts_scan_scratch_t *sc = (vtts_scan_scratch_t *)ztts_alloc_psram(sizeof(vtts_scan_scratch_t));
+    if (!cat || !sc) {
+        free(cat);
+        free(sc);
+        return 0;
+    }
     int count = 0;
 
-    static const char *const dirs[] = { "/sdcard/voices", "/sdcard/vtts" };
-    for (size_t d = 0; d < sizeof(dirs) / sizeof(dirs[0]); ++d) {
-        DIR *dir = opendir(dirs[d]);
-        if (!dir) continue;
+    static const char *const k_dirs[] = {
+        "/sdcard/voices",
+        "/sdcard/tts",
+        "/sdcard/vtts",
+        "/flash/voices",
+        "/flash/tts",
+    };
+    for (size_t d = 0; d < sizeof(k_dirs) / sizeof(k_dirs[0]); ++d) {
+        scan_vtts_dir_tree(k_dirs[d], cat, &count, sc);
+    }
+
+    /* Also detect manually extracted /sdcard/echopoint-voices* folders */
+    DIR *sd = opendir("/sdcard");
+    if (sd) {
         struct dirent *ent;
-        while ((ent = readdir(dir)) != NULL) {
+        while ((ent = readdir(sd)) != NULL && count < ZTTS_VOICE_CATALOG_MAX) {
             const char *name = ent->d_name;
-            if (!vtts_filename_valid(name)) continue;
-            bool dup = false;
-            for (int i = 0; i < count; ++i) {
-                if (strcmp(list[i], name) == 0) {
-                    dup = true;
-                    break;
+            if (!name || strncasecmp(name, "echopoint", 9) != 0) continue;
+            int n = snprintf(sc->sub, sizeof(sc->sub), "/sdcard/%s", name);
+            if (n > 0 && (size_t)n < sizeof(sc->sub)) {
+                struct stat st;
+                if (stat(sc->sub, &st) == 0 && S_ISDIR(st.st_mode)) {
+                    scan_vtts_dir_tree(sc->sub, cat, &count, sc);
                 }
             }
-            if (!dup && count < MAX_SCAN) {
-                snprintf(list[count++], 64, "%s", name);
-            }
         }
-        closedir(dir);
+        closedir(sd);
     }
 
     for (int i = 0; i < count; ++i) {
         for (int j = i + 1; j < count; ++j) {
-            int pi = vtts_filename_priority(list[i]);
-            int pj = vtts_filename_priority(list[j]);
-            if (pj < pi || (pj == pi && strcmp(list[j], list[i]) < 0)) {
-                char tmp[64];
-                memcpy(tmp, list[i], 64);
-                memcpy(list[i], list[j], 64);
-                memcpy(list[j], tmp, 64);
+            int pi = vtts_filename_priority(cat[i].name);
+            int pj = vtts_filename_priority(cat[j].name);
+            if (pj < pi || (pj == pi && strcmp(cat[j].name, cat[i].name) < 0)) {
+                ztts_voice_entry_t tmp = cat[i];
+                cat[i] = cat[j];
+                cat[j] = tmp;
             }
         }
     }
 
     lock_tts();
+    if (!s_voice_catalog) {
+        s_voice_catalog = (ztts_voice_entry_t *)ztts_alloc_psram(
+            sizeof(ztts_voice_entry_t) * ZTTS_VOICE_CATALOG_MAX);
+    }
+    if (s_voice_catalog) {
+        memcpy(s_voice_catalog, cat, sizeof(ztts_voice_entry_t) * (size_t)count);
+        s_voice_catalog_count = count;
+    }
     s_dl.installed_count = count;
     s_dl.count_valid = true;
+    /* Heal active voice path if unset or missing */
+    if (count > 0) {
+        bool cur_valid = (s_tts.offline_voice_path[0] != '\0' && vtts_file_valid(s_tts.offline_voice_path));
+        if (!cur_valid) {
+            snprintf(s_tts.offline_voice_path, sizeof(s_tts.offline_voice_path), "%s", cat[0].path);
+        }
+    }
     unlock_tts();
 
     int ret = count;
     if (out_names && max_items > 0) {
         int copy_n = count < max_items ? count : max_items;
         for (int i = 0; i < copy_n; ++i) {
-            snprintf(out_names[i], 64, "%s", list[i]);
+            snprintf(out_names[i], 64, "%s", cat[i].name);
         }
         ret = copy_n;
     }
-    free(list);
+    free(cat);
+    free(sc);
     return ret;
 }
 
 bool ztts_cycle_offline_voice(void) {
     prefs_load_once();
+    ztts_invalidate_offline_cache();
     char (*names)[64] = calloc(16, 64);
     if (!names) return false;
     int cnt = ztts_list_offline_voices(names, 16);
@@ -1031,7 +1191,7 @@ bool ztts_cycle_offline_voice(void) {
     }
     int next_idx = (cur_idx >= 0) ? ((cur_idx + 1) % cnt) : 0;
 
-    char full[192];
+    char full[256];
     bool ok = resolve_vtts_full_path(names[next_idx], full, sizeof(full));
     free(names);
     if (!ok) return false;
@@ -1042,19 +1202,19 @@ bool ztts_cycle_offline_voice(void) {
 
 static bool find_first_vtts_file(char *out_path, size_t cap) {
     lock_tts();
-    if (s_tts.offline_voice_path[0]) {
-        struct stat st;
-        if (stat(s_tts.offline_voice_path, &st) == 0 && S_ISREG(st.st_mode)) {
-            snprintf(out_path, cap, "%s", s_tts.offline_voice_path);
-            unlock_tts();
-            return true;
-        }
+    if (s_tts.offline_voice_path[0] && vtts_file_valid(s_tts.offline_voice_path)) {
+        snprintf(out_path, cap, "%s", s_tts.offline_voice_path);
+        unlock_tts();
+        return true;
     }
     unlock_tts();
 
     char first[1][64] = {{0}};
     if (ztts_list_offline_voices(first, 1) > 0) {
-        return resolve_vtts_full_path(first[0], out_path, cap);
+        if (resolve_vtts_full_path(first[0], out_path, cap)) {
+            ztts_set_offline_voice_path(out_path);
+            return true;
+        }
     }
     return false;
 }
@@ -1086,8 +1246,12 @@ static int on_vtts_ids_chunk(const int32_t *ids, int n, void *user) {
         ctx->aborted = true;
         return 1;
     }
+    float spd = zonhand_audio_get_speed();
+    if (spd < ZONHAND_AUDIO_SPEED_MIN) spd = ZONHAND_AUDIO_SPEED_MIN;
+    if (spd > ZONHAND_AUDIO_SPEED_MAX) spd = ZONHAND_AUDIO_SPEED_MAX;
+    float length_scale = 1.0f / spd;
     long rc = vtts_synthesize_stream_ex(
-        ctx->model, ids, n, 1.0f, 16, 64,
+        ctx->model, ids, n, length_scale, 16, 64,
         on_vtts_pcm_chunk, ctx, ctx->arena, ctx->arena_bytes);
     if (rc < 0 || ctx->aborted) return 1;
     return 0;
@@ -1105,12 +1269,17 @@ typedef struct {
     vtts_text_ws *ws;
     void *arena;
     size_t arena_bytes;
+    void *fast_scratch;
     vtts_lang lang;
     bool valid;
 } vtts_session_t;
 
 static void vtts_session_free(vtts_session_t *vs) {
     if (!vs) return;
+    if (vs->fast_scratch) {
+        vtts_set_fast_scratch(NULL, 0);
+        heap_caps_free(vs->fast_scratch);
+    }
     if (vs->rt_raw) {
         vtts_runtime_bind(NULL, 0);
         heap_caps_free(vs->rt_raw);
@@ -1122,6 +1291,55 @@ static void vtts_session_free(vtts_session_t *vs) {
     memset(vs, 0, sizeof(*vs));
 }
 
+static FILE *open_lex_file(const char *voice_path, size_t *out_size) {
+#if defined(ESP_PLATFORM) && !defined(ZONHAND_SIM) && !defined(ZONHAND_HOST_TEST)
+    if (heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) < (3u * 1024u * 1024u)) {
+        (void)voice_path;
+        (void)out_size;
+        return NULL;
+    }
+#endif
+    char *cand = (char *)ztts_alloc_psram(256);
+    if (!cand) return NULL;
+
+    static const char *const k_lex_paths[] = {
+        "/sdcard/voices/lex_en.bin",
+        "/sdcard/tts/lex_en.bin",
+        "/flash/voices/lex_en.bin",
+        "/flash/tts/lex_en.bin",
+    };
+
+    const char *slash = voice_path ? strrchr(voice_path, '/') : NULL;
+    if (slash && (size_t)(slash - voice_path) + 12 < 256) {
+        size_t dir_len = (size_t)(slash - voice_path);
+        memcpy(cand, voice_path, dir_len);
+        snprintf(cand + dir_len, 256 - dir_len, "/lex_en.bin");
+        struct stat st;
+        if (stat(cand, &st) == 0 && st.st_size > 0 && st.st_size < 4 * 1024 * 1024) {
+            FILE *fp = fopen(cand, "rb");
+            if (fp) {
+                *out_size = (size_t)st.st_size;
+                free(cand);
+                return fp;
+            }
+        }
+    }
+
+    for (size_t i = 0; i < sizeof(k_lex_paths) / sizeof(k_lex_paths[0]); ++i) {
+        struct stat st;
+        if (stat(k_lex_paths[i], &st) == 0 && st.st_size > 0 && st.st_size < 4 * 1024 * 1024) {
+            FILE *fp = fopen(k_lex_paths[i], "rb");
+            if (fp) {
+                *out_size = (size_t)st.st_size;
+                free(cand);
+                return fp;
+            }
+        }
+    }
+    free(cand);
+    return NULL;
+}
+
 static bool vtts_session_load(vtts_session_t *vs, const char *voice_path) {
     memset(vs, 0, sizeof(*vs));
     struct stat st;
@@ -1129,7 +1347,7 @@ static bool vtts_session_load(vtts_session_t *vs, const char *voice_path) {
         return false;
     }
     vs->model_bytes = (size_t)st.st_size;
-    vs->model_blob = heap_caps_malloc(vs->model_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    vs->model_blob = ztts_alloc_psram_aligned16(vs->model_bytes);
     if (!vs->model_blob) return false;
 
     FILE *fp = fopen(voice_path, "rb");
@@ -1145,42 +1363,38 @@ static bool vtts_session_load(vtts_session_t *vs, const char *voice_path) {
         return false;
     }
 
-    /* Optional English lexicon alongside voice pack */
-    FILE *lfp = fopen("/sdcard/voices/lex_en.bin", "rb");
+    size_t lex_sz = 0;
+    FILE *lfp = open_lex_file(voice_path, &lex_sz);
     if (lfp) {
-        struct stat lst;
-        if (stat("/sdcard/voices/lex_en.bin", &lst) == 0 && lst.st_size > 0 && lst.st_size < 4 * 1024 * 1024) {
-            vs->lex_bytes = (size_t)lst.st_size;
-            vs->lex_blob = heap_caps_malloc(vs->lex_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-            if (vs->lex_blob && fread(vs->lex_blob, 1, vs->lex_bytes, lfp) == vs->lex_bytes &&
-                vtts_lex_init(&vs->lex, vs->lex_blob, vs->lex_bytes) == 0) {
-                vs->has_lex = true;
-            }
+        vs->lex_bytes = lex_sz;
+        vs->lex_blob = ztts_alloc_psram_aligned16(vs->lex_bytes);
+        if (vs->lex_blob && fread(vs->lex_blob, 1, vs->lex_bytes, lfp) == vs->lex_bytes &&
+            vtts_lex_init(&vs->lex, vs->lex_blob, vs->lex_bytes) == 0) {
+            vs->has_lex = true;
         }
         fclose(lfp);
     }
 
     size_t rt_bytes = vtts_runtime_bytes();
-    vs->rt_raw = heap_caps_malloc(rt_bytes + 16, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    if (!vs->rt_raw) {
-        vtts_session_free(vs);
-        return false;
-    }
-    uintptr_t rt_aligned = ((uintptr_t)vs->rt_raw + 15u) & ~(uintptr_t)15u;
-    if (vtts_runtime_bind((void *)rt_aligned, rt_bytes) != VTTS_OK) {
+    vs->rt_raw = ztts_alloc_psram_aligned16(rt_bytes);
+    if (!vs->rt_raw || vtts_runtime_bind(vs->rt_raw, rt_bytes) != VTTS_OK) {
         vtts_session_free(vs);
         return false;
     }
 
-    vs->ws = heap_caps_calloc(1, sizeof(vtts_text_ws), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    vs->ws = (vtts_text_ws *)ztts_alloc_psram_aligned16(sizeof(vtts_text_ws));
     vs->arena_bytes = vtts_stream_arena_bytes(&vs->model, VTTS_TEXT_MAX_IDS, 64);
-    if (vs->arena_bytes < 1300 * 1024) {
-        ESP_LOGI(TAG, "vtts stream arena=%u bytes", (unsigned)vs->arena_bytes);
-    }
-    vs->arena = heap_caps_malloc(vs->arena_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    ESP_LOGI(TAG, "vtts stream arena=%u bytes (sr=%d tok=%d)",
+             (unsigned)vs->arena_bytes, vs->model.sample_rate, vtts_token_set(&vs->model));
+    vs->arena = ztts_alloc_psram_aligned16(vs->arena_bytes);
     if (!vs->ws || !vs->arena) {
         vtts_session_free(vs);
         return false;
+    }
+
+    vs->fast_scratch = ztts_alloc_sram_aligned16(16384);
+    if (vs->fast_scratch) {
+        vtts_set_fast_scratch(vs->fast_scratch, 16384);
     }
 
     int tokset = vtts_token_set(&vs->model);
@@ -1407,8 +1621,10 @@ static void studio_worker(void *arg) {
     fclose(fp);
     mp3_stream_deinit(mp3);
     free(mp3);
-    zonhand_audio_close();
+    zonhand_audio_set_speed_bypass(false);
+    zonhand_audio_close_ex(false);
     notify_state(ZTTS_STATE_IDLE, -1, "", s_tts.stop_req ? "Đã dừng phát" : "Đã đọc xong chương");
+    s_tts.worker_active = false;
     s_tts.running = false;
     vTaskDelete(NULL);
 }
@@ -1417,17 +1633,52 @@ typedef struct {
     bool use_vtts;
     bool wait_wifi;
     bool test_chime;
+    uint32_t gen;
     char vtts_path[256];
 } tts_worker_cfg_t;
+
+static void report_audio_open_error(esp_err_t err) {
+    const char *aerr = zonhand_audio_last_error();
+    char msg[128];
+    if (err == ESP_ERR_INVALID_STATE) {
+        snprintf(msg, sizeof(msg), "Đã dừng âm thanh");
+    } else if (aerr && aerr[0]) {
+        snprintf(msg, sizeof(msg), "Lỗi âm thanh: %.96s", aerr);
+    } else {
+        snprintf(msg, sizeof(msg), "Không mở được bộ giải mã âm thanh BH1098G");
+    }
+    notify_state(ZTTS_STATE_ERROR, -1, "", msg);
+}
+
+static bool wait_prior_worker_done(uint32_t my_gen) {
+    for (int i = 0; i < 150 && s_tts.worker_active; ++i) {
+        if (my_gen != s_tts.session_gen || s_tts.stop_req) {
+            return false;
+        }
+        sleep_ms(20);
+    }
+    return (my_gen == s_tts.session_gen && !s_tts.stop_req && !s_tts.worker_active);
+}
 
 static void tts_worker(void *arg) {
     tts_worker_cfg_t *cfg = (tts_worker_cfg_t *)arg;
     bool use_vtts = cfg->use_vtts;
     bool wait_wifi = cfg->wait_wifi;
     bool test_chime = cfg->test_chime;
-    char vtts_path[256];
-    snprintf(vtts_path, sizeof(vtts_path), "%s", cfg->vtts_path);
+    uint32_t my_gen = cfg->gen;
+    char *vtts_path = (char *)ztts_alloc_psram(256);
+    if (vtts_path) {
+        snprintf(vtts_path, 256, "%s", cfg->vtts_path);
+    }
     free(cfg);
+
+    if (!vtts_path || !wait_prior_worker_done(my_gen)) {
+        free(vtts_path);
+        if (my_gen == s_tts.session_gen) s_tts.running = false;
+        vTaskDelete(NULL);
+        return;
+    }
+    s_tts.worker_active = true;
 
     if (test_chime) {
         notify_state(ZTTS_STATE_LOADING, 0, "Đang kiểm tra loa & Bluetooth...",
@@ -1437,34 +1688,54 @@ static void tts_worker(void *arg) {
             notify_state(ZTTS_STATE_IDLE, 0, "Đã phát âm báo thử loa thành công",
                          "Âm thanh phần cứng hoạt động bình thường");
         } else {
-            notify_state(ZTTS_STATE_ERROR, -1, "",
-                         "Không mở được bộ giải mã âm thanh BH1098G");
+            report_audio_open_error(cerr);
         }
-        zonhand_audio_close();
-        s_tts.running = false;
+        zonhand_audio_close_ex(false);
+        free(vtts_path);
+        s_tts.worker_active = false;
+        if (my_gen == s_tts.session_gen) s_tts.running = false;
         vTaskDelete(NULL);
         return;
     }
 
-    notify_state(ZTTS_STATE_LOADING, 0,
-                 wait_wifi ? "Đang kết nối Wi-Fi..." : "Đang khởi động âm thanh...",
-                 wait_wifi ? "Đang kết nối Wi-Fi..." : "Đang khởi động âm thanh...");
-    (void)zonhand_audio_open(use_vtts ? 22050 : 24000, 1);
-
     if (wait_wifi && !use_vtts) {
+        notify_state(ZTTS_STATE_LOADING, 0, "Đang kết nối Wi-Fi...", "Đang kết nối Wi-Fi...");
         int elapsed = 0;
-        while (!s_tts.stop_req && !wifi_available_for_tts() && elapsed < ZTTS_WIFI_WAIT_MS) {
+        while (!s_tts.stop_req && my_gen == s_tts.session_gen &&
+               !wifi_available_for_tts() && elapsed < ZTTS_WIFI_WAIT_MS) {
             sleep_ms(200);
             elapsed += 200;
         }
+        if (s_tts.stop_req || my_gen != s_tts.session_gen) {
+            free(vtts_path);
+            s_tts.worker_active = false;
+            if (my_gen == s_tts.session_gen) s_tts.running = false;
+            vTaskDelete(NULL);
+            return;
+        }
+    }
+
+    notify_state(ZTTS_STATE_LOADING, 0, "Đang khởi động âm thanh...", "Đang khởi động âm thanh...");
+    esp_err_t aerr = zonhand_audio_open(use_vtts ? 22050 : 24000, 1);
+    if (aerr != ESP_OK) {
+        report_audio_open_error(aerr);
+        zonhand_audio_close_ex(false);
+        free(vtts_path);
+        s_tts.worker_active = false;
+        if (my_gen == s_tts.session_gen) s_tts.running = false;
+        vTaskDelete(NULL);
+        return;
     }
 
 #if ZTTS_HAVE_VTTS
     vtts_session_t *vs = (vtts_session_t *)ztts_alloc_psram(sizeof(*vs));
     if (!vs) {
         notify_state(ZTTS_STATE_ERROR, -1, "", "Thiếu PSRAM khởi tạo VieNeu SD");
-        zonhand_audio_close();
-        s_tts.running = false;
+        zonhand_audio_set_speed_bypass(false);
+        zonhand_audio_close_ex(false);
+        free(vtts_path);
+        s_tts.worker_active = false;
+        if (my_gen == s_tts.session_gen) s_tts.running = false;
         vTaskDelete(NULL);
         return;
     }
@@ -1477,8 +1748,11 @@ static void tts_worker(void *arg) {
             } else {
                 free(vs);
                 notify_state(ZTTS_STATE_ERROR, -1, "", "Lỗi nạp gói giọng VieNeu SD");
-                zonhand_audio_close();
-                s_tts.running = false;
+                zonhand_audio_set_speed_bypass(false);
+                zonhand_audio_close_ex(false);
+                free(vtts_path);
+                s_tts.worker_active = false;
+                if (my_gen == s_tts.session_gen) s_tts.running = false;
                 vTaskDelete(NULL);
                 return;
             }
@@ -1487,17 +1761,17 @@ static void tts_worker(void *arg) {
 #endif
 
     int idx = 0;
-    while (!s_tts.stop_req && idx < s_tts.segment_count) {
+    while (!s_tts.stop_req && my_gen == s_tts.session_gen && idx < s_tts.segment_count) {
         if (s_tts.skip_delta != 0) {
             idx += s_tts.skip_delta;
             s_tts.skip_delta = 0;
             if (idx < 0) idx = 0;
             if (idx >= s_tts.segment_count) break;
         }
-        while (s_tts.paused && !s_tts.stop_req && s_tts.skip_delta == 0) {
+        while (s_tts.paused && !s_tts.stop_req && my_gen == s_tts.session_gen && s_tts.skip_delta == 0) {
             sleep_ms(30);
         }
-        if (s_tts.stop_req) break;
+        if (s_tts.stop_req || my_gen != s_tts.session_gen) break;
         if (s_tts.skip_delta != 0) continue;
 
         const char *sentence = s_tts.segments[idx].text;
@@ -1511,6 +1785,7 @@ static void tts_worker(void *arg) {
                 break;
             }
             s_tts.active_tier = ZTTS_MODE_VTTS_OFFLINE;
+            zonhand_audio_set_speed_bypass(true);
             notify_state(ZTTS_STATE_PLAYING, idx, sentence, "Đang đọc ngoại tuyến (VieNeu SD)");
             vtts_synth_ctx_t sctx = {
                 .model = &vs->model,
@@ -1531,6 +1806,7 @@ static void tts_worker(void *arg) {
 #endif
         } else if (mode == ZTTS_MODE_EDGE_ONLINE) {
             s_tts.active_tier = ZTTS_MODE_EDGE_ONLINE;
+            zonhand_audio_set_speed_bypass(false);
             notify_state(ZTTS_STATE_PLAYING, idx, sentence, "Đang đọc trực tuyến");
             esp_err_t err = stream_edge_neural_sentence(sentence);
             if (err != ESP_OK && !s_tts.stop_req && s_tts.skip_delta == 0) {
@@ -1546,6 +1822,7 @@ static void tts_worker(void *arg) {
             }
         } else if (mode == ZTTS_MODE_GEMINI_TTS) {
             s_tts.active_tier = ZTTS_MODE_GEMINI_TTS;
+            zonhand_audio_set_speed_bypass(false);
             notify_state(ZTTS_STATE_PLAYING, idx, sentence, "Đang đọc giọng Gemini (BYOK)");
             if (play_gemini_tts_sentence(sentence) != ESP_OK && !s_tts.stop_req && s_tts.skip_delta == 0) {
                 notify_state(ZTTS_STATE_ERROR, idx, sentence, "Lỗi giọng Gemini hoặc thiếu API key");
@@ -1555,6 +1832,7 @@ static void tts_worker(void *arg) {
             esp_err_t err = ESP_FAIL;
             if (wifi_available_for_tts()) {
                 s_tts.active_tier = ZTTS_MODE_EDGE_ONLINE;
+                zonhand_audio_set_speed_bypass(false);
                 notify_state(ZTTS_STATE_PLAYING, idx, sentence, "Đang đọc trực tuyến (Z-Hub)");
                 err = stream_edge_neural_sentence(sentence);
                 if (err != ESP_OK && !s_tts.stop_req && s_tts.skip_delta == 0) {
@@ -1569,12 +1847,14 @@ static void tts_worker(void *arg) {
             }
             if (err != ESP_OK && !s_tts.stop_req && s_tts.skip_delta == 0) {
 #if ZTTS_HAVE_VTTS
-                if (!vs->valid && find_first_vtts_file(vtts_path, sizeof(vtts_path))) {
-                    (void)zonhand_audio_open(22050, 1);
-                    (void)vtts_session_load(vs, vtts_path);
+                if (!vs->valid && find_first_vtts_file(vtts_path, 256)) {
+                    if (zonhand_audio_open(22050, 1) == ESP_OK) {
+                        (void)vtts_session_load(vs, vtts_path);
+                    }
                 }
                 if (vs->valid) {
                     s_tts.active_tier = ZTTS_MODE_VTTS_OFFLINE;
+                    zonhand_audio_set_speed_bypass(true);
                     notify_state(ZTTS_STATE_PLAYING, idx, sentence, "Đang đọc ngoại tuyến (VieNeu SD)");
                     vtts_synth_ctx_t sctx = {
                         .model = &vs->model,
@@ -1599,7 +1879,7 @@ static void tts_worker(void *arg) {
             }
         }
 
-        if (s_tts.skip_delta == 0 && !s_tts.stop_req) {
+        if (s_tts.skip_delta == 0 && !s_tts.stop_req && my_gen == s_tts.session_gen) {
             ++idx;
         }
     }
@@ -1608,11 +1888,16 @@ static void tts_worker(void *arg) {
     vtts_session_free(vs);
     free(vs);
 #endif
-    zonhand_audio_close();
-    if (s_tts.state != ZTTS_STATE_ERROR) {
+    free(vtts_path);
+    zonhand_audio_set_speed_bypass(false);
+    zonhand_audio_close_ex(false);
+    if (my_gen == s_tts.session_gen && s_tts.state != ZTTS_STATE_ERROR) {
         notify_state(ZTTS_STATE_IDLE, -1, "", s_tts.stop_req ? "Đã dừng đọc" : "Đã đọc xong");
     }
-    s_tts.running = false;
+    s_tts.worker_active = false;
+    if (my_gen == s_tts.session_gen) {
+        s_tts.running = false;
+    }
     vTaskDelete(NULL);
 }
 
@@ -1631,11 +1916,13 @@ esp_err_t ztts_play_test_chime(ztts_event_cb_t callback) {
     s_tts.paused = false;
     s_tts.skip_delta = 0;
     s_tts.progress_pct = 0;
+    uint32_t gen = ++s_tts.session_gen;
     unlock_tts();
 
     tts_worker_cfg_t *cfg = calloc(1, sizeof(tts_worker_cfg_t));
     if (!cfg) return ESP_ERR_NO_MEM;
     cfg->test_chime = true;
+    cfg->gen = gen;
 
     s_tts.running = true;
     BaseType_t ok;
@@ -1684,6 +1971,7 @@ esp_err_t ztts_speak_text_ex(const char *title, const char *text,
     s_tts.paused = false;
     s_tts.skip_delta = 0;
     s_tts.progress_pct = 0;
+    uint32_t gen = ++s_tts.session_gen;
     unlock_tts();
 
     if (split_sentences(text) <= 0) {
@@ -1693,6 +1981,7 @@ esp_err_t ztts_speak_text_ex(const char *title, const char *text,
 
     tts_worker_cfg_t *cfg = calloc(1, sizeof(tts_worker_cfg_t));
     if (!cfg) return ESP_ERR_NO_MEM;
+    cfg->gen = gen;
 
     bool has_vtts_file = find_first_vtts_file(cfg->vtts_path, sizeof(cfg->vtts_path));
     if (s_tts.mode == ZTTS_MODE_VTTS_OFFLINE) {
@@ -1768,10 +2057,11 @@ esp_err_t ztts_play_studio(const char *mp3_path, const char *sync_json_path,
     s_tts.skip_delta = 0;
     s_tts.progress_pct = 0;
     s_tts.active_tier = ZTTS_MODE_STUDIO_SYNC;
+    ++s_tts.session_gen;
     unlock_tts();
 
-    (void)zonhand_audio_open(24000, 1);
     s_tts.running = true;
+    s_tts.worker_active = true;
 #ifndef ZONHAND_SIM
     BaseType_t ok = xTaskCreatePinnedToCoreWithCaps(
         studio_worker, "ztts_studio", 28672, NULL, 4, NULL, 0,
@@ -1780,26 +2070,38 @@ esp_err_t ztts_play_studio(const char *mp3_path, const char *sync_json_path,
     BaseType_t ok = xTaskCreatePinnedToCore(studio_worker, "ztts_studio", 28672, NULL, 4, NULL, 0);
 #endif
     if (ok != pdPASS) {
+        s_tts.worker_active = false;
         s_tts.running = false;
-        zonhand_audio_close();
         return ESP_ERR_NO_MEM;
     }
     return ESP_OK;
 }
 
 void ztts_stop(void) {
-    if (!s_tts.running) {
-        zonhand_audio_close();
-        return;
-    }
+    lock_tts();
+    ++s_tts.session_gen;
     s_tts.stop_req = true;
     s_tts.paused = false;
-    for (int i = 0; i < 200 && s_tts.running; ++i) {
+    unlock_tts();
+    bh1098g_cancel_pending();
+
+    if (!s_tts.running && !s_tts.worker_active) {
+        if (zonhand_audio_is_open()) {
+            zonhand_audio_close_ex(false);
+        }
+        return;
+    }
+    /* Non-blocking bound: wait at most ~250ms on UI thread so UI never freezes */
+    for (int i = 0; i < 12 && (s_tts.running || s_tts.worker_active); ++i) {
         sleep_ms(20);
     }
-    zonhand_audio_close();
+    if (!s_tts.worker_active && zonhand_audio_is_open()) {
+        zonhand_audio_close_ex(false);
+    }
     lock_tts();
+    s_tts.running = false;
     s_tts.state = ZTTS_STATE_IDLE;
+    snprintf(s_tts.status_text, sizeof(s_tts.status_text), "Đã dừng đọc");
     unlock_tts();
 }
 
@@ -2005,8 +2307,8 @@ esp_err_t ztts_vieneu_download_start(void) {
 #else /* !ZONHAND_SIM */
 
 typedef struct {
-    char current_url[1024];
-    char location[1024];
+    char current_url[2048];
+    char location[2048];
     bool location_overflow;
     char tmp_path[192];
     char dst_path[192];
@@ -2036,7 +2338,7 @@ static bool dl_redirect_allowed(const char *url) {
         "https://release-assets.githubusercontent.com/",
         "https://raw.githubusercontent.com/",
     };
-    if (!url || !url[0] || strlen(url) >= 1024) return false;
+    if (!url || !url[0] || strlen(url) >= 2048) return false;
     bool prefix_ok = false;
     for (size_t i = 0; i < sizeof(prefixes) / sizeof(prefixes[0]); ++i) {
         if (strncmp(url, prefixes[i], strlen(prefixes[i])) == 0) {
@@ -2133,7 +2435,7 @@ static void vieneu_dl_worker(void *arg) {
             .method = HTTP_METHOD_GET,
             .timeout_ms = 20000,
             .buffer_size = 4096,
-            .buffer_size_tx = 2048,
+            .buffer_size_tx = 4096,
             .crt_bundle_attach = esp_crt_bundle_attach,
             .disable_auto_redirect = true,
             .keep_alive_enable = true,
@@ -2142,7 +2444,7 @@ static void vieneu_dl_worker(void *arg) {
         };
         client = esp_http_client_init(&cfg);
         if (!client) break;
-        esp_http_client_set_header(client, "User-Agent", "zOnhand/0.0.12 (Metalio47; ESP32-S31)");
+        esp_http_client_set_header(client, "User-Agent", "zOnhand/0.0.13 (Metalio47; ESP32-S31)");
         esp_http_client_set_header(client, "Accept-Encoding", "identity");
         if (esp_http_client_open(client, 0) != ESP_OK) {
             esp_http_client_cleanup(client);
@@ -2173,7 +2475,9 @@ static void vieneu_dl_worker(void *arg) {
         }
         free(w);
         heap_caps_free(rx);
-        dl_finish(false, 0, "Lỗi tải gói giọng VieNeu từ máy chủ");
+        char msg[80];
+        snprintf(msg, sizeof(msg), status > 0 ? "Lỗi tải VieNeu (HTTP %d)" : "Không nối được máy chủ VieNeu", status);
+        dl_finish(false, 0, msg);
         vTaskDelete(NULL);
         return;
     }
@@ -2250,12 +2554,6 @@ static void vieneu_dl_worker(void *arg) {
         return;
     }
 
-    static const char *const k_targets[] = {
-        "vtts-vien-nuen-m-v0.13.q8.vtts",
-        "vtts-vien-nuen-s-v0.13.q8.vtts",
-        "vtts-vien-nu10-m-v0.11.q8.vtts",
-        "lex_en.bin",
-    };
     int extracted_vtts = 0;
     int extracted_total = 0;
     size_t n_entries = zip_entry_count(zr);
@@ -2265,22 +2563,17 @@ static void vieneu_dl_worker(void *arg) {
         if (!ename) continue;
         const char *slash = strrchr(ename, '/');
         const char *base = slash ? slash + 1 : ename;
-        int match_idx = -1;
-        for (int t = 0; t < (int)(sizeof(k_targets) / sizeof(k_targets[0])); ++t) {
-            if (strcmp(base, k_targets[t]) == 0) {
-                match_idx = t;
-                break;
-            }
-        }
-        if (match_idx < 0) continue;
+        if (!base[0] || base[0] == '.') continue;
+        bool is_vtts = vtts_filename_valid(base);
+        bool is_lex = (strcmp(base, "lex_en.bin") == 0);
+        if (!is_vtts && !is_lex) continue;
 
         size_t esize = zip_entry_size(zr, (int)i);
         if (esize == 0 || esize > ZIP_OUTPUT_MAX) continue;
-        uint8_t *ebuf = heap_caps_malloc(esize, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        uint8_t *ebuf = (uint8_t *)ztts_alloc_psram_aligned16(esize);
         if (!ebuf) continue;
 
         bool entry_ok = (zip_extract(zr, (int)i, ebuf, esize) == ESP_OK);
-        bool is_vtts = vtts_filename_valid(base);
         if (entry_ok && is_vtts) {
             entry_ok = (esize >= 4 && memcmp(ebuf, "VTTS", 4) == 0);
 #if ZTTS_HAVE_VTTS
@@ -2317,7 +2610,7 @@ static void vieneu_dl_worker(void *arg) {
         }
         heap_caps_free(ebuf);
 
-        int pct = 80 + ((extracted_total * 19) / 4);
+        int pct = 80 + ((extracted_total * 19) / 7);
         if (pct > 99) pct = 99;
         dl_set_progress(pct, "Đang cài đặt giọng VieNeu SD...");
     }
@@ -2326,16 +2619,17 @@ static void vieneu_dl_worker(void *arg) {
     (void)unlink(ZTTS_VIENEU_ZIP_TMP);
 
     if (extracted_vtts > 0) {
-        struct stat mst = {0};
-        if (stat("/sdcard/voices/vtts-vien-nuen-m-v0.13.q8.vtts", &mst) == 0 && S_ISREG(mst.st_mode)) {
+        ztts_invalidate_offline_cache();
+        (void)ztts_list_offline_voices(NULL, 0);
+        if (vtts_file_valid("/sdcard/voices/vtts-vien-nuen-m-v0.13.q8.vtts")) {
             ztts_set_offline_voice_path("/sdcard/voices/vtts-vien-nuen-m-v0.13.q8.vtts");
         } else if (find_first_vtts_file(w->dst_path, sizeof(w->dst_path))) {
             ztts_set_offline_voice_path(w->dst_path);
         }
-        (void)ztts_list_offline_voices(NULL, 0);
         free(w);
         dl_finish(true, 100, "Đã cài đặt giọng VieNeu SD");
     } else {
+        ztts_invalidate_offline_cache();
         (void)ztts_list_offline_voices(NULL, 0);
         free(w);
         dl_finish(false, 0, "Không giải nén được tệp .vtts hợp lệ");
@@ -2357,7 +2651,9 @@ esp_err_t ztts_vieneu_download_start(void) {
     snprintf(s_dl.status, sizeof(s_dl.status), "Đang chuẩn bị tải VieNeu SD...");
     unlock_tts();
 
-    if (xTaskCreatePinnedToCore(vieneu_dl_worker, "ztts_dl", 8192, NULL, 3, NULL, 0) != pdPASS) {
+    if (xTaskCreatePinnedToCoreWithCaps(
+            vieneu_dl_worker, "ztts_dl", 10240, NULL, 3, NULL, 0,
+            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
         dl_finish(false, 0, "Không đủ bộ nhớ tạo tác vụ tải");
         return ESP_ERR_NO_MEM;
     }

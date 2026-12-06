@@ -37,6 +37,13 @@ esp_err_t zonhand_audio_play_test_chime(void);
 
 /** Flush pending resampler/sonic samples and release I2S/SDL audio stream. */
 void zonhand_audio_close(void);
+void zonhand_audio_close_ex(bool flush_pending);
+
+/** Flush any deferred NVS audio preference writes immediately (e.g. on page exit). */
+void zonhand_audio_flush_prefs(void);
+
+/** Last human-readable hardware/pipeline error message (empty if none). */
+const char *zonhand_audio_last_error(void);
 
 /** Write PCM16 frames (frame_count samples per channel) through LPF + Sonic + volume to sink. */
 int zonhand_audio_write_pcm(const int16_t *samples, size_t frame_count);
@@ -58,6 +65,7 @@ int zonhand_audio_get_volume(void);
 /** Set/get pitch-preserving playback speed 0.70..2.00 (persisted in NVS). */
 void zonhand_audio_set_speed(float speed);
 float zonhand_audio_get_speed(void);
+void zonhand_audio_set_speed_bypass(bool bypass);
 
 /** Pause/resume output (mutes speaker PA immediately when paused; tracks 30s idle auto-off). */
 void zonhand_audio_set_paused(bool paused);

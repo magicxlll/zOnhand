@@ -30,6 +30,7 @@
 #include "read_pico_sd.h"
 #include "usb_storage.h"
 #include "ztts_engine.h"
+#include "bh1098g_bt.h"
 #include "ui_kit.h"
 
 #include <stdio.h>
@@ -889,6 +890,7 @@ void enter_lock_and_sleep(
     pico_boot_clear_resume();
     (void)lock_resume_media_io(0);
     if (system_lock) app_font_end_lock(&lock_font);
+    bh1098g_reset_after_sleep();
     read_pico_transfer_resume_after_sleep();
     ble_pt_resume_after_sleep();
 

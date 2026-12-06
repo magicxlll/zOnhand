@@ -156,7 +156,7 @@ static bool s_save_error,s_folder_attempted;
 static uint8_t *s_folder;
 static bool s_folder_fast;
 static uint32_t s_folder_key;
-static char s_excerpt[BOOK_EXCERPT_CAP];
+static EXT_RAM_BSS_ATTR char s_excerpt[BOOK_EXCERPT_CAP];
 static EXT_RAM_BSS_ATTR uint8_t s_avatar[60*60];
 static bool s_avatar_ready,s_avatar_pending;
 static char s_avatar_path[288];

@@ -6793,7 +6793,7 @@ static void extract_current_page_excerpt(char *out, size_t cap) {
 static int s_share_ink_tab = 0; /* 0 = Chia sẻ Sách, 1 = Trích dẫn hay */
 static zink_post_book_status_t s_share_ink_status = ZINK_BOOK_STATUS_READING;
 static int s_share_ink_comment_idx = 0;
-static char s_share_quotes[READER_SHARE_QUOTES_MAX][600];
+static EXT_RAM_BSS_ATTR char s_share_quotes[READER_SHARE_QUOTES_MAX][600];
 static int s_share_quote_count = 0;
 static int s_share_quote_sel = 0;
 static int s_share_quote_page = 0;

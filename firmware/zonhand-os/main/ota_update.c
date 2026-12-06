@@ -30,7 +30,7 @@
  * lên zOnhand qua thẻ nhớ SD (/sdcard/Metalio-S31-update.bin) mà không cần cáp USB.
  */
 #ifndef ZONHAND_PROJECT_VER
-#define ZONHAND_PROJECT_VER "0.0.12"
+#define ZONHAND_PROJECT_VER "0.0.13"
 #endif
 
 const __attribute__((section(".rodata_desc"))) esp_app_desc_t esp_app_desc = {

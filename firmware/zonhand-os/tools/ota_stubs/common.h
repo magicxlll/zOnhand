@@ -48,7 +48,7 @@ typedef int wifi_ps_type_t;
 esp_err_t esp_wifi_get_ps(wifi_ps_type_t*);
 esp_err_t esp_wifi_set_ps(wifi_ps_type_t);
 typedef struct {int mode,state;bool network_ready;} read_pico_transfer_status_t;
-typedef struct {int mode;bool network_only;} read_pico_transfer_cfg_t;
+typedef struct {int mode;bool exclusive_radio;bool network_only;} read_pico_transfer_cfg_t;
 typedef struct {size_t bytes;} psa_hash_operation_t;
 void *heap_caps_malloc(size_t,int);
 void *heap_caps_calloc(size_t,size_t,int);

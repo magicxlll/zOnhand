@@ -51,8 +51,8 @@ typedef struct {
 } ai_line_t;
 
 static ai_view_t s_view = AI_VIEW_MAIN;
-static char s_excerpt[AI_EXCERPT_MAX];
-static char s_reply[AI_REPLY_MAX];
+static EXT_RAM_BSS_ATTR char s_excerpt[AI_EXCERPT_MAX];
+static EXT_RAM_BSS_ATTR char s_reply[AI_REPLY_MAX];
 static char s_status[128];
 static ai_line_t *s_lines = NULL;
 static int s_line_count = 0;

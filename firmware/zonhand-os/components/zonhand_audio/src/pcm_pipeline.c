@@ -31,6 +31,12 @@ static struct {
     bool open;
     bool paused;
     bool pa_active;
+    bool sink_failed;
+    bool speed_bypass;
+    bool prefs_dirty_vol_spk;
+    bool prefs_dirty_vol_bt;
+    bool prefs_dirty_spd;
+    bool prefs_dirty_route;
     int source_rate_hz;
     int channels;
     zonhand_audio_route_t route;
@@ -39,6 +45,8 @@ static struct {
     int vol_bt;
     float speed;
     int64_t idle_since_ms;
+    int64_t prefs_dirty_ms;
+    char last_error[96];
 
     bool lpf_active;
     biquad_t lpf[2]; /* 4th-order Butterworth = two cascaded 2nd-order sections */
@@ -52,6 +60,14 @@ static struct {
 };
 
 static const char *TAG = "pcm_pipe";
+
+static void set_pipe_error(const char *msg) {
+    snprintf(s_pipe.last_error, sizeof(s_pipe.last_error), "%s", msg ? msg : "");
+}
+
+const char *zonhand_audio_last_error(void) {
+    return s_pipe.last_error;
+}
 
 static void biquad_design_lpf(biquad_t *bq, float fs, float fc, float q) {
     float w0 = 2.0f * (float)M_PI * fc / fs;
@@ -106,19 +122,37 @@ void zonhand_audio_preload_prefs(void) {
     load_prefs_once();
 }
 
-static void save_pref_u8(const char *key, uint8_t val) {
+void zonhand_audio_flush_prefs(void) {
+    if (!s_pipe.prefs_dirty_vol_spk && !s_pipe.prefs_dirty_vol_bt &&
+        !s_pipe.prefs_dirty_spd && !s_pipe.prefs_dirty_route) {
+        return;
+    }
 #ifndef ZONHAND_NO_NVS
     nvs_handle_t h = 0;
     if (nvs_open(AUDIO_NVS_NS, NVS_READWRITE, &h) == ESP_OK) {
-        if (nvs_set_u8(h, key, val) == ESP_OK) {
-            (void)nvs_commit(h);
+        if (s_pipe.prefs_dirty_vol_spk) {
+            (void)nvs_set_u8(h, "vol_spk", (uint8_t)s_pipe.vol_speaker);
         }
+        if (s_pipe.prefs_dirty_vol_bt) {
+            (void)nvs_set_u8(h, "vol_bt", (uint8_t)s_pipe.vol_bt);
+        }
+        if (s_pipe.prefs_dirty_spd) {
+            int tenths = (int)(s_pipe.speed * 10.0f + 0.5f);
+            if (tenths < 7) tenths = 7;
+            if (tenths > 20) tenths = 20;
+            (void)nvs_set_u8(h, "spd_x10", (uint8_t)tenths);
+        }
+        if (s_pipe.prefs_dirty_route) {
+            (void)nvs_set_u8(h, "route", (uint8_t)s_pipe.route);
+        }
+        (void)nvs_commit(h);
         nvs_close(h);
     }
-#else
-    (void)key;
-    (void)val;
 #endif
+    s_pipe.prefs_dirty_vol_spk = false;
+    s_pipe.prefs_dirty_vol_bt = false;
+    s_pipe.prefs_dirty_spd = false;
+    s_pipe.prefs_dirty_route = false;
 }
 
 static float clamp_speed(float spd) {
@@ -146,10 +180,10 @@ static void ensure_pa_live(void) {
 }
 
 static void drain_sonic_to_sink(void) {
-    if (!s_pipe.sonic) return;
+    if (!s_pipe.sonic || s_pipe.sink_failed) return;
 
     for (;;) {
-        if (s_pipe.paused) break;
+        if (s_pipe.paused || s_pipe.sink_failed) break;
         if (s_pipe.opened_route != s_pipe.route) {
             bh1098g_mode_t want_mode = route_to_bh_mode(s_pipe.route);
             (void)bh1098g_set_pa(false);
@@ -175,17 +209,11 @@ static void drain_sonic_to_sink(void) {
             }
         }
         int wr = zonhand_audio_sink_write(s_pipe.mono_buf, (size_t)got);
-        if (wr < 0 && !s_pipe.paused) {
-            /* Single recovery attempt when BH1098G I2S clock was missing */
-            bh1098g_mode_t want_mode = route_to_bh_mode(s_pipe.route);
-            ESP_LOGW(TAG, "Audio sink timeout; recovering BH1098G mode=%d", (int)want_mode);
-            (void)bh1098g_set_mode(BH1098G_MODE_OFF);
-            (void)bh1098g_set_mode(want_mode);
-            s_pipe.opened_route = s_pipe.route;
-            bool want_pa = (s_pipe.route == ZONHAND_AUDIO_ROUTE_SPEAKER);
-            (void)bh1098g_set_pa(want_pa);
-            s_pipe.pa_active = want_pa;
-            (void)zonhand_audio_sink_write(s_pipe.mono_buf, (size_t)got);
+        if (wr < 0) {
+            const char *sink_err = zonhand_audio_sink_last_error();
+            set_pipe_error((sink_err && sink_err[0]) ? sink_err : "Mất xung I2S BH1098G");
+            s_pipe.sink_failed = true;
+            break;
         }
     }
 }
@@ -197,7 +225,7 @@ static esp_err_t rebuild_sonic(int source_rate_hz) {
     }
     s_pipe.sonic = sonicCreateStream(source_rate_hz, 1);
     if (!s_pipe.sonic) return ESP_ERR_NO_MEM;
-    sonicSetSpeed(s_pipe.sonic, s_pipe.speed);
+    sonicSetSpeed(s_pipe.sonic, s_pipe.speed_bypass ? 1.0f : s_pipe.speed);
     sonicSetPitch(s_pipe.sonic, 1.0f);
     sonicSetRate(s_pipe.sonic, (float)source_rate_hz / (float)ZONHAND_AUDIO_OUTPUT_RATE_HZ);
     sonicSetQuality(s_pipe.sonic, 0);
@@ -206,6 +234,8 @@ static esp_err_t rebuild_sonic(int source_rate_hz) {
 
 esp_err_t zonhand_audio_open(int source_rate_hz, int channels) {
     load_prefs_once();
+    set_pipe_error("");
+    s_pipe.sink_failed = false;
     if (source_rate_hz <= 0) source_rate_hz = ZONHAND_AUDIO_OUTPUT_RATE_HZ;
     if (channels != 1 && channels != 2) channels = 1;
 
@@ -215,7 +245,11 @@ esp_err_t zonhand_audio_open(int source_rate_hz, int channels) {
         bh1098g_status_t bt = {0};
         bh1098g_get_status(&bt);
         if (!bt.initialized || bt.mode != want_mode) {
-            (void)bh1098g_set_mode(want_mode);
+            esp_err_t merr = bh1098g_set_mode(want_mode);
+            if (merr == ESP_ERR_INVALID_STATE) {
+                set_pipe_error("Đã hủy khởi động âm thanh");
+                return merr;
+            }
             (void)bh1098g_set_pa(false);
             s_pipe.pa_active = false;
         }
@@ -232,6 +266,8 @@ esp_err_t zonhand_audio_open(int source_rate_hz, int channels) {
         }
         (void)bh1098g_set_pa(false);
         s_pipe.pa_active = false;
+        zonhand_audio_sink_close();
+        s_pipe.open = false;
     }
 
     s_pipe.source_rate_hz = source_rate_hz;
@@ -239,16 +275,68 @@ esp_err_t zonhand_audio_open(int source_rate_hz, int channels) {
     init_lpf(source_rate_hz);
 
     esp_err_t err = rebuild_sonic(source_rate_hz);
-    if (err != ESP_OK) return err;
+    if (err != ESP_OK) {
+        set_pipe_error("Thiếu RAM bộ chuyển tần số Sonic");
+        return err;
+    }
 
-    /* BH1098G is the I2S BCLK/WS clock master: put it into active mode BEFORE starting I2S0 Slave */
-    (void)bh1098g_set_mode(want_mode);
+    /* Step 1: Switch BH1098G mode first (chip drives I2S0 Slave BCLK/WS clock) */
+    err = bh1098g_set_mode(want_mode);
+    if (err == ESP_ERR_INVALID_STATE) {
+        sonicDestroyStream(s_pipe.sonic);
+        s_pipe.sonic = NULL;
+        set_pipe_error("Đã hủy khởi động âm thanh");
+        return err;
+    }
     s_pipe.opened_route = s_pipe.route;
-    (void)bh1098g_set_pa(false);
-    s_pipe.pa_active = false;
+
+    /* Step 2: Configure PA_EN & open I2S0 TX-only Slave + probe BCLK/WS clock */
+    bool want_pa = (s_pipe.route == ZONHAND_AUDIO_ROUTE_SPEAKER);
+    (void)bh1098g_set_pa(want_pa);
+    s_pipe.pa_active = want_pa;
 
     err = zonhand_audio_sink_open(ZONHAND_AUDIO_OUTPUT_RATE_HZ);
     if (err != ESP_OK) {
+        (void)bh1098g_set_pa(false);
+        s_pipe.pa_active = false;
+        const char *sink_err = zonhand_audio_sink_last_error();
+        set_pipe_error((sink_err && sink_err[0]) ? sink_err : "Lỗi mở cổng I2S0 TX");
+        sonicDestroyStream(s_pipe.sonic);
+        s_pipe.sonic = NULL;
+        return err;
+    }
+
+    err = zonhand_audio_sink_probe_clock();
+    if (err == ESP_ERR_TIMEOUT) {
+        ESP_LOGW(TAG, "I2S clock absent on route=%d; running single mode-bounce recovery", (int)s_pipe.route);
+        zonhand_audio_sink_close();
+        (void)bh1098g_set_pa(false);
+        s_pipe.pa_active = false;
+
+        esp_err_t rec = bh1098g_mode_bounce_recovery(want_mode);
+        if (rec == ESP_ERR_INVALID_STATE) {
+            set_pipe_error("Đã hủy khởi động âm thanh");
+            sonicDestroyStream(s_pipe.sonic);
+            s_pipe.sonic = NULL;
+            return rec;
+        }
+        (void)bh1098g_set_pa(want_pa);
+        s_pipe.pa_active = want_pa;
+        err = zonhand_audio_sink_open(ZONHAND_AUDIO_OUTPUT_RATE_HZ);
+        if (err == ESP_OK) {
+            err = zonhand_audio_sink_probe_clock();
+        }
+    }
+    if (err != ESP_OK) {
+        zonhand_audio_sink_close();
+        (void)bh1098g_set_pa(false);
+        s_pipe.pa_active = false;
+        const char *sink_err = zonhand_audio_sink_last_error();
+        if (err == ESP_ERR_TIMEOUT) {
+            set_pipe_error("Không có xung I2S từ chip BH1098G");
+        } else {
+            set_pipe_error((sink_err && sink_err[0]) ? sink_err : "Lỗi khởi tạo bộ giải mã BH1098G");
+        }
         sonicDestroyStream(s_pipe.sonic);
         s_pipe.sonic = NULL;
         return err;
@@ -256,15 +344,21 @@ esp_err_t zonhand_audio_open(int source_rate_hz, int channels) {
 
     s_pipe.open = true;
     s_pipe.paused = false;
+    s_pipe.sink_failed = false;
     s_pipe.idle_since_ms = 0;
     ESP_LOGI(TAG, "Opened audio pipeline %d Hz (%d ch) -> 16000 Hz, speed=%.2fx",
              source_rate_hz, channels, (double)s_pipe.speed);
     return ESP_OK;
 }
 
-void zonhand_audio_close(void) {
-    if (!s_pipe.open) return;
-    zonhand_audio_flush();
+void zonhand_audio_close_ex(bool flush_pending) {
+    if (!s_pipe.open) {
+        zonhand_audio_flush_prefs();
+        return;
+    }
+    if (flush_pending && !s_pipe.sink_failed) {
+        zonhand_audio_flush();
+    }
     if (s_pipe.sonic) {
         sonicDestroyStream(s_pipe.sonic);
         s_pipe.sonic = NULL;
@@ -274,7 +368,13 @@ void zonhand_audio_close(void) {
     s_pipe.pa_active = false;
     s_pipe.open = false;
     s_pipe.paused = false;
+    s_pipe.sink_failed = false;
     s_pipe.idle_since_ms = esp_timer_get_time() / 1000LL;
+    zonhand_audio_flush_prefs();
+}
+
+void zonhand_audio_close(void) {
+    zonhand_audio_close_ex(true);
 }
 
 esp_err_t zonhand_audio_play_test_chime(void) {
@@ -286,7 +386,7 @@ esp_err_t zonhand_audio_play_test_chime(void) {
     const int total = (rate * 55) / 100;
     int16_t buf[128];
     int pos = 0;
-    while (pos < total) {
+    while (pos < total && !s_pipe.sink_failed) {
         int n = total - pos;
         if (n > 128) n = 128;
         for (int i = 0; i < n; ++i) {
@@ -303,7 +403,12 @@ esp_err_t zonhand_audio_play_test_chime(void) {
         (void)zonhand_audio_write_pcm(buf, (size_t)n);
         pos += n;
     }
-    zonhand_audio_flush();
+    if (!s_pipe.sink_failed) {
+        zonhand_audio_flush();
+    }
+    if (s_pipe.sink_failed) {
+        return ESP_ERR_TIMEOUT;
+    }
     return ESP_OK;
 }
 
@@ -376,7 +481,8 @@ void zonhand_audio_flush(void) {
 esp_err_t zonhand_audio_set_route(zonhand_audio_route_t route) {
     load_prefs_once();
     s_pipe.route = route;
-    save_pref_u8("route", (uint8_t)route);
+    s_pipe.prefs_dirty_route = true;
+    s_pipe.prefs_dirty_ms = esp_timer_get_time() / 1000LL;
     if (route == ZONHAND_AUDIO_ROUTE_BT_HEADSET || !s_pipe.open || s_pipe.paused) {
         (void)bh1098g_set_pa(false);
         s_pipe.pa_active = false;
@@ -397,11 +503,12 @@ void zonhand_audio_set_volume(int volume_pct) {
     if (volume_pct > 100) volume_pct = 100;
     if (s_pipe.route == ZONHAND_AUDIO_ROUTE_BT_HEADSET) {
         s_pipe.vol_bt = volume_pct;
-        save_pref_u8("vol_bt", (uint8_t)volume_pct);
+        s_pipe.prefs_dirty_vol_bt = true;
     } else {
         s_pipe.vol_speaker = volume_pct;
-        save_pref_u8("vol_spk", (uint8_t)volume_pct);
+        s_pipe.prefs_dirty_vol_spk = true;
     }
+    s_pipe.prefs_dirty_ms = esp_timer_get_time() / 1000LL;
 }
 
 int zonhand_audio_get_volume(void) {
@@ -414,12 +521,17 @@ void zonhand_audio_set_speed(float speed) {
     speed = clamp_speed(speed);
     s_pipe.speed = speed;
     if (s_pipe.sonic) {
-        sonicSetSpeed(s_pipe.sonic, speed);
+        sonicSetSpeed(s_pipe.sonic, s_pipe.speed_bypass ? 1.0f : speed);
     }
-    int tenths = (int)(speed * 10.0f + 0.5f);
-    if (tenths < 7) tenths = 7;
-    if (tenths > 20) tenths = 20;
-    save_pref_u8("spd_x10", (uint8_t)tenths);
+    s_pipe.prefs_dirty_spd = true;
+    s_pipe.prefs_dirty_ms = esp_timer_get_time() / 1000LL;
+}
+
+void zonhand_audio_set_speed_bypass(bool bypass) {
+    s_pipe.speed_bypass = bypass;
+    if (s_pipe.sonic) {
+        sonicSetSpeed(s_pipe.sonic, bypass ? 1.0f : s_pipe.speed);
+    }
 }
 
 float zonhand_audio_get_speed(void) {
@@ -454,10 +566,15 @@ bool zonhand_audio_is_open(void) {
 }
 
 void zonhand_audio_poll_idle(int64_t now_ms) {
+    if ((s_pipe.prefs_dirty_vol_spk || s_pipe.prefs_dirty_vol_bt ||
+         s_pipe.prefs_dirty_spd || s_pipe.prefs_dirty_route) &&
+        s_pipe.prefs_dirty_ms > 0 && (now_ms - s_pipe.prefs_dirty_ms) >= 1200LL) {
+        zonhand_audio_flush_prefs();
+    }
     if (s_pipe.open && !s_pipe.paused) return;
     if (s_pipe.idle_since_ms <= 0) return;
     if (now_ms - s_pipe.idle_since_ms >= ZONHAND_AUDIO_IDLE_OFF_MS) {
         s_pipe.idle_since_ms = 0;
-        bh1098g_deinit();
+        bh1098g_deinit_async();
     }
 }

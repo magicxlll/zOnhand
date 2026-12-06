@@ -2009,7 +2009,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         ui_text_fixed_ink_vc(fb, 60, 234, 28, "Phiên bản hiện tại", EPD_DRAW_ALIGN_LEFT, UI_PRESS_MUTED);
         char cur_ver[64];
         const esp_app_desc_t *cur_desc = esp_app_get_description();
-        snprintf(cur_ver, sizeof(cur_ver), "zOnhand v%s · ESP32-S31", cur_desc && cur_desc->version[0] ? cur_desc->version : "0.0.12");
+        snprintf(cur_ver, sizeof(cur_ver), "zOnhand v%s · ESP32-S31", cur_desc && cur_desc->version[0] ? cur_desc->version : "0.0.13");
         fit_fixed_text(cur_ver, 36, 564);
         ui_text_fixed_vc(fb, 60, 282, 36, cur_ver, EPD_DRAW_ALIGN_LEFT, false);
         if (s_upgrade_confirm) {
@@ -2095,7 +2095,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         settings_card(fb, info_card, 22, UI_GRAY_WHITE, 0x70);
         char v_line[80];
         const esp_app_desc_t *app_d = esp_app_get_description();
-        snprintf(v_line, sizeof(v_line), "Firmware: zOnhand v%s (%s)", app_d ? app_d->version : "0.0.12", "ESP32-S31");
+        snprintf(v_line, sizeof(v_line), "Firmware: zOnhand v%s (%s)", app_d ? app_d->version : "0.0.13", "ESP32-S31");
         settings_line(fb, 56, 324, 22, v_line, EPD_DRAW_ALIGN_LEFT, false);
         char heap_line[80];
         snprintf(heap_line, sizeof(heap_line), "RAM trống: %u KB · PSRAM trống: %u KB",
@@ -2336,7 +2336,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         } else {
             const esp_app_desc_t *tdesc = esp_app_get_description();
             char ver_tag[64];
-            snprintf(ver_tag, sizeof(ver_tag), "v%s · Metalio", tdesc && tdesc->version[0] ? tdesc->version : "0.0.12");
+            snprintf(ver_tag, sizeof(ver_tag), "v%s · Metalio", tdesc && tdesc->version[0] ? tdesc->version : "0.0.13");
             ui_text_fixed_ink_vc(fb, tel.x + 18, tel.y + 24, 26, "TRẠNG THÁI", EPD_DRAW_ALIGN_LEFT, 0x40);
             ui_text_fixed_ink_vc(fb, tel.x + tel.width - 18, tel.y + 24, 26, ver_tag, EPD_DRAW_ALIGN_RIGHT, 0x40);
             ui_fill_rect_fast((EpdRect){ tel.x + 18, tel.y + 46, tel.width - 36, 1 }, 0x40, fb);

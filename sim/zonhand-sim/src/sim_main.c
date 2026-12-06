@@ -863,7 +863,7 @@ void vTaskDelay(uint32_t ticks) {
     }
 }
 
-static char s_fw_name[256] = "zOnhand OS v0.0.12";
+static char s_fw_name[256] = "zOnhand OS v0.0.13";
 static char s_fw_path[1024] = "";
 
 int main(int argc, char **argv) {

@@ -39,6 +39,13 @@
 #include "../net/zhub_client.h"
 #include "../ui/ui_zen_theme.h"
 
+#if defined(ESP_PLATFORM) && !defined(ZONHAND_SIM) && !defined(ZONHAND_HOST_TEST)
+#include "esp_attr.h"
+#endif
+#ifndef EXT_RAM_BSS_ATTR
+#define EXT_RAM_BSS_ATTR
+#endif
+
 typedef enum {
     ZT_TAB_NOVEL  = 0,
     ZT_TAB_COMIC  = 1,
@@ -65,6 +72,7 @@ typedef struct {
 } zt_line_t;
 
 #define ZT_BOOKS_PER_PAGE   3
+#define ZT_SRCS_PER_PAGE    5
 #define ZT_CHAPS_PER_PAGE   7
 #define ZT_GDRIVE_PER_PAGE  6
 #define ZT_READ_LINES_MAX   2048
@@ -100,10 +108,11 @@ static char s_status_msg[128];
 static zhub_source_list_t *s_sources = NULL;
 static zhub_book_list_t *s_books = NULL;
 static zhub_gdrive_list_t *s_gdrive = NULL;
-static zhub_book_detail_t s_detail = {0};
-static zhub_chapter_text_t s_chapter = {0};
+static zhub_book_detail_t EXT_RAM_BSS_ATTR s_detail = {0};
+static zhub_chapter_text_t EXT_RAM_BSS_ATTR s_chapter = {0};
 
 static int s_browse_page = 0;
+static int s_src_page = 0;
 static int s_detail_page = 0;
 static int s_cur_chap_idx = 0;
 
@@ -133,6 +142,7 @@ typedef enum {
     ZT_JOB_DETAIL,
     ZT_JOB_CHAPTER,
     ZT_JOB_GDRIVE_DL,
+    ZT_JOB_EXPORT_BOOK,
 } zt_job_type_t;
 
 typedef struct {
@@ -143,9 +153,12 @@ typedef struct {
     char query[128];
     char url[256];
     char gdrive_folder[128];
+    char book_title[128];
+    char fallback_chap_url[256];
     int chap_idx;
     bool force_sources;
     bool save_after;
+    bool is_comic;
     zhub_gdrive_file_t gdrive_file;
 } zt_net_job_t;
 
@@ -202,6 +215,17 @@ static bool zt_is_net_busy(void) {
 #else
     return false;
 #endif
+}
+
+static int src_total_pages(void) {
+    size_t cnt = s_sources ? s_sources->count : 0;
+    return (cnt > 0) ? (int)((cnt + ZT_SRCS_PER_PAGE - 1) / ZT_SRCS_PER_PAGE) : 1;
+}
+
+static void clamp_src_page(void) {
+    int pages = src_total_pages();
+    if (s_src_page >= pages) s_src_page = pages - 1;
+    if (s_src_page < 0) s_src_page = 0;
 }
 
 static bool zt_take_net_dirty(void) {
@@ -383,6 +407,62 @@ static void save_chapter_to_sd(const char *book_title, const zhub_chapter_text_t
     snprintf(status_out, status_cap, "Đã lưu offline: %s.txt", cclean);
 }
 
+static esp_err_t download_book_export_to_sd(const char *source, const char *book_url,
+                                            const char *book_title, bool is_comic,
+                                            char *status_out, size_t status_cap) {
+    if (!book_url || !book_url[0]) {
+        snprintf(status_out, status_cap, "Không có đường dẫn truyện để tải");
+        return ESP_ERR_INVALID_ARG;
+    }
+    char *url_buf = (char *)zt_alloc(768);
+    char *dest = (char *)zt_alloc(320);
+    if (!url_buf || !dest) {
+        free(url_buf);
+        free(dest);
+        snprintf(status_out, status_cap, "Thiếu bộ nhớ tải sách");
+        return ESP_ERR_NO_MEM;
+    }
+    char bclean[96];
+    sanitize_name((book_title && book_title[0]) ? book_title : "Truyen", bclean, sizeof(bclean));
+    const char *fmt = is_comic ? "cbz" : "epub";
+    esp_err_t err_code = zhub_build_export_url(fmt, source, book_url, 1, is_comic ? 3 : 30, url_buf, 768);
+    if (err_code != ESP_OK) {
+        free(url_buf);
+        free(dest);
+        snprintf(status_out, status_cap, "Không tạo được URL tải %s", is_comic ? "CBZ" : "EPUB");
+        return err_code;
+    }
+    const char *dir = resolve_download_dir(is_comic);
+    snprintf(dest, 320, "%s/%s.%s", dir, bclean, fmt);
+
+    char err[96] = {0};
+    err_code = zhub_download_file(url_buf, dest, NULL, NULL, err, sizeof(err));
+    free(url_buf);
+    free(dest);
+    if (err_code == ESP_OK) {
+        snprintf(status_out, status_cap, "Đã tải %s: %.80s.%s",
+                 is_comic ? "CBZ" : "EPUB", bclean, fmt);
+        return ESP_OK;
+    }
+    snprintf(status_out, status_cap, "%s",
+             err[0] ? err : (is_comic ? "Không tải được CBZ" : "Không tải được EPUB"));
+    return err_code;
+}
+
+static void fallback_save_chapter0_to_sd(const char *source, const char *chap_url,
+                                         const char *book_title,
+                                         char *status_out, size_t status_cap) {
+    if (!chap_url || !chap_url[0]) return;
+    zhub_chapter_text_t *tmp_ch = (zhub_chapter_text_t *)zt_calloc(1, sizeof(zhub_chapter_text_t));
+    if (!tmp_ch) return;
+    char err[96] = {0};
+    if (zhub_fetch_chapter_text(source, chap_url, tmp_ch, err, sizeof(err)) == ESP_OK) {
+        save_chapter_to_sd(book_title, tmp_ch, status_out, status_cap);
+    }
+    zhub_chapter_text_free(tmp_ch);
+    free(tmp_ch);
+}
+
 /* ---- Network Operations ---- */
 #if defined(ESP_PLATFORM) && !defined(ZONHAND_SIM)
 
@@ -445,6 +525,7 @@ static void zt_cache_load(void) {
                 s->enabled = true;
                 if (s->id[0]) ++s_sources->count;
             }
+            clamp_src_page();
         }
     }
 
@@ -676,6 +757,7 @@ static void ztruyen_net_task(void *arg) {
                     if (did_src && src_err == ESP_OK && tmp_src && tmp_src->count > 0 && s_sources) {
                         *s_sources = *tmp_src;
                         snprintf(s_active_source, sizeof(s_active_source), "%s", eff_source);
+                        clamp_src_page();
                         need_cache = true;
                     }
                     if (did_books && list_err == ESP_OK && tmp_books && s_books) {
@@ -810,6 +892,21 @@ static void ztruyen_net_task(void *arg) {
                 }
                 zt_data_unlock();
             }
+
+        } else if (job->type == ZT_JOB_EXPORT_BOOK) {
+            esp_err_t eerr = download_book_export_to_sd(eff_source, job->url, job->book_title,
+                                                        job->is_comic, status_buf, sizeof(status_buf));
+            if (eerr != ESP_OK && !job->is_comic && job->fallback_chap_url[0] && !zt_is_stale(job->gen)) {
+                fallback_save_chapter0_to_sd(eff_source, job->fallback_chap_url, job->book_title,
+                                             status_buf, sizeof(status_buf));
+            }
+            if (!zt_is_stale(job->gen)) {
+                zt_data_lock();
+                if (!zt_is_stale(job->gen)) {
+                    snprintf(s_status_msg, sizeof(s_status_msg), "%s", status_buf);
+                }
+                zt_data_unlock();
+            }
         }
 
         free(job);
@@ -911,6 +1008,36 @@ static void zt_dispatch_gdrive_dl(const zhub_gdrive_file_t *gf) {
     (void)zt_dispatch_job(job);
 }
 
+static void zt_dispatch_export_book(bool is_comic) {
+    zt_net_job_t *job = (zt_net_job_t *)zt_calloc(1, sizeof(zt_net_job_t));
+    if (!job) return;
+
+    bool has_url = false;
+    zt_data_lock();
+    if (s_detail.url[0]) {
+        has_url = true;
+        job->type = ZT_JOB_EXPORT_BOOK;
+        job->is_comic = is_comic;
+        snprintf(job->source, sizeof(job->source), "%s", s_active_source);
+        snprintf(job->url, sizeof(job->url), "%s", s_detail.url);
+        snprintf(job->book_title, sizeof(job->book_title), "%s", s_detail.title);
+        if (!is_comic && s_detail.chapters && s_detail.chapter_count > 0 && s_detail.chapters[0].url[0]) {
+            snprintf(job->fallback_chap_url, sizeof(job->fallback_chap_url), "%s", s_detail.chapters[0].url);
+        }
+        snprintf(s_status_msg, sizeof(s_status_msg),
+                 is_comic ? "Đang tải CBZ về thẻ SD..." : "Đang tải EPUB về thẻ SD...");
+    } else {
+        snprintf(s_status_msg, sizeof(s_status_msg), "Không có đường dẫn truyện để tải");
+    }
+    zt_data_unlock();
+
+    if (!has_url) {
+        free(job);
+        return;
+    }
+    (void)zt_dispatch_job(job);
+}
+
 #else /* ZONHAND_SIM synchronous fast localhost path */
 
 static void load_sources(void) {
@@ -923,6 +1050,7 @@ static void load_sources(void) {
             if (strcmp(s_sources->items[i].id, s_active_source) == 0) { found = true; break; }
         }
         if (!found) snprintf(s_active_source, sizeof(s_active_source), "%s", s_sources->items[0].id);
+        clamp_src_page();
         s_status_msg[0] = '\0';
     } else if (err[0]) {
         snprintf(s_status_msg, sizeof(s_status_msg), "%s", err);
@@ -1215,16 +1343,22 @@ static void render_sources(uint8_t *fb) {
 
     bool busy = zt_is_net_busy();
     size_t cnt = s_sources ? s_sources->count : 0;
+    int pages = (cnt > 0) ? (int)((cnt + ZT_SRCS_PER_PAGE - 1) / ZT_SRCS_PER_PAGE) : 1;
+    if (s_src_page >= pages) s_src_page = pages - 1;
+    if (s_src_page < 0) s_src_page = 0;
+
     if (cnt == 0 && busy) {
         ui_press_draw_folio_card(fb, (EpdRect){ 36, 304, UI_LOCK_WIDTH - 72, 160 },
                                  UI_PRESS_WASH, UI_PRESS_BORDER);
         render_fitted_fixed_vc(fb, 342, 384, UI_TYPE_CAPTION, UI_LOCK_WIDTH - 104,
                                "Đang tải danh sách nguồn...", EPD_DRAW_ALIGN_CENTER, UI_PRESS_INK);
     } else {
-        for (size_t i = 0; i < cnt && i < 6; ++i) {
-            const zhub_source_t *s = &s_sources->items[i];
+        for (int r = 0; r < ZT_SRCS_PER_PAGE; ++r) {
+            size_t idx = (size_t)s_src_page * ZT_SRCS_PER_PAGE + (size_t)r;
+            if (idx >= cnt) break;
+            const zhub_source_t *s = &s_sources->items[idx];
             bool sel = strcmp(s->id, s_active_source) == 0;
-            EpdRect card = { 36, 304 + (int)i * 116, UI_LOCK_WIDTH - 72, 100 };
+            EpdRect card = { 36, 304 + r * 116, UI_LOCK_WIDTH - 72, 100 };
             ui_zen_draw_card(fb, card, UI_ZEN_RADIUS_CARD, sel);
             ui_zen_draw_pebble_badge(fb, (EpdRect){ card.x + 14, card.y + 12, 140, 36 },
                                      s->kind[0] ? s->kind : s->type, sel);
@@ -1234,8 +1368,13 @@ static void render_sources(uint8_t *fb) {
                         18, s->description, EPD_DRAW_ALIGN_LEFT, false);
         }
         if (busy || s_status_msg[0]) {
-            render_status_pill(fb, (EpdRect){ 36, 1020, UI_LOCK_WIDTH - 72, 44 },
+            render_status_pill(fb, (EpdRect){ 36, 924, UI_LOCK_WIDTH - 72, 44 },
                                s_status_msg[0] ? s_status_msg : "Đang tải danh sách nguồn...");
+        }
+        if (cnt > 0) {
+            char pg[32];
+            snprintf(pg, sizeof(pg), "Trang %d/%d", s_src_page + 1, pages);
+            ui_pager_draw_at(fb, pg, s_src_page, pages, false, UI_PAGER_NONE, 1006);
         }
     }
     ui_nav_draw(fb, -1);
@@ -1263,7 +1402,7 @@ static void render_detail(uint8_t *fb) {
     ui_zen_draw_pebble_badge(fb, (EpdRect){ right_30.x + 6, right_30.y + 18, right_30.width - 12, 48 },
                              is_comic ? "Đọc Tranh" : "Đọc Ch.1", true);
     ui_zen_draw_pebble_badge(fb, (EpdRect){ right_30.x + 6, right_30.y + 82, right_30.width - 12, 48 },
-                             "Tải SD", false);
+                             is_comic ? "Tải CBZ" : "Tải EPUB", false);
 
     for (int r = 0; r < ZT_CHAPS_PER_PAGE; ++r) {
         size_t idx = (size_t)s_detail_page * ZT_CHAPS_PER_PAGE + (size_t)r;
@@ -1429,6 +1568,7 @@ static app_redraw_t commit_kb(void) {
         if (zhub_get_mode() == ZHUB_MODE_LAN) zhub_set_lan_url(s_kb_buf);
         else zhub_set_base_url(s_kb_buf);
         s_view = ZT_VIEW_SOURCES;
+        clamp_src_page();
 #if defined(ESP_PLATFORM) && !defined(ZONHAND_SIM)
         zt_dispatch_browse(ZT_JOB_SOURCES, true, "Đang kết nối máy chủ...");
 #else
@@ -1555,6 +1695,7 @@ static app_redraw_t ztruyen_on_key(app_ctx_t *ctx, int key) {
     if (s_view == ZT_VIEW_KEYBOARD) {
         ui_keyboard_end();
         s_view = (s_kb_purpose == ZT_KB_SERVER_URL) ? ZT_VIEW_SOURCES : ZT_VIEW_BROWSE;
+        if (s_view == ZT_VIEW_SOURCES) clamp_src_page();
         return APP_REDRAW_PAGE;
     }
     if (s_view == ZT_VIEW_READER) {
@@ -1572,6 +1713,19 @@ static app_redraw_t ztruyen_on_key(app_ctx_t *ctx, int key) {
         return APP_REDRAW_PAGE;
     }
     if (s_view == ZT_VIEW_SOURCES) {
+        zt_data_lock();
+        int pages = src_total_pages();
+        if (key == UI_KEY_1 && s_src_page > 0) {
+            --s_src_page;
+            zt_data_unlock();
+            return APP_REDRAW_PAGE;
+        }
+        if (key == UI_KEY_3 && s_src_page + 1 < pages) {
+            ++s_src_page;
+            zt_data_unlock();
+            return APP_REDRAW_PAGE;
+        }
+        zt_data_unlock();
         s_view = ZT_VIEW_BROWSE;
         return APP_REDRAW_PAGE;
     }
@@ -1606,6 +1760,7 @@ static app_redraw_t ztruyen_on_gesture(app_ctx_t *ctx, const ui_gesture_event_t 
         if (ev->y0 < 160 && ev->x0 < 150) {
             ui_keyboard_end();
             s_view = (s_kb_purpose == ZT_KB_SERVER_URL) ? ZT_VIEW_SOURCES : ZT_VIEW_BROWSE;
+            if (s_view == ZT_VIEW_SOURCES) clamp_src_page();
             return APP_REDRAW_PAGE;
         }
         if (ev->y0 < 160 && ev->x0 > 500) return commit_kb();
@@ -1682,6 +1837,15 @@ static app_redraw_t ztruyen_on_gesture(app_ctx_t *ctx, const ui_gesture_event_t 
     }
 
     if (s_view == ZT_VIEW_SOURCES) {
+        if (ev->type == UI_GESTURE_SWIPE_L || ev->type == UI_GESTURE_SWIPE_R) {
+            zt_data_lock();
+            int pages = src_total_pages();
+            int np = s_src_page + (ev->type == UI_GESTURE_SWIPE_L ? 1 : -1);
+            bool changed = (np >= 0 && np < pages && np != s_src_page);
+            if (changed) s_src_page = np;
+            zt_data_unlock();
+            return changed ? APP_REDRAW_PAGE : APP_REDRAW_NONE;
+        }
         if (ev->type != UI_GESTURE_TAP) return APP_REDRAW_NONE;
         int nav_tab = ui_nav_hit(ev->x0, ev->y0);
         if (nav_tab >= 0 && nav_tab != 5) { ui_nav_request(ctx, nav_tab); return APP_REDRAW_NONE; }
@@ -1692,15 +1856,27 @@ static app_redraw_t ztruyen_on_gesture(app_ctx_t *ctx, const ui_gesture_event_t 
         }
         zt_data_lock();
         size_t cnt = s_sources ? s_sources->count : 0;
+        int pages = (cnt > 0) ? (int)((cnt + ZT_SRCS_PER_PAGE - 1) / ZT_SRCS_PER_PAGE) : 1;
+        int pact = ui_pager_hit_at(ev->x0, ev->y0, 1006);
+        if (pact != UI_PAGER_NONE && cnt > 0) {
+            int np = ui_pager_target(pact, s_src_page, pages);
+            if (np != s_src_page) {
+                s_src_page = np;
+                zt_data_unlock();
+                return APP_REDRAW_PAGE;
+            }
+        }
         int hit_src = -1;
-        for (size_t i = 0; i < cnt && i < 6; ++i) {
-            EpdRect card = { 36, 304 + (int)i * 116, UI_LOCK_WIDTH - 72, 100 };
+        for (int r = 0; r < ZT_SRCS_PER_PAGE; ++r) {
+            size_t idx = (size_t)s_src_page * ZT_SRCS_PER_PAGE + (size_t)r;
+            if (idx >= cnt) break;
+            EpdRect card = { 36, 304 + r * 116, UI_LOCK_WIDTH - 72, 100 };
             if (ui_rect_hit(card, ev->x0, ev->y0)) {
-                snprintf(s_active_source, sizeof(s_active_source), "%s", s_sources->items[i].id);
+                snprintf(s_active_source, sizeof(s_active_source), "%s", s_sources->items[idx].id);
                 s_view = ZT_VIEW_BROWSE;
                 s_browse_page = 0;
                 if (s_books) s_books->count = 0;
-                hit_src = (int)i;
+                hit_src = (int)idx;
                 break;
             }
         }
@@ -1740,20 +1916,18 @@ static app_redraw_t ztruyen_on_gesture(app_ctx_t *ctx, const ui_gesture_event_t 
 #endif
         }
         if (ui_rect_hit((EpdRect){460, 246, 188, 72}, ev->x0, ev->y0)) {
-            if (!is_comic && s_detail.chapter_count > 0) {
 #if defined(ESP_PLATFORM) && !defined(ZONHAND_SIM)
-                zt_dispatch_chapter(0, true, "Đang tải chương để lưu SD...");
-                return APP_REDRAW_PAGE;
-#else
-                if (open_novel_chapter(0)) {
-                    save_current_chapter_to_sd();
-                    s_view = ZT_VIEW_DETAIL;
-                    return APP_REDRAW_PAGE;
-                }
-#endif
-            }
-            snprintf(s_status_msg, sizeof(s_status_msg), "Mở chương hoặc dùng Google Drive để tải tệp");
+            zt_dispatch_export_book(is_comic);
             return APP_REDRAW_PAGE;
+#else
+            if (download_book_export_to_sd(s_active_source, s_detail.url, s_detail.title, is_comic,
+                                           s_status_msg, sizeof(s_status_msg)) != ESP_OK &&
+                !is_comic && s_detail.chapter_count > 0 && s_detail.chapters && s_detail.chapters[0].url[0]) {
+                fallback_save_chapter0_to_sd(s_active_source, s_detail.chapters[0].url, s_detail.title,
+                                             s_status_msg, sizeof(s_status_msg));
+            }
+            return APP_REDRAW_PAGE;
+#endif
         }
 
         int pact = ui_pager_hit_at(ev->x0, ev->y0, 1006);
@@ -1800,6 +1974,7 @@ static app_redraw_t ztruyen_on_gesture(app_ctx_t *ctx, const ui_gesture_event_t 
         if (s_tab == ZT_TAB_GDRIVE) begin_kb(ZT_KB_SERVER_URL, zhub_active_base_url());
         else {
             s_view = ZT_VIEW_SOURCES;
+            clamp_src_page();
 #if defined(ESP_PLATFORM) && !defined(ZONHAND_SIM)
             zt_dispatch_browse(ZT_JOB_SOURCES, true, "Đang tải danh sách nguồn...");
 #else

@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "version": "0.0.12",
+  "version": "0.0.13",
   "project": "Kiikoread_Metalio_S31",
   "board": "Metalio-EINK4-Plus-S31",
   "layout": "metalio-s31-dual-5m-v1",
   "minimum_base_version": "0.0.1",
-  "url": "https://github.com/magicxlll/zOnhand/releases/download/v0.0.12/zOnhand_metalio47_firmware.bin",
-  "sha256": "9ffacfddc17acf9cf468434bc6349ea33b9619bce2c3c3ec1f6185090eec6565",
-  "notes": "zOnhand v0.0.12 — Sửa toàn bộ nút Nghe sách/VOL-/+, tải giọng VieNeu offline ra thẻ SD, vào Khám phá tức thì không treo, đồng bộ cỡ chữ x1.2 & bìa Làm mới nhanh sắc nét 16 tông xám.",
-  "size": 4875120
+  "url": "https://github.com/magicxlll/zOnhand/releases/download/v0.0.13/zOnhand_metalio47_firmware.bin",
+  "sha256": "26382209eab5f93d546c4dadde4bad7f2dc3fe40c6c88d86332b7ccddcd943a7",
+  "notes": "zOnhand v0.0.13 — Chuẩn hóa chip BH1098G & I2S0 Slave TX-only sửa lỗi thử loa; sửa quét & căn lề VieNeu SD; tối ưu vẽ cục bộ Nghe sách (-43 KB SRAM); sửa OTA Online tự nhường BLE & báo lỗi rõ.",
+  "size": 4889168
 }

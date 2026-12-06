@@ -96,7 +96,7 @@ static bool s_initial_synced = false;
 static char s_status_banner[128] = "Không gian Mực — chạm Làm mới để tải tin sách";
 
 /* Active selected post / book */
-static zink_book_post_t s_active_post;
+static EXT_RAM_BSS_ATTR zink_book_post_t s_active_post;
 static bool s_has_active_post = false;
 static bool s_report_open = false;
 static char s_book_filter_ref[64];
@@ -104,7 +104,7 @@ static char s_book_filter_title[128];
 static char s_book_filter_author[80];
 
 /* Composer state */
-static ink_local_book_t s_local_books[INK_LOCAL_BOOKS_MAX];
+static EXT_RAM_BSS_ATTR ink_local_book_t s_local_books[INK_LOCAL_BOOKS_MAX];
 static int s_local_book_count = 0;
 static int s_comp_book_idx = 0;
 static zink_post_kind_t s_comp_kind = ZINK_POST_BOOK;
@@ -112,15 +112,15 @@ static zink_post_book_status_t s_comp_status = ZINK_BOOK_STATUS_READING;
 static int s_comp_cat_idx = 1; /* Văn học */
 static char s_comp_title[128];
 static char s_comp_author[80];
-static char s_comp_quote[600];
-static char s_comp_comment[600] = "Một chương sách thật lắng đọng trên màn hình mực điện tử.";
+static EXT_RAM_BSS_ATTR char s_comp_quote[600];
+static EXT_RAM_BSS_ATTR char s_comp_comment[600] = "Một chương sách thật lắng đọng trên màn hình mực điện tử.";
 static bool s_comp_preview = false;
 static bool s_pending_external_compose = false;
 static uint32_t s_alias_seed = 1u;
 
 /* Keyboard state */
 static ink_kb_purpose_t s_kb_purpose = INK_KB_COMMENTARY;
-static char s_kb_buf[600];
+static EXT_RAM_BSS_ATTR char s_kb_buf[600];
 static ui_text_edit_t s_kb_edit;
 static EpdRect s_kb_dirty;
 static bool s_kb_layout = false;

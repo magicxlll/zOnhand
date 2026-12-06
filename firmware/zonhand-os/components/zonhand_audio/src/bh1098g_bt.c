@@ -2,8 +2,10 @@
 #include "bh1098g_bt.h"
 
 #include <ctype.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include "esp_log.h"
 #include "esp_timer.h"
 
@@ -11,6 +13,7 @@ static const char *TAG = "bh1098g";
 
 #ifndef ZONHAND_SIM
 
+#include "driver/gpio.h"
 #include "driver/uart.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -20,8 +23,10 @@ static const char *TAG = "bh1098g";
 
 #define BH_UART_PORT       UART_NUM_1
 #define BH_RX_BUF_BYTES    1024
+#define BH_TX_BUF_BYTES    256
 #define BH_LINE_MAX        160
-#define BH_ACK_TIMEOUT_MS  1000
+#define BH_PRE_WAIT_MS     700
+#define BH_ACK_TIMEOUT_MS  1200
 #define BH_CONN_TIMEOUT_MS 12000
 #define BH_CMD_QUEUE_LEN   8
 #define BH_CMD_STACK_BYTES 4096
@@ -30,6 +35,7 @@ typedef enum {
     BH_CMD_SET_MODE = 0,
     BH_CMD_SCAN,
     BH_CMD_CONNECT,
+    BH_CMD_DEINIT,
 } bh_cmd_type_t;
 
 typedef struct {
@@ -46,15 +52,15 @@ static struct {
     TaskHandle_t cmd_task;
     TaskHandle_t rx_task;
     volatile bool rx_running;
+    atomic_bool cancel_req;
     bool initialized;
     bool powered;
     bool pa_enabled;
-    bool pp_sent;
     bool mode_acked;
     bh1098g_mode_t mode;
+    bh1098g_mode_t pending_mode;
     bh1098g_conn_state_t conn_state;
     int64_t power_on_ms;
-    int64_t last_mode_ms;
 
     /* Handshake flags protected by lock */
     bool ack_mode1;
@@ -72,6 +78,15 @@ static struct {
 } s_bt = {
     .status_text = "Chưa bật âm thanh",
 };
+
+static bool ci_contains(const char *hay, const char *needle) {
+    if (!hay || !needle || !needle[0]) return false;
+    size_t nlen = strlen(needle);
+    for (const char *p = hay; *p; ++p) {
+        if (strncasecmp(p, needle, nlen) == 0) return true;
+    }
+    return false;
+}
 
 static int64_t now_ms(void) {
     return esp_timer_get_time() / 1000LL;
@@ -124,21 +139,26 @@ static void handle_line(const char *raw) {
     ESP_LOGI(TAG, "RX: %s", line);
 
     lock_bt();
-    if (strstr(line, "SET MODE 1") != NULL) {
+    if (ci_contains(line, "SET MODE 1") || ci_contains(line, "MODE=1") ||
+        ci_contains(line, "MODE:1") || ci_contains(line, "AT+RX=") ||
+        ((strcmp(line, "OK") == 0 || strcmp(line, "+OK") == 0) &&
+         s_bt.pending_mode == BH1098G_MODE_SPEAKER)) {
         s_bt.mode = BH1098G_MODE_SPEAKER;
         s_bt.conn_state = BH1098G_CONN_IDLE;
         s_bt.ack_mode1 = true;
-        s_bt.pp_sent = false;
         set_status_locked("Loa máy sẵn sàng");
-    } else if (strstr(line, "SET MODE 2") != NULL) {
+    } else if (ci_contains(line, "SET MODE 2") || ci_contains(line, "MODE=2") ||
+               ci_contains(line, "MODE:2") || ci_contains(line, "AT+TX=") ||
+               ((strcmp(line, "OK") == 0 || strcmp(line, "+OK") == 0) &&
+                s_bt.pending_mode == BH1098G_MODE_BT_HEADSET)) {
         s_bt.mode = BH1098G_MODE_BT_HEADSET;
         s_bt.ack_mode2 = true;
         set_status_locked("Chế độ tai nghe Bluetooth");
-    } else if (strstr(line, "INQUIRING START") != NULL) {
+    } else if (ci_contains(line, "INQUIRING START") || ci_contains(line, "INQ START")) {
         s_bt.conn_state = BH1098G_CONN_SCANNING;
         s_bt.device_count = 0;
         set_status_locked("Đang quét thiết bị Bluetooth...");
-    } else if (strncmp(line, "AT+BT:", 6) == 0) {
+    } else if (strncasecmp(line, "AT+BT:", 6) == 0) {
         const char *payload = line + 6;
         if (strlen(payload) >= BH1098G_ADDR_LEN && is_hex12(payload)) {
             char addr[BH1098G_ADDR_LEN + 1];
@@ -159,25 +179,31 @@ static void handle_line(const char *raw) {
                          name[0] ? name : addr);
             }
         }
-    } else if (strstr(line, "INQ COMPLETE") != NULL) {
+    } else if (ci_contains(line, "INQ COMPLETE") || ci_contains(line, "INQUIRING COMPLETE")) {
         if (s_bt.conn_state == BH1098G_CONN_SCANNING) {
             s_bt.conn_state = BH1098G_CONN_IDLE;
         }
         char msg[96];
         snprintf(msg, sizeof(msg), "Tìm thấy %d thiết bị Bluetooth", s_bt.device_count);
         set_status_locked(msg);
-    } else if (strstr(line, "CONNECTING") != NULL) {
+    } else if (ci_contains(line, "CONNECTING")) {
         s_bt.conn_state = BH1098G_CONN_CONNECTING;
         set_status_locked("Đang kết nối tai nghe...");
-    } else if (strstr(line, "CONNECT SUCCESS") != NULL) {
+    } else if (ci_contains(line, "CONNECT SUCCESS") || ci_contains(line, "RECONNECT")) {
         s_bt.conn_state = BH1098G_CONN_CONNECTED;
         s_bt.ack_conn_ok = true;
         set_status_locked("Đã kết nối tai nghe Bluetooth");
-    } else if (strstr(line, "CONNECT TIMEOUT") != NULL) {
+    } else if (ci_contains(line, "CONNECT TIMEOUT")) {
         s_bt.conn_state = BH1098G_CONN_TIMEOUT;
         s_bt.ack_conn_fail = true;
         set_status_locked("Kết nối Bluetooth quá thời gian");
-    } else if (strstr(line, "ERROR") != NULL || strstr(line, "FAIL") != NULL) {
+    } else if (ci_contains(line, "DISCONNECT")) {
+        if (s_bt.conn_state == BH1098G_CONN_CONNECTED) {
+            s_bt.conn_state = BH1098G_CONN_IDLE;
+        }
+        s_bt.ack_conn_fail = true;
+        set_status_locked("Đã ngắt kết nối tai nghe Bluetooth");
+    } else if (ci_contains(line, "CONNECT FAIL") || ci_contains(line, "ERROR") || ci_contains(line, "FAIL")) {
         s_bt.ack_cmd_err = true;
         s_bt.ack_conn_fail = true;
         set_status_locked("Lỗi lệnh mô-đun BH1098G");
@@ -223,18 +249,88 @@ static esp_err_t uart_send_str(const char *cmd) {
     return ESP_OK;
 }
 
-static void wait_boot_settle(void) {
+static bool wait_ms_cancellable(uint32_t ms) {
+    uint32_t elapsed = 0;
+    while (elapsed < ms) {
+        if (atomic_load(&s_bt.cancel_req)) return false;
+        uint32_t step = (ms - elapsed) > 20U ? 20U : (ms - elapsed);
+        vTaskDelay(pdMS_TO_TICKS(step));
+        elapsed += step;
+    }
+    return !atomic_load(&s_bt.cancel_req);
+}
+
+static bool wait_boot_settle(void) {
     int64_t elapsed = now_ms() - s_bt.power_on_ms;
     if (elapsed < BH1098G_BOOT_SETTLE_MS) {
-        vTaskDelay(pdMS_TO_TICKS((uint32_t)(BH1098G_BOOT_SETTLE_MS - elapsed)));
+        return wait_ms_cancellable((uint32_t)(BH1098G_BOOT_SETTLE_MS - elapsed));
+    }
+    return !atomic_load(&s_bt.cancel_req);
+}
+
+static void prepare_uart_pins(void) {
+    static const gpio_num_t pins[2] = { BH1098G_TX_PIN, BH1098G_RX_PIN };
+    for (size_t i = 0; i < 2; ++i) {
+        (void)gpio_hold_dis(pins[i]);
+        (void)gpio_sleep_sel_dis(pins[i]);
+        (void)gpio_set_pull_mode(pins[i], GPIO_PULLUP_ONLY);
     }
 }
 
-static void wait_mode_gap(void) {
-    if (s_bt.last_mode_ms <= 0) return;
-    int64_t elapsed = now_ms() - s_bt.last_mode_ms;
-    if (elapsed < BH1098G_MODE_GAP_MS) {
-        vTaskDelay(pdMS_TO_TICKS((uint32_t)(BH1098G_MODE_GAP_MS - elapsed)));
+static void quiesce_uart_pins(void) {
+    (void)gpio_reset_pin(BH1098G_TX_PIN);
+    (void)gpio_set_direction(BH1098G_TX_PIN, GPIO_MODE_INPUT);
+    (void)gpio_set_pull_mode(BH1098G_TX_PIN, GPIO_PULLUP_ONLY);
+    (void)gpio_reset_pin(BH1098G_RX_PIN);
+    (void)gpio_set_direction(BH1098G_RX_PIN, GPIO_MODE_INPUT);
+    (void)gpio_set_pull_mode(BH1098G_RX_PIN, GPIO_FLOATING);
+}
+
+static esp_err_t uart_open_driver_only(void) {
+    prepare_uart_pins();
+    uart_config_t cfg = {
+        .baud_rate = BH1098G_BAUD_RATE,
+        .data_bits = UART_DATA_8_BITS,
+        .parity = UART_PARITY_DISABLE,
+        .stop_bits = UART_STOP_BITS_1,
+        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+        .source_clk = UART_SCLK_XTAL,
+    };
+    esp_err_t err = uart_driver_install(BH_UART_PORT, BH_RX_BUF_BYTES, BH_TX_BUF_BYTES, 0, NULL, 0);
+    if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {
+        ESP_LOGE(TAG, "uart_driver_install failed: %s", esp_err_to_name(err));
+        return err;
+    }
+    err = uart_param_config(BH_UART_PORT, &cfg);
+    if (err == ESP_OK) {
+        err = uart_set_pin(BH_UART_PORT, BH1098G_TX_PIN, BH1098G_RX_PIN,
+                           UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+    }
+    if (err == ESP_OK) {
+        (void)gpio_set_pull_mode(BH1098G_TX_PIN, GPIO_PULLUP_ONLY);
+        (void)gpio_set_pull_mode(BH1098G_RX_PIN, GPIO_PULLUP_ONLY);
+        s_bt.rx_running = true;
+        if (xTaskCreatePinnedToCore(rx_worker, "bh1098g_rx", 3072, NULL, 5, &s_bt.rx_task, 0) != pdPASS) {
+            s_bt.rx_running = false;
+            s_bt.rx_task = NULL;
+            err = ESP_ERR_NO_MEM;
+        }
+    }
+    if (err != ESP_OK) {
+        (void)uart_driver_delete(BH_UART_PORT);
+        return err;
+    }
+    return ESP_OK;
+}
+
+static void uart_close_driver_only(void) {
+    if (s_bt.rx_running) {
+        s_bt.rx_running = false;
+        vTaskDelay(pdMS_TO_TICKS(70));
+    }
+    s_bt.rx_task = NULL;
+    if (s_bt.initialized) {
+        (void)uart_driver_delete(BH_UART_PORT);
     }
 }
 
@@ -255,42 +351,19 @@ esp_err_t bh1098g_init(void) {
         return ESP_OK;
     }
 
-    /* Cut speaker PA before raising shared rail */
+    /* Cut speaker PA first; shared BT_PA_PWR rail stays active */
     (void)metalio_io_set(BH1098G_IO_PA_EN, false);
     s_bt.pa_enabled = false;
-    (void)metalio_io_set(BH1098G_IO_BT_PA_PWR, true);
-    s_bt.powered = true;
-    s_bt.power_on_ms = now_ms();
+    if (!s_bt.powered) {
+        (void)metalio_io_set(BH1098G_IO_BT_PA_PWR, true);
+        s_bt.powered = true;
+        s_bt.power_on_ms = now_ms();
+    }
     unlock_bt();
 
-    uart_config_t cfg = {
-        .baud_rate = BH1098G_BAUD_RATE,
-        .data_bits = UART_DATA_8_BITS,
-        .parity = UART_PARITY_DISABLE,
-        .stop_bits = UART_STOP_BITS_1,
-        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
-        .source_clk = UART_SCLK_DEFAULT,
-    };
-    esp_err_t err = uart_driver_install(BH_UART_PORT, BH_RX_BUF_BYTES, 0, 0, NULL, 0);
-    if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {
-        ESP_LOGE(TAG, "uart_driver_install failed: %s", esp_err_to_name(err));
-        return err;
-    }
-    err = uart_param_config(BH_UART_PORT, &cfg);
-    if (err == ESP_OK) {
-        err = uart_set_pin(BH_UART_PORT, BH1098G_TX_PIN, BH1098G_RX_PIN,
-                           UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
-    }
+    esp_err_t err = uart_open_driver_only();
     if (err != ESP_OK) {
-        uart_driver_delete(BH_UART_PORT);
         return err;
-    }
-
-    s_bt.rx_running = true;
-    if (xTaskCreatePinnedToCore(rx_worker, "bh1098g_rx", 3072, NULL, 5, &s_bt.rx_task, 0) != pdPASS) {
-        s_bt.rx_running = false;
-        uart_driver_delete(BH_UART_PORT);
-        return ESP_ERR_NO_MEM;
     }
 
     lock_bt();
@@ -302,27 +375,21 @@ esp_err_t bh1098g_init(void) {
 
 static void bh1098g_deinit_impl(void) {
     (void)metalio_io_set(BH1098G_IO_PA_EN, false);
-    if (s_bt.rx_running) {
-        s_bt.rx_running = false;
-        vTaskDelay(pdMS_TO_TICKS(80));
-    }
-    if (s_bt.initialized) {
-        uart_driver_delete(BH_UART_PORT);
-    }
-    (void)metalio_io_set(BH1098G_IO_BT_PA_PWR, false);
+    uart_close_driver_only();
+    quiesce_uart_pins();
+    /* Keep P14 (BT_PA_PWR) high — it feeds shared peripherals cleanly like dpReader v1.9.2 */
 
     lock_bt();
     s_bt.rx_task = NULL;
     s_bt.initialized = false;
-    s_bt.powered = false;
     s_bt.pa_enabled = false;
-    s_bt.pp_sent = false;
     s_bt.mode_acked = false;
     s_bt.mode = BH1098G_MODE_OFF;
+    s_bt.pending_mode = BH1098G_MODE_OFF;
     s_bt.conn_state = BH1098G_CONN_IDLE;
     s_bt.connected_addr[0] = '\0';
     s_bt.connected_name[0] = '\0';
-    set_status_locked("Đã tắt nguồn âm thanh");
+    set_status_locked("Chế độ nghỉ tiết kiệm pin");
     unlock_bt();
 }
 
@@ -348,25 +415,66 @@ esp_err_t bh1098g_set_pa(bool enable) {
     return err;
 }
 
-static void bh1098g_power_cycle_reset(void) {
-    ESP_LOGW(TAG, "Power-cycling BH1098G rail (P14) to reset AT state");
-    (void)metalio_io_set(BH1098G_IO_PA_EN, false);
-    (void)metalio_io_set(BH1098G_IO_BT_PA_PWR, false);
+static esp_err_t bh1098g_reopen_uart(void) {
+    uart_close_driver_only();
     lock_bt();
-    s_bt.pa_enabled = false;
-    s_bt.powered = false;
-    s_bt.mode_acked = false;
-    s_bt.mode = BH1098G_MODE_OFF;
+    s_bt.initialized = false;
     unlock_bt();
-    vTaskDelay(pdMS_TO_TICKS(2000));
-    (void)metalio_io_set(BH1098G_IO_BT_PA_PWR, true);
+    esp_err_t err = uart_open_driver_only();
+    if (err == ESP_OK) {
+        lock_bt();
+        s_bt.initialized = true;
+        unlock_bt();
+    }
+    return err;
+}
+
+static esp_err_t send_mode_sequence(bh1098g_mode_t mode, uint32_t pre_wait_ms, uint32_t ack_wait_ms) {
     lock_bt();
-    s_bt.powered = true;
-    s_bt.power_on_ms = now_ms();
-    s_bt.last_mode_ms = 0;
+    s_bt.ack_mode1 = false;
+    s_bt.ack_mode2 = false;
+    s_bt.ack_cmd_err = false;
+    s_bt.pending_mode = mode;
     unlock_bt();
-    vTaskDelay(pdMS_TO_TICKS(BH1098G_BOOT_SETTLE_MS));
-    uart_flush_input(BH_UART_PORT);
+
+    const char *pre_cmd = (mode == BH1098G_MODE_SPEAKER) ? "AT+RX=2\r\n" : "AT+TX=1\r\n";
+    const char *mode_cmd = (mode == BH1098G_MODE_SPEAKER) ? "AT+MODE=1\r\n" : "AT+MODE=2\r\n";
+
+    esp_err_t err = uart_send_str(pre_cmd);
+    if (err != ESP_OK) return err;
+    if (!wait_ms_cancellable(pre_wait_ms)) return ESP_ERR_INVALID_STATE;
+
+    lock_bt();
+    bool cmd_err = s_bt.ack_cmd_err;
+    unlock_bt();
+    if (cmd_err) return ESP_FAIL;
+
+    err = uart_send_str(mode_cmd);
+    if (err != ESP_OK) return err;
+
+    int64_t deadline = now_ms() + (int64_t)ack_wait_ms;
+    while (now_ms() < deadline) {
+        if (atomic_load(&s_bt.cancel_req)) return ESP_ERR_INVALID_STATE;
+        lock_bt();
+        bool ack = (mode == BH1098G_MODE_SPEAKER) ? s_bt.ack_mode1 : s_bt.ack_mode2;
+        bool failed = s_bt.ack_cmd_err;
+        unlock_bt();
+        if (ack) {
+            if (!wait_ms_cancellable(150)) return ESP_ERR_INVALID_STATE;
+            lock_bt();
+            s_bt.mode = mode;
+            s_bt.mode_acked = true;
+            s_bt.pending_mode = BH1098G_MODE_OFF;
+            set_status_locked(mode == BH1098G_MODE_SPEAKER
+                              ? "Loa máy sẵn sàng"
+                              : "Chế độ tai nghe Bluetooth");
+            unlock_bt();
+            return ESP_OK;
+        }
+        if (failed) return ESP_FAIL;
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+    return ESP_ERR_TIMEOUT;
 }
 
 static esp_err_t bh1098g_set_mode_impl(bh1098g_mode_t mode) {
@@ -374,6 +482,8 @@ static esp_err_t bh1098g_set_mode_impl(bh1098g_mode_t mode) {
         bh1098g_deinit_impl();
         return ESP_OK;
     }
+    if (atomic_load(&s_bt.cancel_req)) return ESP_ERR_INVALID_STATE;
+
     esp_err_t err = bh1098g_init();
     if (err != ESP_OK) return err;
 
@@ -391,72 +501,71 @@ static esp_err_t bh1098g_set_mode_impl(bh1098g_mode_t mode) {
         (void)bh1098g_set_pa(false);
     }
 
-    wait_boot_settle();
-    wait_mode_gap();
+    if (!wait_boot_settle()) return ESP_ERR_INVALID_STATE;
     uart_flush_input(BH_UART_PORT);
 
-    for (int attempt = 0; attempt < 2; ++attempt) {
-        if (attempt == 1) {
-            bh1098g_power_cycle_reset();
-        }
-        lock_bt();
-        s_bt.ack_mode1 = false;
-        s_bt.ack_mode2 = false;
-        s_bt.ack_cmd_err = false;
-        unlock_bt();
+    err = send_mode_sequence(mode, BH_PRE_WAIT_MS, BH_ACK_TIMEOUT_MS);
+    if (err == ESP_OK || err == ESP_ERR_INVALID_STATE) {
+        return err;
+    }
 
-        const char *pre_cmd = (mode == BH1098G_MODE_SPEAKER) ? "AT+RX=2\r\n" : "AT+TX=1\r\n";
-        const char *mode_cmd = (mode == BH1098G_MODE_SPEAKER) ? "AT+MODE=1\r\n" : "AT+MODE=2\r\n";
-
-        err = uart_send_str(pre_cmd);
-        if (err != ESP_OK) return err;
-        vTaskDelay(pdMS_TO_TICKS(BH1098G_BOOT_SETTLE_MS));
-
-        lock_bt();
-        bool cmd_err = s_bt.ack_cmd_err;
-        unlock_bt();
-        if (cmd_err) continue;
-
-        err = uart_send_str(mode_cmd);
-        if (err != ESP_OK) return err;
-        s_bt.last_mode_ms = now_ms();
-
-        int64_t deadline = now_ms() + BH_ACK_TIMEOUT_MS;
-        while (now_ms() < deadline) {
-            lock_bt();
-            bool ack = (mode == BH1098G_MODE_SPEAKER) ? s_bt.ack_mode1 : s_bt.ack_mode2;
-            bool failed = s_bt.ack_cmd_err;
-            unlock_bt();
-            if (ack) {
-                /* Wait ~150ms after SET MODE ACK so I2S BCLK/WS clock stabilizes before I2S0 Slave starts */
-                vTaskDelay(pdMS_TO_TICKS(150));
-                lock_bt();
-                s_bt.mode = mode;
-                s_bt.mode_acked = true;
-                s_bt.pp_sent = false;
-                set_status_locked(mode == BH1098G_MODE_SPEAKER
-                                  ? "Loa máy sẵn sàng"
-                                  : "Chế độ tai nghe Bluetooth");
-                unlock_bt();
-                return ESP_OK;
-            }
-            if (failed) break;
-            vTaskDelay(pdMS_TO_TICKS(20));
+    /* Wake / resync UART once without power-cycling shared P14 rail */
+    (void)uart_send_str("\r\n");
+    if (!wait_ms_cancellable(40)) return ESP_ERR_INVALID_STATE;
+    uart_flush_input(BH_UART_PORT);
+    if (bh1098g_reopen_uart() == ESP_OK) {
+        err = send_mode_sequence(mode, BH_PRE_WAIT_MS, BH_ACK_TIMEOUT_MS);
+        if (err == ESP_OK || err == ESP_ERR_INVALID_STATE) {
+            return err;
         }
     }
 
     lock_bt();
-    s_bt.mode = mode; /* Best-effort fallback if chip skipped verbose ACK */
+    s_bt.mode = mode; /* Allow I2S clock probe even when UART RX wire is silent */
     s_bt.mode_acked = false;
+    s_bt.pending_mode = BH1098G_MODE_OFF;
     set_status_locked(mode == BH1098G_MODE_SPEAKER
-                      ? "Loa máy: chưa nhận ACK BH1098G"
-                      : "Tai nghe BT: chưa nhận ACK BH1098G");
+                      ? "Đang kiểm tra loa BH1098G..."
+                      : "Đang kiểm tra Bluetooth BH1098G...");
     unlock_bt();
-    ESP_LOGW(TAG, "Mode %d ACK timeout after power-cycle; continuing", (int)mode);
+    ESP_LOGW(TAG, "Mode %d UART ACK silent after UART reopen; proceeding to I2S clock probe", (int)mode);
     return ESP_ERR_TIMEOUT;
 }
 
+esp_err_t bh1098g_mode_bounce_recovery(bh1098g_mode_t want_mode) {
+    if (want_mode != BH1098G_MODE_SPEAKER && want_mode != BH1098G_MODE_BT_HEADSET) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    op_lock_take();
+    if (atomic_load(&s_bt.cancel_req)) {
+        op_lock_give();
+        return ESP_ERR_INVALID_STATE;
+    }
+    esp_err_t err = bh1098g_init();
+    if (err == ESP_OK) {
+        (void)bh1098g_set_pa(false);
+        (void)bh1098g_reopen_uart();
+        const char *bounce = (want_mode == BH1098G_MODE_SPEAKER) ? "AT+MODE=2\r\n" : "AT+MODE=1\r\n";
+        (void)uart_send_str(bounce);
+        if (!wait_ms_cancellable(300)) {
+            op_lock_give();
+            return ESP_ERR_INVALID_STATE;
+        }
+        uart_flush_input(BH_UART_PORT);
+        err = send_mode_sequence(want_mode, 500, 900);
+        if (err == ESP_ERR_TIMEOUT) {
+            lock_bt();
+            s_bt.mode = want_mode;
+            s_bt.pending_mode = BH1098G_MODE_OFF;
+            unlock_bt();
+        }
+    }
+    op_lock_give();
+    return err;
+}
+
 esp_err_t bh1098g_set_mode(bh1098g_mode_t mode) {
+    atomic_store(&s_bt.cancel_req, false);
     op_lock_take();
     esp_err_t err = bh1098g_set_mode_impl(mode);
     op_lock_give();
@@ -464,6 +573,7 @@ esp_err_t bh1098g_set_mode(bh1098g_mode_t mode) {
 }
 
 esp_err_t bh1098g_scan_start(void) {
+    atomic_store(&s_bt.cancel_req, false);
     op_lock_take();
     esp_err_t err = bh1098g_set_mode_impl(BH1098G_MODE_BT_HEADSET);
     if (err != ESP_OK && err != ESP_ERR_TIMEOUT) {
@@ -486,6 +596,7 @@ esp_err_t bh1098g_connect(const char *addr_hex, const char *opt_name) {
     if (!addr_hex || strlen(addr_hex) != BH1098G_ADDR_LEN || !is_hex12(addr_hex)) {
         return ESP_ERR_INVALID_ARG;
     }
+    atomic_store(&s_bt.cancel_req, false);
     op_lock_take();
     esp_err_t err = bh1098g_set_mode_impl(BH1098G_MODE_BT_HEADSET);
     if (err != ESP_OK && err != ESP_ERR_TIMEOUT) {
@@ -513,21 +624,19 @@ esp_err_t bh1098g_connect(const char *addr_hex, const char *opt_name) {
 
     int64_t deadline = now_ms() + BH_CONN_TIMEOUT_MS;
     while (now_ms() < deadline) {
+        if (atomic_load(&s_bt.cancel_req)) {
+            lock_bt();
+            s_bt.conn_state = BH1098G_CONN_IDLE;
+            set_status_locked("Đã hủy ghép đôi Bluetooth");
+            unlock_bt();
+            op_lock_give();
+            return ESP_ERR_INVALID_STATE;
+        }
         lock_bt();
         bool ok = s_bt.ack_conn_ok;
         bool fail = s_bt.ack_conn_fail;
         unlock_bt();
         if (ok) {
-            vTaskDelay(pdMS_TO_TICKS(200));
-            (void)uart_send_str("AT+BTSCO=0\r\n");
-            vTaskDelay(pdMS_TO_TICKS(200));
-            lock_bt();
-            bool should_pp = !s_bt.pp_sent;
-            if (should_pp) s_bt.pp_sent = true;
-            unlock_bt();
-            if (should_pp) {
-                (void)uart_send_str("AT+PP=1\r\n");
-            }
             op_lock_give();
             return ESP_OK;
         }
@@ -535,7 +644,7 @@ esp_err_t bh1098g_connect(const char *addr_hex, const char *opt_name) {
             op_lock_give();
             return ESP_FAIL;
         }
-        vTaskDelay(pdMS_TO_TICKS(50));
+        vTaskDelay(pdMS_TO_TICKS(40));
     }
 
     lock_bt();
@@ -561,6 +670,9 @@ static void bh_cmd_worker(void *arg) {
             case BH_CMD_CONNECT:
                 (void)bh1098g_connect(cmd.addr, cmd.name);
                 break;
+            case BH_CMD_DEINIT:
+                bh1098g_deinit();
+                break;
         }
     }
 }
@@ -582,17 +694,45 @@ static esp_err_t bh_ensure_cmd_worker(void) {
     return ready ? ESP_OK : ESP_ERR_NO_MEM;
 }
 
+void bh1098g_cancel_pending(void) {
+    atomic_store(&s_bt.cancel_req, true);
+    if (s_bt.cmd_queue) {
+        (void)xQueueReset(s_bt.cmd_queue);
+    }
+}
+
+void bh1098g_reset_after_sleep(void) {
+    if (!s_bt.lock) return;
+    lock_bt();
+    s_bt.mode = BH1098G_MODE_OFF;
+    s_bt.pending_mode = BH1098G_MODE_OFF;
+    s_bt.mode_acked = false;
+    s_bt.pa_enabled = false;
+    if (s_bt.conn_state != BH1098G_CONN_IDLE) {
+        s_bt.conn_state = BH1098G_CONN_IDLE;
+    }
+    unlock_bt();
+}
+
+void bh1098g_deinit_async(void) {
+    if (!s_bt.initialized && !s_bt.rx_running) return;
+    if (bh_ensure_cmd_worker() != ESP_OK) return;
+    bh_cmd_t cmd = { .type = BH_CMD_DEINIT };
+    (void)xQueueSend(s_bt.cmd_queue, &cmd, 0);
+}
+
 esp_err_t bh1098g_set_mode_async(bh1098g_mode_t mode) {
     esp_err_t err = bh_ensure_cmd_worker();
     if (err != ESP_OK) return err;
 
+    atomic_store(&s_bt.cancel_req, false);
     lock_bt();
     if (mode == BH1098G_MODE_SPEAKER) {
         set_status_locked("Đang chuyển sang loa máy...");
     } else if (mode == BH1098G_MODE_BT_HEADSET) {
         set_status_locked("Đang bật chế độ tai nghe BT...");
     } else {
-        set_status_locked("Đang tắt nguồn âm thanh...");
+        set_status_locked("Đang nghỉ tiết kiệm pin...");
     }
     unlock_bt();
 
@@ -607,6 +747,7 @@ esp_err_t bh1098g_scan_start_async(void) {
     esp_err_t err = bh_ensure_cmd_worker();
     if (err != ESP_OK) return err;
 
+    atomic_store(&s_bt.cancel_req, false);
     lock_bt();
     s_bt.device_count = 0;
     s_bt.conn_state = BH1098G_CONN_SCANNING;
@@ -627,6 +768,7 @@ esp_err_t bh1098g_connect_async(const char *addr_hex, const char *opt_name) {
     esp_err_t err = bh_ensure_cmd_worker();
     if (err != ESP_OK) return err;
 
+    atomic_store(&s_bt.cancel_req, false);
     lock_bt();
     s_bt.conn_state = BH1098G_CONN_CONNECTING;
     snprintf(s_bt.connected_addr, sizeof(s_bt.connected_addr), "%s", addr_hex);
@@ -649,7 +791,6 @@ esp_err_t bh1098g_disconnect(void) {
     s_bt.connected_addr[0] = '\0';
     s_bt.connected_name[0] = '\0';
     s_bt.conn_state = BH1098G_CONN_IDLE;
-    s_bt.pp_sent = false;
     unlock_bt();
     return bh1098g_set_mode_async(BH1098G_MODE_SPEAKER);
 }
@@ -770,6 +911,23 @@ esp_err_t bh1098g_scan_start_async(void) {
 
 esp_err_t bh1098g_connect_async(const char *addr_hex, const char *opt_name) {
     return bh1098g_connect(addr_hex, opt_name);
+}
+
+void bh1098g_deinit_async(void) {
+    bh1098g_deinit();
+}
+
+esp_err_t bh1098g_mode_bounce_recovery(bh1098g_mode_t want_mode) {
+    return bh1098g_set_mode(want_mode);
+}
+
+void bh1098g_cancel_pending(void) {
+}
+
+void bh1098g_reset_after_sleep(void) {
+    s_sim_bt.mode = BH1098G_MODE_OFF;
+    s_sim_bt.pa_enabled = false;
+    s_sim_bt.conn_state = BH1098G_CONN_IDLE;
 }
 
 void bh1098g_get_status(bh1098g_status_t *out) {

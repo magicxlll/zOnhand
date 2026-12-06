@@ -128,6 +128,14 @@ esp_err_t zonhand_audio_sink_open(int sample_rate_hz) {
     return ESP_OK;
 }
 
+esp_err_t zonhand_audio_sink_probe_clock(void) {
+    return ESP_OK;
+}
+
+const char *zonhand_audio_sink_last_error(void) {
+    return "";
+}
+
 void zonhand_audio_sink_close(void) {
     if (!s_sim.open) return;
     if (s_sim.dev > 0) {

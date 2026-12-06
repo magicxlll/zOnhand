@@ -114,6 +114,7 @@ typedef struct {
 
 esp_err_t ztts_vieneu_download_start(void);
 void ztts_vieneu_get_status(ztts_voice_pack_status_t *out);
+void ztts_invalidate_offline_cache(void);
 int ztts_list_offline_voices(char out_names[][64], int max_items);
 bool ztts_cycle_offline_voice(void);
 

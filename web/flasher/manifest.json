@@ -1,36 +1,36 @@
 {
   "schema": 1,
   "name": "zOnhand OS",
-  "version": "0.0.12",
-  "debug_build": "zOnhand v0.0.12",
+  "version": "0.0.13",
+  "debug_build": "zOnhand v0.0.13",
   "project_name": "Kiikoread_Metalio_S31",
   "board": "Metalio-EINK4-Plus-S31",
   "chip": "ESP32-S31",
   "chip_id": 32,
   "layout": "metalio-s31-dual-5m-v1",
   "minimum_base_version": "0.0.1",
-  "notes": "zOnhand v0.0.12 — Sửa toàn bộ nút Nghe sách/VOL-/+, tải giọng VieNeu offline ra thẻ SD, vào Khám phá tức thì không treo, đồng bộ cỡ chữ x1.2 & bìa Làm mới nhanh sắc nét 16 tông xám.",
+  "notes": "zOnhand v0.0.13 — Chuẩn hóa chip BH1098G & I2S0 Slave TX-only sửa lỗi thử loa; sửa quét & căn lề VieNeu SD; tối ưu vẽ cục bộ Nghe sách (-43 KB SRAM); sửa OTA Online tự nhường BLE & báo lỗi rõ.",
   "artifacts": {
     "app": {
       "file": "zOnhand_metalio47_firmware.bin",
       "path": "./releases/zOnhand_metalio47_firmware.bin",
       "offset": "0x10000",
-      "size": 4875120,
-      "sha256": "9ffacfddc17acf9cf468434bc6349ea33b9619bce2c3c3ec1f6185090eec6565"
+      "size": 4889168,
+      "sha256": "26382209eab5f93d546c4dadde4bad7f2dc3fe40c6c88d86332b7ccddcd943a7"
     },
     "full": {
       "file": "zOnhand_metalio47_full.bin",
       "path": "./releases/zOnhand_metalio47_full.bin",
       "offset": "0x0",
-      "size": 4940656,
-      "sha256": "83f0b6cff832c209666cce3e892bd6c4018abfa10c2d1fa7f6ac8acd3413d5dc"
+      "size": 4954704,
+      "sha256": "4edec0af9d14b720ce4d180de22a4a4160dbbdd05bb6ed135048301e6378749f"
     },
     "bootloader": {
       "file": "bootloader.bin",
       "path": "./releases/bootloader.bin",
       "offset": "0x2000",
       "size": 22448,
-      "sha256": "252696552318e83a1c9f6c0cb44b2bd435dd2146c0413fe7fccdc19acc0c10f1"
+      "sha256": "3c253b3d0ab5b225692459ccaad4d1a4e7fb78cce4731882b29255bec505d3e3"
     },
     "partitions": {
       "file": "partitions.bin",

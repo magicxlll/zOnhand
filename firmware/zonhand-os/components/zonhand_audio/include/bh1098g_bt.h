@@ -64,8 +64,18 @@ typedef struct {
 /** Lazily power up rail + UART + RX worker (safe to call repeatedly). */
 esp_err_t bh1098g_init(void);
 
-/** Power off PA, BT_PA_PWR rail, and tear down UART/worker cleanly. */
+/** Power off PA, BT_PA_PWR rail (kept safe on shared rail), and tear down UART/worker cleanly. */
 void bh1098g_deinit(void);
+void bh1098g_deinit_async(void);
+
+/** Single mode-bounce recovery (MODE opposite -> RX/TX -> target MODE) when I2S clock absent. */
+esp_err_t bh1098g_mode_bounce_recovery(bh1098g_mode_t want_mode);
+
+/** Cancel any in-flight blocking BH1098G mode/scan/connect operation quickly (non-blocking). */
+void bh1098g_cancel_pending(void);
+
+/** Reset cached BH1098G mode/PA state right after light sleep restores hardware rails. */
+void bh1098g_reset_after_sleep(void);
 
 /** Enable or disable NS4150B speaker amplifier (P04). Disabled automatically in BT headset mode. */
 esp_err_t bh1098g_set_pa(bool enable);

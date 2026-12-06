@@ -17,7 +17,7 @@
 #define PICO_OTA_PROJECT "Kiikoread_Metalio_S31"
 #define PICO_OTA_LAYOUT "metalio-s31-dual-5m-v1"
 #define PICO_OTA_BOARD "Metalio-EINK4-Plus-S31"
-#define PICO_OTA_CAPABILITY "zOnhand/0.0.12 (Metalio47; ESP32-S31)"
+#define PICO_OTA_CAPABILITY "zOnhand/0.0.13 (Metalio47; ESP32-S31)"
 #define PICO_OTA_FEED_URL "https://raw.githubusercontent.com/magicxlll/zOnhand/main/ota/metalio-s31-update.json"
 #define PICO_OTA_FEED_FALLBACK_URL "https://cdn.jsdelivr.net/gh/magicxlll/zOnhand@main/ota/metalio-s31-update.json"
 #else

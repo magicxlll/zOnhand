@@ -34,6 +34,7 @@ idf_component_register(
     PRIV_REQUIRES
         nvs_flash
         heap
+        esp_hw_support
 )
 
 set(vtts_sources

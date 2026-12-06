@@ -6,6 +6,7 @@
  * 用户修订：分段擦除并串行化闪存与屏幕推送，启动前检查连续内存，低内存安全失败。
  * User revision: erase incrementally and serialize flash with display output; require memory headroom and fail safely on shortage.
  */
+#include "ble_page_turner.h"
 #include "kosync_client.h"
 #include "ota_online.h"
 #include "esp_private/cache_utils.h"
@@ -126,8 +127,13 @@ static bool online(bool *owned) {
                 if (status.state == READ_PICO_TRANSFER_STOPPED) break;
                 vTaskDelay(pdMS_TO_TICKS(50));
             }
+            vTaskDelay(pdMS_TO_TICKS(150));
         }
-        read_pico_transfer_cfg_t cfg = {.mode = READ_PICO_TRANSFER_MODE_STA, .network_only = true};
+        read_pico_transfer_cfg_t cfg = {
+            .mode = READ_PICO_TRANSFER_MODE_STA,
+            .exclusive_radio = true,
+            .network_only = true,
+        };
         *owned = true;
         if (read_pico_transfer_start(&cfg) != ESP_OK) {
             state(PICO_UPDATE_FAILED, "Kết nối WiFi thất bại, vui lòng thử lại"); return false;
@@ -245,7 +251,13 @@ static esp_http_client_handle_t open_http_range(const char *url, uint32_t offset
         if (esp_http_client_open(client, 0) != ESP_OK || atomic_load(&s_cancel)) {
             esp_http_client_cleanup(client); break;
         }
-        *length = esp_http_client_fetch_headers(client);
+        int64_t hdr_len = -ESP_ERR_HTTP_EAGAIN;
+        for (int hdr_try = 0; hdr_try < 3 && !atomic_load(&s_cancel); ++hdr_try) {
+            hdr_len = esp_http_client_fetch_headers(client);
+            if (hdr_len != -ESP_ERR_HTTP_EAGAIN) break;
+            vTaskDelay(pdMS_TO_TICKS(50));
+        }
+        *length = hdr_len;
         *status = esp_http_client_get_status_code(client);
         bool is_redirect = (*status == 301 || *status == 302 || *status == 303 ||
                             *status == 307 || *status == 308);
@@ -306,12 +318,14 @@ static bool check_feed(void) {
     // Prefer GitHub Pages metadata, falling back to the website with one shared buffer and no concurrent TLS clients.
     static const char *const feeds[] = {PICO_OTA_FEED_URL, PICO_OTA_FEED_FALLBACK_URL};
     bool valid = false;
+    int last_code = 0;
     for (size_t source = 0; source < sizeof(feeds) / sizeof(feeds[0]) && !atomic_load(&s_cancel); ++source) {
         char url[192]; snprintf(url, sizeof(url), "%s?t=%lld", feeds[source], (long long)time(NULL));
-        int code = -1; int64_t length = -1;
+        int code = 0; int64_t length = -1;
         esp_http_client_handle_t client = NULL;
         for (int i = 0; i < 2 && !atomic_load(&s_cancel); ++i) {
             if (wait_network()) client = open_http(url, &code, &length);
+            if (code > 0) last_code = code;
             if (client) break;
             vTaskDelay(pdMS_TO_TICKS(250));
         }
@@ -327,7 +341,12 @@ static bool check_feed(void) {
         json[received] = 0;
         if (n >= 0 && complete && pico_release_parse(json, received, release) == ESP_OK) { valid = true; break; }
     }
-    if (!valid) { state(PICO_UPDATE_FAILED, "Không kết nối được máy chủ cập nhật, vui lòng thử lại sau"); goto failed; }
+    if (!valid) {
+        char msg[96];
+        if (last_code > 0) snprintf(msg, sizeof(msg), "Không kết nối máy chủ cập nhật (HTTP %d)", last_code);
+        else snprintf(msg, sizeof(msg), "Không kết nối máy chủ cập nhật (mạng/TLS)");
+        state(PICO_UPDATE_FAILED, msg); goto failed;
+    }
     const esp_app_desc_t *running = esp_app_get_description();
     bool project_matches = !strcmp(release->project, running->project_name) ||
         (!strcmp(running->project_name, "Kiikoread_Metalio_S31") &&
@@ -375,13 +394,15 @@ static bool download(void) {
         "https://github.com/magicxlll/zOnhand/releases/latest/download/zOnhand_metalio47_firmware.bin"
     };
     unsigned download_source = 0;
-    int code = -1; int64_t length = -1;
+    int code = 0; int64_t length = -1;
     esp_http_client_handle_t client = NULL;
     download_range_t range;
     esp_ota_handle_t handle = 0;
     psa_hash_operation_t hash = PSA_HASH_OPERATION_INIT;
     bool begun = false;
     esp_err_t error = ESP_OK;
+    enum { FAIL_NET = 0, FAIL_HTTP, FAIL_RANGE, FAIL_HEADER, FAIL_SHA, FAIL_SIZE } fail_reason = FAIL_NET;
+    int fail_code = 0;
     if (psa_crypto_init() != PSA_SUCCESS || psa_hash_setup(&hash, PSA_ALG_SHA_256) != PSA_SUCCESS) error = ESP_FAIL;
     size_t total = 0, header_size = 0;
     int64_t idle = esp_timer_get_time() + 30000000;
@@ -390,9 +411,12 @@ static bool download(void) {
     bool complete = false;
     while (error == ESP_OK && !atomic_load(&s_cancel)) {
         if (!client) {
+            code = 0;
             if (wait_network()) client = open_http_range(download_urls[download_source], total, &range, &code, &length);
             if (!client) {
-                download_source = 1;
+                if (code > 0) fail_code = code;
+                fail_reason = (code >= 400 || (code > 0 && code != 200 && code != 206)) ? FAIL_HTTP : FAIL_NET;
+                download_source = (download_source + 1) % 2;
                 if (atomic_load(&s_cancel) || retries++ >= 3) { error = ESP_FAIL; break; }
                 vTaskDelay(pdMS_TO_TICKS(250 * retries)); continue;
             }
@@ -401,6 +425,9 @@ static bool download(void) {
             bool response_ok = total ? code == 206 && range.valid && range.start == total &&
                 range.size == release->size && range.end == release->size - 1 : code == 200;
             if (!response_ok || (length > 0 && (uint64_t)length != release->size - total)) {
+                fail_code = code;
+                fail_reason = (code >= 400 || (total == 0 && code != 200) || (total > 0 && code != 206))
+                    ? FAIL_HTTP : FAIL_RANGE;
                 error = ESP_ERR_INVALID_RESPONSE; break;
             }
             idle = esp_timer_get_time() + 30000000;
@@ -411,19 +438,20 @@ static bool download(void) {
             esp_http_client_cleanup(client); client = NULL;
             if (n == 0 && complete && total == release->size) break;
             complete = false;
-            download_source = 1;
+            fail_reason = FAIL_NET;
+            download_source = (download_source + 1) % 2;
             if (total >= release->size || atomic_load(&s_cancel) || retries++ >= 3) { error = ESP_FAIL; break; }
             vTaskDelay(pdMS_TO_TICKS(250 * retries));
             continue;
         }
-        if (total + n > release->size) { error = ESP_ERR_INVALID_SIZE; break; }
+        if (total + n > release->size) { fail_reason = FAIL_SIZE; error = ESP_ERR_INVALID_SIZE; break; }
         size_t used = 0;
         if (!begun) {
             size_t needed = 288 - header_size;
             used = (size_t)n < needed ? (size_t)n : needed;
             memcpy(header + header_size, buffer, used); header_size += used;
             if (header_size == 288) {
-                if (!header_valid(header, release)) { error = ESP_ERR_INVALID_RESPONSE; break; }
+                if (!header_valid(header, release)) { fail_reason = FAIL_HEADER; error = ESP_ERR_INVALID_RESPONSE; break; }
                 error = flash_begin(target, &handle);
                 begun = error == ESP_OK;
                 if (begun) error = flash_write(handle, header, header_size);
@@ -444,11 +472,26 @@ static bool download(void) {
     psa_hash_abort(&hash);
     if (error == ESP_OK) {
         for (unsigned i = 0; i < 32; ++i) snprintf(hex + i * 2, 3, "%02x", digest[i]);
-        if (digest_size != 32 || strcasecmp(hex, release->sha256)) error = ESP_ERR_INVALID_RESPONSE;
+        if (digest_size != 32 || strcasecmp(hex, release->sha256)) {
+            fail_reason = FAIL_SHA;
+            error = ESP_ERR_INVALID_RESPONSE;
+        }
     }
     if (error != ESP_OK) {
         if (begun) flash_finish(handle, true);
-        state(PICO_UPDATE_FAILED, "Tải gián đoạn hoặc lỗi kiểm tra, giữ nguyên bản hiện tại"); goto failed;
+        char msg[96];
+        switch (fail_reason) {
+            case FAIL_HEADER: snprintf(msg, sizeof(msg), "Gói firmware không khớp thiết bị/phiên bản"); break;
+            case FAIL_SHA:    snprintf(msg, sizeof(msg), "Lỗi kiểm tra SHA-256 gói cập nhật"); break;
+            case FAIL_SIZE:   snprintf(msg, sizeof(msg), "Kích thước gói firmware không hợp lệ"); break;
+            case FAIL_RANGE:  snprintf(msg, sizeof(msg), "Máy chủ không hỗ trợ tiếp tục tải (Range)"); break;
+            case FAIL_HTTP:   snprintf(msg, sizeof(msg), "Máy chủ tải báo lỗi HTTP %d", fail_code); break;
+            default:
+                if (fail_code > 0) snprintf(msg, sizeof(msg), "Tải gián đoạn giữa chừng (HTTP %d)", fail_code);
+                else snprintf(msg, sizeof(msg), "Mất kết nối khi tải firmware (mạng/TLS)");
+                break;
+        }
+        state(PICO_UPDATE_FAILED, msg); goto failed;
     }
     error = flash_finish(handle, false);
     if (error != ESP_OK) { state(PICO_UPDATE_FAILED, "Xác thực firmware thất bại, giữ nguyên bản hiện tại"); goto failed; }
@@ -465,6 +508,9 @@ failed:
 static void worker(void *unused) {
     (void)unused;
     bool owned = false;
+    bool ble_was_on = ble_pt_running();
+    bool ble_lease = (ble_pt_network_acquire() == ESP_OK);
+    if (ble_was_on && ble_lease) vTaskDelay(pdMS_TO_TICKS(120));
     wifi_ps_type_t previous_ps = WIFI_PS_MIN_MODEM;
     bool restore_ps = false;
     if (online(&owned) && !atomic_load(&s_cancel)) {
@@ -477,6 +523,7 @@ static void worker(void *unused) {
     }
     if (restore_ps) (void)esp_wifi_set_ps(previous_ps);
     if (owned) read_pico_transfer_stop();
+    if (ble_lease) ble_pt_network_release();
     if (atomic_load(&s_cancel)) state(PICO_UPDATE_CANCELLED, "Đã hủy cập nhật, giữ nguyên bản hiện tại");
     xSemaphoreTake(s_mutex, portMAX_DELAY); s_status->busy = false; ++s_status->revision; xSemaphoreGive(s_mutex);
     xSemaphoreGive(s_done);
@@ -491,7 +538,10 @@ static esp_err_t start(bool downloading) {
     xSemaphoreGive(s_mutex);
     if (busy || (downloading && !available)) return ESP_ERR_INVALID_STATE;
     if (s_joinable) { xSemaphoreTake(s_done, portMAX_DELAY); s_joinable = false; }
-    if (!memory_available(49152, 16384, 524288)) {
+    bool headroom_ok = ble_pt_running()
+        ? memory_available(20480, 12288, 393216)
+        : memory_available(49152, 16384, 524288);
+    if (!headroom_ok) {
         state(PICO_UPDATE_FAILED, "Không đủ bộ nhớ, hãy thoát truyền sách rồi thử lại");
         return ESP_ERR_NO_MEM;
     }
