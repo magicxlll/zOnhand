@@ -89,9 +89,16 @@ echo "[publish] Verifying live HTTPS OTA feed & asset download..."
 FEED_URL="https://raw.githubusercontent.com/magicxlll/zOnhand/main/ota/metalio-s31-update.json"
 BIN_URL="https://github.com/magicxlll/zOnhand/releases/download/${TAG}/zOnhand_metalio47_firmware.bin"
 
-curl -fsSL "$FEED_URL" | python3 - "$VERSION" <<'PY'
+FEED_JSON=""
+for attempt in 1 2 3 4 5; do
+    if FEED_JSON="$(curl -fsSL "${FEED_URL}?cb=$(date +%s)")" && [ -n "$FEED_JSON" ]; then
+        break
+    fi
+    sleep 2
+done
+python3 - "$VERSION" "$FEED_JSON" <<'PY'
 import json, sys
-data = json.load(sys.stdin)
+data = json.loads(sys.argv[2])
 assert data["version"] == sys.argv[1], f"Live feed mismatch: {data}"
 print(f"[publish] Live feed HTTP 200 OK: version={data['version']}, size={data['size']}")
 PY
